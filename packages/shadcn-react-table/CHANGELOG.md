@@ -6,6 +6,17 @@ see the [updating guide](https://monabbir-ahmmad.github.io/shadcn-react-table/do
 Changes waiting for a release are in [`.changeset/`](../../.changeset), and
 move here when the next version is cut.
 
+## 1.5.0
+
+### Minor Changes
+
+- **New:** A cell that a column's `spanColumns` makes span several columns is drawn as one cell, and the arrow keys treat it as one stop. Before, the table ignored the span and drew every cell on its own.
+
+### Patch Changes
+
+- **Fixed:** With keyboard navigation on, the row actions menu and the row drag handle could not be used from the keyboard, and only the first control of a cell could be reached. Enter or F2 on a cell that holds a menu button, a drag handle or several controls now moves focus onto the first control, where its own keys work (Enter opens the menu, Space picks the row up). Tab and Shift + Tab move between the controls of the cell, and Escape goes back to the cell. A cell with a single plain control (a checkbox, a link, an edit button) is still activated straight from the cell. Enter no longer presses the first of several buttons, such as a Delete button. A key that a control handles itself, and the arrow keys of a row being dragged, no longer move the grid.
+- **Fixed:** Infinite scroll asked for two chunks each time the bottom came near: the second one right after the first landed, although the new rows had pushed the bottom far out of reach. The table now checks where the bottom is after the new rows are laid out, so it asks again only when a chunk was too short to fill the view. `onLoadMore` no longer has to be a stable function.
+
 ## 1.4.1
 
 ### Patch Changes
