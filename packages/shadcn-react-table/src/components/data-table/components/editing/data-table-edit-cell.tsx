@@ -12,7 +12,7 @@ import {
 
 import type { DataTableInstance } from "../../core/types"
 import { getColumnLabel } from "../../helpers/column-label"
-import { isColumnEditable } from "../../helpers/is-column-editable"
+import { getCellEditState } from "../../helpers/is-column-editable"
 import { stopPropagation } from "../../helpers/stop-propagation"
 import { ClickToCopy, copyText } from "../body/click-to-copy"
 import { DataTableEditField } from "./data-table-edit-field"
@@ -40,17 +40,11 @@ export function DataTableBodyCellContent<TData extends RowData>({
 }) {
   const cn = dt(table)
   const { row, column } = cell
-  const editable = cn.getCanEditRow(row) && isColumnEditable(column, row)
+  // The body uses the same rule to decide which cells a span may cover.
+  const { editable, isEditing } = getCellEditState(cell, table)
   const mode = cn.editDisplayMode
 
-  const isCellEditing =
-    mode === "cell" &&
-    cn.editingCell?.rowId === row.id &&
-    cn.editingCell?.columnId === column.id
-  const isRowEditing = mode === "row" && cn.editingRowId === row.id
-  const isTableEditing = mode === "table"
-
-  if (editable && (isCellEditing || isRowEditing || isTableEditing)) {
+  if (isEditing) {
     const renderEditCell = column.columnDef.meta?.renderEditCell
     if (renderEditCell) {
       return renderEditCell({ cell, row, column, table })

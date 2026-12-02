@@ -27,6 +27,7 @@ import {
   type HeaderControlsOptions,
 } from "../helpers/header-controls"
 import { measureColumnWidth } from "../helpers/measure-column-width"
+import { getHasColumnSpans, getRowColSpans } from "../helpers/column-spans"
 import { toCallerHandle } from "../helpers/stable-instance"
 import { toDataTableState } from "../helpers/table-state"
 import { useAdvancedFilter } from "../hooks/use-advanced-filter"
@@ -745,7 +746,19 @@ export function useDataTable<TData extends RowData>(
 
       // Measure the full dataset (not just virtualized-visible rows) from raw
       // values.
-      const values = table.getRowModel().rows.map((row) => {
+      // A cell that spans columns, or that a span covers, does not set the
+      // width of its column.
+      const hasSpans = getHasColumnSpans(table)
+      const rows = table.getRowModel().rows.filter((row) => {
+        if (!hasSpans) return true
+        const cells = row.getVisibleCells()
+        const spans = getRowColSpans(row, cells, table)
+        return (
+          !spans ||
+          spans[cells.findIndex((cell) => cell.column.id === columnId)] === 1
+        )
+      })
+      const values = rows.map((row) => {
         const value = row.getValue(columnId)
         return value == null ? "" : String(value)
       })
