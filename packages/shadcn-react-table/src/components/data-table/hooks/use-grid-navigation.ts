@@ -29,6 +29,21 @@ const EDITOR = 'input, textarea, select, [role="combobox"]'
 /** Marks a cell control the grid took out of the Tab order. */
 const ROVING = "data-grid-roving"
 
+/** Selects the controls of a cell, also once the grid took them out of the
+ *  Tab order. */
+const CONTROL = `${FOCUSABLE}, [${ROVING}]`
+
+/**
+ * Controls whose command is not a click: a menu or listbox button opens on a
+ * key press or a pointer down, and a drag handle picks its row up on Space.
+ * Enter on their cell moves the focus onto them instead of clicking them.
+ */
+const KEY_DRIVEN =
+  '[aria-haspopup="menu"], [aria-haspopup="true"], [aria-haspopup="listbox"], [role="combobox"], [aria-roledescription]'
+
+/** A drag handle that has picked its row or column up. */
+const DRAGGING = '[aria-roledescription][aria-pressed="true"]'
+
 /** Selects a body cell. */
 const CELL = "[data-cell-row]"
 
@@ -91,6 +106,13 @@ const ownedBy = (root: HTMLElement, el: Element) =>
 const ownElements = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll<HTMLElement>(selector)].filter((el) =>
     ownedBy(root, el)
+  )
+
+/** The controls of a cell that can take the focus, in order, leaving out
+ *  those of a grid nested in it. */
+const controlsOf = (root: HTMLElement, cell: HTMLElement) =>
+  [...cell.querySelectorAll<HTMLElement>(CONTROL)].filter(
+    (control) => ownedBy(root, control) && !control.matches(":disabled")
   )
 
 // A column that another cell of the row spans is reached through that cell.
@@ -162,7 +184,7 @@ export function useGridNavigation<T extends HTMLElement>({
       if (cell) {
         const inner = focused.matches("[data-cell-row]")
           ? null
-          : cell.querySelector<HTMLElement>(FOCUSABLE)
+          : controlsOf(root, cell)[0]
         ;(inner ?? cell).focus({ preventScroll: true })
       } else {
         root.focus({ preventScroll: true })
@@ -259,14 +281,27 @@ export function useGridNavigation<T extends HTMLElement>({
   }
 
   /** Enter / F2 / Ctrl+C on a focused cell (not on a control inside it). */
-  const onCellCommand = (event: React.KeyboardEvent<T>, cell: HTMLElement) => {
+  const onCellCommand = (
+    event: React.KeyboardEvent<T>,
+    root: HTMLElement,
+    cell: HTMLElement
+  ) => {
     if (event.key === "Enter" || event.key === "F2") {
-      // Activate the cell's control: open its editor, toggle, follow a link.
-      const control = cell.querySelector<HTMLElement>(FOCUSABLE)
+      const controls = controlsOf(root, cell)
+      const control = controls[0]
       if (!control) return
       event.preventDefault()
-      if (EDITABLE.has(control.tagName)) control.focus()
-      else control.click()
+      // The only control of a cell is pressed: open its editor, toggle,
+      // follow a link. The focus moves into the cell instead when a press
+      // would not do: onto a field, onto a control that acts on a key (a menu
+      // button, a drag handle), or onto the first of several controls, which
+      // Tab then moves between (see `onControlKey`).
+      const press =
+        controls.length === 1 &&
+        !EDITABLE.has(control.tagName) &&
+        !control.matches(KEY_DRIVEN)
+      if (press) control.click()
+      else control.focus()
       return
     }
     const isCopy =
@@ -277,18 +312,57 @@ export function useGridNavigation<T extends HTMLElement>({
     }
   }
 
+  /**
+   * Tab / Shift+Tab / Escape on a control the grid took out of the Tab order
+   * (the focus was moved into its cell with Enter or F2, or by a click). Tab
+   * moves between the controls of the cell; past the first one, and with
+   * Escape, the focus goes back to the cell. Tab on the last control leaves
+   * the grid, as it does from a cell.
+   */
+  const onControlKey = (
+    event: React.KeyboardEvent<T>,
+    root: HTMLElement,
+    control: HTMLElement
+  ) => {
+    const isTab = event.key === "Tab"
+    if (!isTab && event.key !== "Escape") return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const cell = control.closest<HTMLElement>(CELL)
+    if (!cell || !ownedBy(root, cell)) return
+    const controls = controlsOf(root, cell)
+    const index = controls.findIndex((el) => el.contains(control))
+    if (index < 0) return
+    const next =
+      isTab && !event.shiftKey ? controls[index + 1] : controls[index - 1]
+    if (isTab && next) {
+      event.preventDefault()
+      next.focus()
+    } else if (!isTab || event.shiftKey) {
+      event.preventDefault()
+      focusCell(root, cell)
+    }
+  }
+
   const onKeyDown = (event: React.KeyboardEvent<T>) => {
     if (!enabled) return
     const root = ref.current
     if (!root) return
+    // A control keeps the keys it handled: the down arrow that opens a menu
+    // button, the Escape that closes a popup.
+    if (event.defaultPrevented) return
 
     const active = document.activeElement as HTMLElement | null
     if (active && EDITABLE.has(active.tagName)) return
+    // A drag handle that picked its row up keeps every key: the keyboard
+    // sensor moves the row with the arrows and listens after the grid.
+    if (active?.closest(DRAGGING)) return
 
     if (!NAV_KEYS.has(event.key)) {
       // Ignore a cell of a nested grid.
-      if (active?.matches(CELL) && ownedBy(root, active)) {
-        onCellCommand(event, active)
+      if (active?.matches(CELL)) {
+        if (ownedBy(root, active)) onCellCommand(event, root, active)
+      } else if (active?.closest(`[${ROVING}]`)) {
+        onControlKey(event, root, active)
       }
       return
     }

@@ -1,7 +1,9 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { userEvent } from "vitest/browser"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { DropdownMenuItem } from "@workspace/ui/components/dropdown-menu"
 
 import { nextFrame } from "../../../../test/browser/pointer"
 import { DataTable } from "../core/data-table"
@@ -229,5 +231,170 @@ describe("keyboard navigation", () => {
     focusCell("r5c0")
     await userEvent.keyboard("[ArrowDown]")
     expect(activeText()).toBe("r1c0")
+  })
+})
+
+describe("controls in a cell", () => {
+  /** The cell that holds the control with this name, in the given row. */
+  const cellOfControl = (name: string, rowIndex = 0) =>
+    screen.getAllByRole("button", { name })[rowIndex]!.closest("td")!
+
+  const focusedName = () =>
+    document.activeElement?.getAttribute("aria-label") ??
+    document.activeElement?.textContent ??
+    ""
+
+  it("opens the row actions menu from the keyboard", async () => {
+    render(
+      <Table
+        rowCount={3}
+        colCount={2}
+        renderRowActionMenuItems={() => (
+          <DropdownMenuItem>Archive</DropdownMenuItem>
+        )}
+      />
+    )
+    await settle()
+    const cell = cellOfControl("Row actions", 1)
+    const trigger = screen.getAllByRole("button", { name: "Row actions" })[1]!
+    cell.focus()
+
+    // Enter moves into the cell, onto the menu button, which opens on a key
+    // press (not on a click).
+    await userEvent.keyboard("{Enter}")
+    expect(document.activeElement).toBe(trigger)
+    await userEvent.keyboard("{Enter}")
+    await poll(() => screen.queryByRole("menu")).not.toBeNull()
+
+    // Escape closes the menu, then goes back to the cell.
+    await userEvent.keyboard("{Escape}")
+    await poll(() => screen.queryByRole("menu")).toBeNull()
+    await poll(() => document.activeElement).toBe(trigger)
+    await userEvent.keyboard("{Escape}")
+    expect(document.activeElement).toBe(cell)
+  })
+
+  it("leaves a key to the control that handled it", async () => {
+    render(
+      <Table
+        rowCount={3}
+        colCount={2}
+        renderRowActionMenuItems={() => (
+          <DropdownMenuItem>Archive</DropdownMenuItem>
+        )}
+      />
+    )
+    await settle()
+    const trigger = screen.getAllByRole("button", { name: "Row actions" })[0]!
+    const cell = trigger.closest("td")!
+    focusCell("r1c0")
+    await userEvent.keyboard("{End}")
+    expect(document.activeElement).toBe(cell)
+    await userEvent.keyboard("{Enter}")
+    expect(document.activeElement).toBe(trigger)
+
+    // The down arrow opens the menu; the grid does not move to the row below.
+    await userEvent.keyboard("{ArrowDown}")
+    await poll(() => screen.queryByRole("menu")).not.toBeNull()
+    expect(document.querySelector('[data-cell-row][tabindex="0"]')).toBe(cell)
+    await userEvent.keyboard("{Escape}")
+    await poll(() => screen.queryByRole("menu")).toBeNull()
+    await poll(() => document.activeElement).toBe(trigger)
+  })
+
+  it("reaches every control of a cell with Tab", async () => {
+    const onEdit = vi.fn()
+    const onDelete = vi.fn()
+    render(
+      <>
+        <Table
+          rowCount={3}
+          colCount={2}
+          renderRowActions={() => (
+            <>
+              <button type="button" onClick={onDelete}>
+                Delete
+              </button>
+              <button type="button" onClick={onEdit}>
+                Rename
+              </button>
+            </>
+          )}
+        />
+        <button type="button">after</button>
+      </>
+    )
+    await settle()
+    const cell = cellOfControl("Delete")
+    cell.focus()
+
+    // Enter does not press the first of several controls: it moves onto it.
+    await userEvent.keyboard("{Enter}")
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(focusedName()).toBe("Delete")
+
+    await userEvent.keyboard("{Tab}")
+    expect(focusedName()).toBe("Rename")
+    await userEvent.keyboard("{Enter}")
+    expect(onEdit).toHaveBeenCalledTimes(1)
+
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}")
+    expect(focusedName()).toBe("Delete")
+    // Back from the first control to the cell.
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}")
+    expect(document.activeElement).toBe(cell)
+
+    // Escape also goes back to the cell.
+    await userEvent.keyboard("{F2}")
+    expect(focusedName()).toBe("Delete")
+    await userEvent.keyboard("{Escape}")
+    expect(document.activeElement).toBe(cell)
+
+    // Tab from the last control leaves the grid.
+    await userEvent.keyboard("{Enter}{Tab}{Tab}")
+    expect(focusedName()).toBe("after")
+  })
+
+  it("still presses the only control of a cell with Enter", async () => {
+    render(<Table rowCount={3} colCount={2} enableRowSelection />)
+    await settle()
+    const checkbox = screen.getAllByRole("checkbox", {
+      name: /select row/i,
+    })[0]!
+    const cell = checkbox.closest("td")!
+    cell.focus()
+    await userEvent.keyboard("{Enter}")
+    await poll(() => checkbox.getAttribute("aria-checked")).toBe("true")
+    expect(document.activeElement).toBe(cell)
+  })
+
+  it("moves a row from its drag handle with the keyboard", async () => {
+    const onRowOrderChange = vi.fn()
+    render(
+      <Table
+        rowCount={4}
+        colCount={2}
+        enableRowOrdering
+        onRowOrderChange={onRowOrderChange}
+      />
+    )
+    await settle()
+    const handle = screen.getAllByRole("button", { name: /reorder row/i })[0]!
+    const cell = handle.closest("td")!
+    cell.focus()
+
+    // Enter moves onto the handle, which picks its row up on Space.
+    await userEvent.keyboard("{Enter}")
+    expect(document.activeElement).toBe(handle)
+    await userEvent.keyboard("[Space]")
+    await userEvent.keyboard("[ArrowDown]")
+    // The arrow moved the row, not the grid's focus.
+    expect(document.activeElement).toBe(handle)
+    await userEvent.keyboard("[Space]")
+    await nextFrame()
+
+    expect(onRowOrderChange).toHaveBeenCalledTimes(1)
+    expect(onRowOrderChange.mock.calls[0]![0]).toBe("1")
+    expect(onRowOrderChange.mock.calls[0]![1]).toBe("2")
   })
 })

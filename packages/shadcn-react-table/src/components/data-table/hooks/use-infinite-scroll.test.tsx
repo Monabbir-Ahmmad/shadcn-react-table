@@ -98,16 +98,23 @@ describe("useInfiniteScroll", () => {
     expect(onLoadMore).toHaveBeenCalledTimes(1)
   })
 
-  it("does not call onLoadMore when hasNextPage is false", () => {
+  it("does not observe when hasNextPage is false", () => {
     const { onLoadMore } = setup({ hasNextPage: false })
-    act(() => latestObserver().trigger(true))
+    expect(MockIntersectionObserver.instances).toHaveLength(0)
     expect(onLoadMore).not.toHaveBeenCalled()
   })
 
-  it("does not call onLoadMore while a fetch is in flight", () => {
+  it("does not observe while a fetch is in flight", () => {
     const { onLoadMore } = setup({ isFetchingNextPage: true })
-    act(() => latestObserver().trigger(true))
+    expect(MockIntersectionObserver.instances).toHaveLength(0)
     expect(onLoadMore).not.toHaveBeenCalled()
+  })
+
+  it("stops observing once a fetch starts", () => {
+    const { rerenderWith, sentinel } = setup()
+    const observer = latestObserver()
+    act(() => rerenderWith({ isFetchingNextPage: true }))
+    expect(observer.observed.has(sentinel)).toBe(false)
   })
 
   it("does not observe at all when disabled", () => {
@@ -123,14 +130,47 @@ describe("useInfiniteScroll", () => {
 
   it("calls onLoadMore again after a fetch cycle while still intersecting", () => {
     const { onLoadMore, rerenderWith } = setup()
+    const first = latestObserver()
+
+    act(() => first.trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+
+    // Consumer starts fetching, then finishes with a chunk too short to push
+    // the sentinel away: the new observer's first report says "in view".
+    act(() => rerenderWith({ isFetchingNextPage: true }))
+    act(() => rerenderWith({ isFetchingNextPage: false }))
+    expect(latestObserver()).not.toBe(first)
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks for nothing more when the chunk pushed the sentinel away", () => {
+    const { onLoadMore, rerenderWith } = setup()
 
     act(() => latestObserver().trigger(true))
     expect(onLoadMore).toHaveBeenCalledTimes(1)
 
-    // Consumer starts fetching, then finishes — sentinel still intersecting.
+    // The fetch finishes. The reading from before the rows landed ("in
+    // view") must not count: only the new observer's report does.
     act(() => rerenderWith({ isFetchingNextPage: true }))
     act(() => rerenderWith({ isFetchingNextPage: false }))
-    expect(onLoadMore).toHaveBeenCalledTimes(2)
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+    act(() => latestObserver().trigger(false))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+  })
+
+  it("calls the newest onLoadMore, and a new one asks for nothing by itself", () => {
+    const { onLoadMore, rerenderWith } = setup()
+    const observer = latestObserver()
+    const next = vi.fn()
+
+    act(() => rerenderWith({ onLoadMore: next }))
+    expect(latestObserver()).toBe(observer)
+    expect(next).not.toHaveBeenCalled()
+
+    act(() => observer.trigger(true))
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(onLoadMore).not.toHaveBeenCalled()
   })
 
   it("passes the threshold through as the observer rootMargin", () => {
