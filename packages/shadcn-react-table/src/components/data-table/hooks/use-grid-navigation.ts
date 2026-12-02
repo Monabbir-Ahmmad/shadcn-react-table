@@ -29,6 +29,13 @@ const EDITOR = 'input, textarea, select, [role="combobox"]'
 /** Marks a cell control the grid took out of the Tab order. */
 const ROVING = "data-grid-roving"
 
+/** Selects a body cell. */
+const CELL = "[data-cell-row]"
+
+/** Selects the grid element (the hook's `ref`), so a grid nested in it, such
+ *  as one in a detail panel, keeps its own cells. */
+const GRID_ROOT = '[data-slot="data-table-surface"]'
+
 /** Frames to wait for a scrolled-to cell to render before giving up. */
 const MAX_FOCUS_FRAMES = 30
 
@@ -51,10 +58,46 @@ export interface UseGridNavigationOptions<T extends HTMLElement> {
   rtl?: boolean
 }
 
-const findCell = (root: HTMLElement, { row, col }: GridCell) =>
-  root.querySelector<HTMLElement>(
-    `[data-cell-row="${row}"][data-cell-col="${col}"]`
+// A cell that spans columns sits at its first column. `data-cell-span` holds
+// how many columns it spans, all of them even when column virtualization
+// renders only part of the span. The columns it covers have no cell of their
+// own.
+const columnCountOf = (cell: HTMLElement) => Number(cell.dataset.cellSpan ?? 1)
+
+/** The grid position of a cell: its first column. */
+const positionOf = (cell: HTMLElement): GridCell => ({
+  row: Number(cell.dataset.cellRow),
+  col: Number(cell.dataset.cellCol),
+})
+
+/** Whether a cell holds a grid position, as its first column or as one of
+ *  the columns it spans. */
+const containsPosition = (cell: HTMLElement, { row, col }: GridCell) => {
+  const start = positionOf(cell)
+  return (
+    start.row === row &&
+    col >= start.col &&
+    col < start.col + columnCountOf(cell)
   )
+}
+
+/** Whether an element belongs to the grid of `root` and not to a grid nested
+ *  in it. */
+const ownedBy = (root: HTMLElement, el: Element) =>
+  el.closest(GRID_ROOT) === root
+
+/** The elements of the grid of `root` that match `selector`, leaving out
+ *  those of a nested grid. */
+const ownElements = (root: HTMLElement, selector: string) =>
+  [...root.querySelectorAll<HTMLElement>(selector)].filter((el) =>
+    ownedBy(root, el)
+  )
+
+// A column that another cell of the row spans is reached through that cell.
+const findCell = (root: HTMLElement, target: GridCell) =>
+  ownElements(root, `[data-cell-row="${target.row}"]`).find((cell) =>
+    containsPosition(cell, target)
+  ) ?? null
 
 /**
  * Roving-tabindex keyboard navigation for body cells (MRT V3 parity). Cells
@@ -78,6 +121,14 @@ export function useGridNavigation<T extends HTMLElement>({
   // The last element focused inside the grid (a cell or a control in one).
   const focusedRef = React.useRef<HTMLElement | null>(null)
 
+  /** Makes a focused cell the active one, unless it spans the active column
+   *  (a move up or down then keeps that column). */
+  const activate = (cell: HTMLElement) => {
+    if (!containsPosition(cell, activeCellRef.current)) {
+      activeCellRef.current = positionOf(cell)
+    }
+  }
+
   // After every render, exactly one rendered cell is the tab stop: the active
   // cell when it is rendered, otherwise the first rendered cell.
   // After a render of the grid or of a row: restore focus that fell to the
@@ -88,7 +139,8 @@ export function useGridNavigation<T extends HTMLElement>({
     if (!root) return
     if (!enabled) {
       // Navigation off: the controls are Tab stops again.
-      for (const el of root.querySelectorAll<HTMLElement>(`[${ROVING}]`)) {
+      // Leave out the controls of a nested grid.
+      for (const el of ownElements(root, `[${ROVING}]`)) {
         el.removeAttribute(ROVING)
         el.removeAttribute("tabindex")
       }
@@ -116,7 +168,21 @@ export function useGridNavigation<T extends HTMLElement>({
         root.focus({ preventScroll: true })
       }
     }
-    const cells = root.querySelectorAll<HTMLElement>("[data-cell-row]")
+    // The active cell follows the focused cell when a render moved them apart
+    // (a span removed, a column moved), except while a move waits for its cell
+    // to render.
+    const focusedCell = (
+      document.activeElement as HTMLElement | null
+    )?.closest<HTMLElement>(CELL)
+    if (
+      focusedCell &&
+      ownedBy(root, focusedCell) &&
+      pendingFrameRef.current == null
+    ) {
+      activate(focusedCell)
+    }
+    // Leave out the cells of a nested grid.
+    const cells = ownElements(root, CELL)
     if (cells.length === 0) return
     const stop = findCell(root, activeCellRef.current) ?? cells[0]!
     for (const cell of cells) {
@@ -159,8 +225,8 @@ export function useGridNavigation<T extends HTMLElement>({
   )
 
   const focusCell = (root: HTMLElement, el: HTMLElement) => {
-    for (const cell of root.querySelectorAll<HTMLElement>("[data-cell-row]"))
-      cell.tabIndex = -1
+    // Leave out the cells of a nested grid.
+    for (const cell of ownElements(root, CELL)) cell.tabIndex = -1
     el.tabIndex = 0
     el.focus()
   }
@@ -220,20 +286,24 @@ export function useGridNavigation<T extends HTMLElement>({
     if (active && EDITABLE.has(active.tagName)) return
 
     if (!NAV_KEYS.has(event.key)) {
-      if (active?.matches("[data-cell-row]") && root.contains(active)) {
+      // Ignore a cell of a nested grid.
+      if (active?.matches(CELL) && ownedBy(root, active)) {
         onCellCommand(event, active)
       }
       return
     }
 
     // Focus is on a cell, or parked on the grid itself (see above).
-    const current = active?.closest<HTMLElement>("[data-cell-row]")
+    // A cell of a nested grid is moved from by that grid.
+    const closest = active?.closest<HTMLElement>(CELL)
+    const current = closest && ownedBy(root, closest) ? closest : null
     let from: GridCell
-    if (current && root.contains(current)) {
-      from = {
-        row: Number(current.dataset.cellRow),
-        col: Number(current.dataset.cellCol),
-      }
+    if (current) {
+      // A move up or down from a spanning cell keeps the column it was
+      // entered from, as a spreadsheet does over merged cells.
+      from = containsPosition(current, activeCellRef.current)
+        ? activeCellRef.current
+        : positionOf(current)
     } else if (active === root) {
       from = activeCellRef.current
     } else return
@@ -243,6 +313,11 @@ export function useGridNavigation<T extends HTMLElement>({
     if (maxRow < 0 || maxCol < 0) return
 
     let { row, col } = from
+    // The first and last columns of the current cell, or of the cell at the
+    // active position when focus is parked on the grid.
+    const at = current ?? findCell(root, from)
+    const firstCol = at ? positionOf(at).col : col
+    const lastCol = at ? firstCol + columnCountOf(at) - 1 : col
 
     switch (event.key) {
       case "ArrowUp":
@@ -265,10 +340,11 @@ export function useGridNavigation<T extends HTMLElement>({
       case "ArrowLeft":
       case "ArrowRight":
         // Columns run right to left in RTL, so the arrows swap meaning.
+        // Step past the columns that the current cell spans.
         if ((event.key === "ArrowRight") !== rtl) {
-          col = Math.min(maxCol, col + 1)
+          col = Math.min(maxCol, lastCol + 1)
         } else {
-          col = Math.max(0, col - 1)
+          col = Math.max(0, firstCol - 1)
         }
         break
       case "Home":
@@ -281,7 +357,16 @@ export function useGridNavigation<T extends HTMLElement>({
         break
     }
 
-    if (row === from.row && col === from.col && current) return
+    // A key that stays in the current cell moves nothing, also over the
+    // columns it spans. Home and End still pick the column that a move up or
+    // down then keeps, and the page does not scroll.
+    if (current && containsPosition(current, { row, col })) {
+      if (event.key === "Home" || event.key === "End") {
+        activeCellRef.current = { row, col }
+        event.preventDefault()
+      }
+      return
+    }
     event.preventDefault()
     moveTo(root, { row, col })
   }
@@ -289,15 +374,13 @@ export function useGridNavigation<T extends HTMLElement>({
   /** Keeps the active cell in sync when a cell is focused by click or Tab. */
   const onFocus = (event: React.FocusEvent<T>) => {
     if (!enabled) return
-    const cell = (event.target as HTMLElement).closest<HTMLElement>(
-      "[data-cell-row]"
-    )
-    if (!cell) return
+    const cell = (event.target as HTMLElement).closest<HTMLElement>(CELL)
+    // Ignore a cell of a nested grid.
+    const root = ref.current
+    if (!cell || !root || !ownedBy(root, cell)) return
     focusedRef.current = event.target as HTMLElement
-    activeCellRef.current = {
-      row: Number(cell.dataset.cellRow),
-      col: Number(cell.dataset.cellCol),
-    }
+    // A spanning cell keeps the column it was entered for.
+    activate(cell)
   }
 
   /** Forgets the focused element once focus moves out of the grid, so a

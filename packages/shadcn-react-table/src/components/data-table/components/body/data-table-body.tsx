@@ -16,11 +16,14 @@ import {
 } from "../../core/constants"
 import type { DataTableInstance } from "../../core/types"
 import { getPinSide } from "../../helpers/column-pinning"
+import { getHasColumnSpans, getRowColSpans } from "../../helpers/column-spans"
 import { getHeaderRowCount } from "../../helpers/grid-rows"
 import { resolveRowHeight } from "../../helpers/resolve-row-height"
 import type {
+  VirtualHeaderLayout,
   VirtualRowItem,
   WithColumnSpacers,
+  WithHeaderSpacers,
 } from "../../hooks/use-table-virtualizers"
 import {
   getColumnDragStyle,
@@ -37,9 +40,32 @@ import { RowStateHubContext, useRowStateHub } from "./row-state-hub"
 import { getUiState } from "../../core/ui-state"
 import { getCellRenderState, renderBodyCell } from "./render-body-cell"
 import { SkeletonBar, SkeletonRows } from "./skeleton-rows"
-import type { DataTableCell, DataTableRow } from "../../core/table-types"
+import type {
+  DataTableCell,
+  DataTableColumn,
+  DataTableRow,
+} from "../../core/table-types"
 import { dt } from "../../core/internal"
 import { useDndId } from "../../core/dnd-scope"
+
+/**
+ * A body cell that spans several columns (TanStack's cell spanning, set with
+ * a column's `spanColumns`).
+ */
+interface CellSpan<TData extends RowData> {
+  /** How many columns the cell spans. */
+  columns: number
+  /** The last column the cell spans. */
+  lastColumn: DataTableColumn<TData, unknown>
+  /** How many of those columns are rendered. Fewer than `columns` when
+   *  column virtualization cuts the span. */
+  rendered: number
+  /** The width of the rendered part. Set only when the span is cut. */
+  widthStyle?: React.CSSProperties
+  /** The key for the second part of a span that a custom range extractor
+   *  split in two. The first part keeps the key of the cell. */
+  key?: string
+}
 
 // Table-instance members scoped to single rows (handled by `rowDeps`), event
 // handlers (read through a ref), and the refs object (new every render).
@@ -76,6 +102,8 @@ interface DataTableBodyProps<TData extends RowData> {
   virtualItems: VirtualRowItem<TData>[]
   virtualColumns: { index: number }[]
   withColumnSpacers: WithColumnSpacers
+  // Lays out the cells that span columns when columns are virtualized.
+  withHeaderSpacers: WithHeaderSpacers
 }
 
 /**
@@ -101,6 +129,7 @@ export function DataTableBody<TData extends RowData>({
   virtualItems,
   virtualColumns,
   withColumnSpacers,
+  withHeaderSpacers,
 }: DataTableBodyProps<TData>) {
   const {
     enableKeyboardNavigation,
@@ -157,6 +186,10 @@ export function DataTableBody<TData extends RowData>({
     !!onCellDoubleClick,
     table.options.data,
     table.options.columns,
+    // Options that change which cells are spanned.
+    table.options.enableCellSpanning,
+    table.options.groupedColumnMode,
+    table.options.keepPinnedRows,
     headerRowCount,
     virtualColumns.map((vc) => vc.index).join(),
   ]
@@ -194,12 +227,20 @@ export function DataTableBody<TData extends RowData>({
 
   // Width, pinning and the column-drag offset (see `getColumnDragStyle`);
   // the drag style only applies while column ordering is on.
-  const dragStyle = (column: DataTableCell<TData, unknown>["column"]) => {
-    const pinning = getColumnPinningStyle(column)
+  // `pinColumn` is the column that a spanning cell sticks by. `withDrag` is
+  // false for a spanning cell, which has no single column to follow when
+  // columns are dragged.
+  const dragStyle = (
+    column: DataTableCell<TData, unknown>["column"],
+    pinColumn = column,
+    withDrag = true
+  ) => {
+    const pinning = getColumnPinningStyle(pinColumn)
     return {
       ...getWidthStyle(column, table),
       ...pinning,
-      ...(enableColumnOrdering &&
+      ...(withDrag &&
+        enableColumnOrdering &&
         getColumnDragStyle(column.id, pinning.zIndex as number | undefined)),
     }
   }
@@ -213,12 +254,17 @@ export function DataTableBody<TData extends RowData>({
     [centerRows, dndId]
   )
 
+  // Whether the table has cells that span columns. Read once per render.
+  const hasColumnSpans = getHasColumnSpans(table)
+
   const renderCell = (
     cell: DataTableCell<TData, unknown>,
     row: DataTableRow<TData>,
     rowIndex: number,
     colIndex: number,
-    rowHeightValue: number | "auto" | undefined
+    rowHeightValue: number | "auto" | undefined,
+    // Set when the cell spans several columns.
+    span?: CellSpan<TData>
   ) => {
     const align = cell.column.columnDef.meta?.align ?? "left"
     const isAutoHeight = rowHeightValue === "auto"
@@ -255,19 +301,46 @@ export function DataTableBody<TData extends RowData>({
       ) : (
         content
       )
+    // A pinned cell that spans columns sticks by its column on the pinned
+    // edge. It draws the pinned divider when its other end is the last column
+    // of the pinned group. TanStack keeps a span inside one pinned group.
+    const lastColumn = span?.lastColumn ?? cell.column
+    const [pinColumn, pinEdgeColumn] =
+      getPinSide(cell.column) === "right"
+        ? [lastColumn, cell.column]
+        : [cell.column, lastColumn]
     return (
       <TableCell
-        key={cell.id}
+        key={span?.key ?? cell.id}
         {...mergeProps(
           {
             "data-cell-row": rowIndex,
             "data-cell-col": colIndex,
+            // How many columns the cell spans, used by keyboard navigation.
+            // It counts every column, even when virtualization cuts the span.
+            "data-cell-span": span?.columns,
             "data-column-id": cell.column.id,
             "aria-colindex": isGrid ? colIndex + 1 : undefined,
+            // The full span, also when virtualization renders only part of it.
+            "aria-colspan":
+              isGrid && span && span.rendered < span.columns
+                ? span.columns
+                : undefined,
             "data-pinned": getPinSide(cell.column) || undefined,
             // The grid navigation hook makes one rendered cell the tab stop.
             tabIndex: enableKeyboardNavigation ? -1 : undefined,
-            style: dragStyle(cell.column),
+            // A spanning cell is as wide as the columns it spans, which the
+            // header row sets. When columns are virtualized, it is as wide as
+            // the rendered part.
+            colSpan: span && span.rendered > 1 ? span.rendered : undefined,
+            style: span
+              ? {
+                  ...dragStyle(cell.column, pinColumn, false),
+                  width: undefined,
+                  minWidth: undefined,
+                  ...span.widthStyle,
+                }
+              : dragStyle(cell.column),
             onClick: onCellClick
               ? (event: React.MouseEvent<HTMLTableCellElement>) =>
                   latest.current.onCellClick?.({ cell, row, table, event })
@@ -295,7 +368,8 @@ export function DataTableBody<TData extends RowData>({
                 !isAutoHeight &&
                 "overflow-hidden text-ellipsis",
               isAutoHeight && "align-top wrap-break-word whitespace-normal",
-              getColumnPinningClass(cell.column),
+              // A spanning cell draws the divider by its far end.
+              getColumnPinningClass(pinEdgeColumn),
               enableKeyboardNavigation &&
                 "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/50"
             ),
@@ -331,6 +405,72 @@ export function DataTableBody<TData extends RowData>({
   ): React.ReactNode => {
     const rowHeightValue = resolveRowHeight(row, { rowHeight, getRowHeight })
     const cells = row.getVisibleCells()
+    // A cell that another cell spans is not rendered. The spanning cell is
+    // rendered at the position of its own column. Row spans (`spanRows`) are
+    // not drawn: the cells they cover are rendered as usual. See
+    // `getRowColSpans` for the rows and columns that keep no span.
+    const colSpans = hasColumnSpans
+      ? getRowColSpans(row, cells, table)
+      : undefined
+    if (colSpans) {
+      const spanOf = (
+        colIndex: number,
+        rendered: number,
+        widthStyle?: React.CSSProperties,
+        key?: string
+      ): CellSpan<TData> | undefined => {
+        const columns = colSpans[colIndex]!
+        return columns > 1
+          ? {
+              columns,
+              lastColumn: cells[colIndex + columns - 1]!.column,
+              rendered,
+              widthStyle,
+              key,
+            }
+          : undefined
+      }
+      if (!enableColumnVirtualization) {
+        return cells.map((cell, colIndex) =>
+          colSpans[colIndex] === 0
+            ? null
+            : renderCell(
+                cell,
+                row,
+                rowIndex,
+                colIndex,
+                rowHeightValue,
+                spanOf(colIndex, colSpans[colIndex]!)
+              )
+        )
+      }
+      // Laid out like the header lays out its group headers. A span cut by
+      // the edge of the rendered columns covers only the rendered part.
+      const spanCells = cells.flatMap((cell, colIndex) =>
+        colSpans[colIndex] === 0
+          ? []
+          : [{ id: cell.id, colSpan: colSpans[colIndex]!, cell, colIndex }]
+      )
+      // A span keeps the key of its cell while it scrolls. When a span is
+      // split in two, the second part gets the key of its layout.
+      const renderedCellIds = new Set<string>()
+      return withHeaderSpacers(
+        spanCells,
+        ({ cell, colIndex }, layout: VirtualHeaderLayout) => {
+          const key = renderedCellIds.has(cell.id) ? layout.key : undefined
+          renderedCellIds.add(cell.id)
+          return renderCell(
+            cell,
+            row,
+            rowIndex,
+            colIndex,
+            rowHeightValue,
+            spanOf(colIndex, layout.colSpan, layout.widthStyle, key)
+          )
+        },
+        `row-${row.id}`
+      )
+    }
     if (!enableColumnVirtualization) {
       return cells.map((cell, colIndex) =>
         renderCell(cell, row, rowIndex, colIndex, rowHeightValue)

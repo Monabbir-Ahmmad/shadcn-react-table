@@ -7104,6 +7104,8 @@ With `enableKeyboardNavigation` (on by default) the table is an ARIA grid: one T
 
 Rows and columns that aren't rendered (virtualization) are scrolled into view as you reach them. Focus comes back to the same cell after an edit is saved or cancelled, and to the nearest cell when its row is deleted.
 
+A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) is drawn as one cell and is one stop: Left and Right step over the columns it covers, and Up and Down keep the column you came from.
+
 ## Headers and controls
 
 - Sort buttons report `aria-sort`; menus, filters and toggles are real buttons with names from `localization`.

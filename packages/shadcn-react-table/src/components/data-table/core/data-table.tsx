@@ -12,6 +12,8 @@ import { getSlotProps, mergeProps } from "../helpers/slot-props"
 import { toStableInstance } from "../helpers/stable-instance"
 
 import { DataTableBody } from "../components/body/data-table-body"
+import { ColumnSizing } from "../components/body/column-sizing"
+import { getHasColumnSpans } from "../helpers/column-spans"
 import { DataTableRowMotion } from "../components/body/row-motion"
 import { DraggedRowTracker } from "../components/body/dnd"
 import {
@@ -534,6 +536,15 @@ function DataTableRoot<TData extends RowData>({
           {renderCaption && (
             <TableCaption>{renderCaption({ table })}</TableCaption>
           )}
+          {/* Without a header row, a span in the first body row would lose
+              the column widths (see ColumnSizing). */}
+          {!enableTableHead && useSizeVars && getHasColumnSpans(table) && (
+            <ColumnSizing
+              table={table}
+              virtualColumns={virtualColumns}
+              totalWidth={columnVirtualizer.getTotalSize()}
+            />
+          )}
           {enableTableHead && (
             <HeaderRegion
               table={table}
@@ -548,6 +559,7 @@ function DataTableRoot<TData extends RowData>({
               virtualItems={virtualItems}
               virtualColumns={virtualColumns}
               withColumnSpacers={withColumnSpacers}
+              withHeaderSpacers={withHeaderSpacers}
             />
           </GridSyncContext.Provider>
           {showFooter && (
