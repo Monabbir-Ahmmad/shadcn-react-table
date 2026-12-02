@@ -648,6 +648,9 @@ export interface DataTableConfig<TData extends RowData> {
   /** Auto-size every resizable visible column. */
   autoSizeAllColumns: () => void
   enableRowOrdering: boolean
+  enableTreeGuides: boolean
+  /** True when the tree chevron renders inside the first data column. */
+  isExpanderInline: boolean
   enableRowPinning: boolean
   enableRowNumbers: boolean
   rowNumberMode: "static" | "original"
@@ -1056,6 +1059,8 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
   enableColumnAutosize?: boolean
   /** Drag-and-drop row reordering (adds a drag-handle column). */
   enableRowOrdering?: boolean
+  /** Tree data: draw a vertical guide line per depth level, full row height. */
+  enableTreeGuides?: boolean
   /** Row pinning (top) via a pin toggle in the row-number column. */
   enableRowPinning?: boolean
   /** Adds a leading row-number column. */
@@ -1312,8 +1317,11 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
   /** Position of the auto-injected row-actions column. Default "last". */
   positionActionsColumn?: "first" | "last"
   /** Position of the auto-injected expand column (tree / detail panel).
-   *  Default "first". */
-  positionExpandColumn?: "first" | "last"
+   *  Default "first". "inline" adds no column: the chevron of a tree row
+   *  renders inside the first data column, after the indentation, and the
+   *  expand-all button before the title of that column. It applies to tree
+   *  data without a detail panel; with a detail panel, the column stays. */
+  positionExpandColumn?: "first" | "last" | "inline"
   /** Select-all scope for the header checkbox: the current page ("page",
    *  default) or every row ("all"). */
   selectAllMode?: "page" | "all"
