@@ -785,7 +785,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called to request the next chunk. Should be stable (memoized) so the table doesn't re-trigger on every render. Append the result to `data`.",
+      "Called to request the next chunk, once each time the bottom comes near. Append the result to `data`.",
   },
   {
     name: "hasNextPage",

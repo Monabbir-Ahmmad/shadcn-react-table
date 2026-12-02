@@ -1278,8 +1278,8 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  `useInfiniteQuery` (`fetchNextPage`/`hasNextPage`/`isFetchingNextPage`).
    *  Default false. */
   enableInfiniteScroll?: boolean
-  /** Called to request the next chunk. Should be stable (memoized) so the table
-   *  doesn't re-trigger on every render. Append the result to `data`. */
+  /** Called to request the next chunk, once each time the bottom comes near.
+   *  Append the result to `data`. */
   onLoadMore?: () => void
   /** Whether more rows remain to be loaded. Default false. */
   hasNextPage?: boolean

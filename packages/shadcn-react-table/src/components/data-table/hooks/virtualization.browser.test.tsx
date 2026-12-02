@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react"
+import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { nextFrame } from "../../../../test/browser/pointer"
@@ -112,5 +113,78 @@ describe("infinite scroll", () => {
     await nextFrame()
     await nextFrame()
     expect(onLoadMore).toHaveBeenCalledTimes(1)
+  })
+
+  /** Appends `chunk` rows a moment after each `onLoadMore`, with the rows and
+   *  `isFetchingNextPage: false` landing in one render, as a query does. */
+  function LoadingTable({
+    chunk,
+    onLoadMore,
+  }: {
+    chunk: number
+    onLoadMore: () => void
+  }) {
+    const [rows, setRows] = React.useState(() => makeRows(50))
+    const [isFetchingNextPage, setIsFetchingNextPage] = React.useState(false)
+    const loadMore = React.useCallback(() => {
+      onLoadMore()
+      setIsFetchingNextPage(true)
+      setTimeout(() => {
+        setRows((current) => makeRows(current.length + chunk))
+        setIsFetchingNextPage(false)
+      }, 30)
+    }, [chunk, onLoadMore])
+    return (
+      <Table
+        rows={rows}
+        enableInfiniteScroll
+        hasNextPage={rows.length < 200}
+        isFetchingNextPage={isFetchingNextPage}
+        onLoadMore={loadMore}
+        surfaceClassName="max-h-[300px]"
+      />
+    )
+  }
+
+  /** Lets the pending chunk land and the observer report, a few times over. */
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      await nextFrame()
+    }
+  }
+
+  it("asks for one chunk when it pushes the bottom out of reach", async () => {
+    const onLoadMore = vi.fn()
+    render(<LoadingTable chunk={50} onLoadMore={onLoadMore} />)
+    await nextFrame()
+
+    surface().scrollTop = surface().scrollHeight
+    await expect
+      .poll(async () => {
+        await nextFrame()
+        return dataRows().length
+      })
+      .toBe(100)
+    await settle()
+    // The 50 new rows put the bottom far below the threshold.
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+    expect(dataRows().length).toBe(100)
+  })
+
+  it("asks again when a short chunk leaves the bottom in reach", async () => {
+    const onLoadMore = vi.fn()
+    render(<LoadingTable chunk={1} onLoadMore={onLoadMore} />)
+    await nextFrame()
+
+    surface().scrollTop = surface().scrollHeight
+    // One row does not push the bottom past the threshold, so the table
+    // keeps asking without another scroll.
+    await expect
+      .poll(async () => {
+        await nextFrame()
+        return onLoadMore.mock.calls.length
+      })
+      .toBeGreaterThanOrEqual(3)
   })
 })

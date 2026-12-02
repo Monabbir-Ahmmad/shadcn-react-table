@@ -9,8 +9,8 @@ export interface UseInfiniteScrollOptions {
   hasNextPage: boolean
   /** Whether a load is currently in flight (blocks re-triggering). */
   isFetchingNextPage: boolean
-  /** Called (once per satisfied condition) to request the next chunk. Should be
-   *  stable across renders (e.g. `useCallback`) to avoid extra calls. */
+  /** Called to request the next chunk, each time the sentinel is found near
+   *  the viewport. Read when called, so it need not be stable. */
   onLoadMore?: () => void
   /** Distance in px from the bottom at which to prefetch. Default 200. */
   threshold?: number
@@ -22,8 +22,14 @@ export interface UseInfiniteScrollOptions {
  * Fires `onLoadMore` when a bottom sentinel scrolls near the viewport, gated by
  * the controlled `hasNextPage` / `isFetchingNextPage` flags. Works whether or
  * not row virtualization is on, since the sentinel sits after the rendered
- * window. Re-checks on flag changes so a finished fetch that leaves the sentinel
- * still in view loads the following chunk.
+ * window.
+ *
+ * The observer lives only while a chunk can be asked for (more rows exist and
+ * no fetch is in flight). A fetch that finishes sets up a new observer, and an
+ * observer's first report is measured after the new rows are laid out: a chunk
+ * that pushed the sentinel out of reach asks for nothing more, and one too
+ * short to do so asks for the next chunk. A reading taken before the rows
+ * landed is never reused.
  *
  * Returns a ref callback for the sentinel. The sentinel is held in state, so
  * each time it mounts (rows arriving after an empty render, or coming back
@@ -40,19 +46,25 @@ export function useInfiniteScroll({
   scrollRef,
 }: UseInfiniteScrollOptions): React.RefCallback<HTMLElement> {
   const [sentinel, setSentinel] = React.useState<HTMLElement | null>(null)
-  // The sentinel the observer last saw in view. Keyed by node so a replaced
-  // or detached sentinel never counts as visible.
-  const [visible, setVisible] = React.useState<HTMLElement | null>(null)
-  const isIntersecting = enabled && sentinel !== null && visible === sentinel
+
+  // Read through a ref, so a new (inline) callback neither sets the observer
+  // up again nor asks for a chunk by itself.
+  const onLoadMoreRef = React.useRef(onLoadMore)
+  React.useLayoutEffect(() => {
+    onLoadMoreRef.current = onLoadMore
+  })
+
+  const canLoad = enabled && hasNextPage && !isFetchingNextPage
 
   React.useEffect(() => {
-    if (!enabled || !sentinel) return
+    if (!canLoad || !sentinel) return
     const observer = new IntersectionObserver(
       (entries) => {
         // The browser may batch several records (e.g. the initial "not
         // visible" plus a quick scroll's "visible"); the last is current.
-        const entry = entries[entries.length - 1]
-        if (entry) setVisible(entry.isIntersecting ? sentinel : null)
+        if (entries[entries.length - 1]?.isIntersecting) {
+          onLoadMoreRef.current?.()
+        }
       },
       {
         root: scrollRef.current ?? null,
@@ -61,13 +73,7 @@ export function useInfiniteScroll({
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [enabled, threshold, scrollRef, sentinel])
-
-  React.useEffect(() => {
-    if (enabled && isIntersecting && hasNextPage && !isFetchingNextPage) {
-      onLoadMore?.()
-    }
-  }, [enabled, isIntersecting, hasNextPage, isFetchingNextPage, onLoadMore])
+  }, [canLoad, threshold, scrollRef, sentinel])
 
   return setSentinel
 }

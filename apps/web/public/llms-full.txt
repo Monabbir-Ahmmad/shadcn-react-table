@@ -6383,7 +6383,7 @@ const table = useDataTable({
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enableInfiniteScroll` | `boolean` | `false` | Load more rows as the user scrolls near the bottom (infinite append). When on, the pager is hidden and pagination is forced to a single growing page, so all appended rows render. Fully controlled: the table calls `onLoadMore` only when the bottom sentinel nears the viewport AND `hasNextPage` AND `!isFetchingNextPage`. Pairs directly with TanStack Query's `useInfiniteQuery` (`fetchNextPage`/`hasNextPage`/`isFetchingNextPage`). Default false. |
-| `onLoadMore` | `() => void` |  | Called to request the next chunk. Should be stable (memoized) so the table doesn't re-trigger on every render. Append the result to `data`. |
+| `onLoadMore` | `() => void` |  | Called to request the next chunk, once each time the bottom comes near. Append the result to `data`. |
 | `hasNextPage` | `boolean` | `false` | Whether more rows remain to be loaded. Default false. |
 | `isFetchingNextPage` | `boolean` | `false` | Whether a load is currently in flight (blocks re-triggering). Default false. |
 | `infiniteScrollThreshold` | `number` | `200` | Distance in px from the bottom at which to prefetch. Default 200. |
@@ -7098,11 +7098,14 @@ With `enableKeyboardNavigation` (on by default) the table is an ARIA grid: one T
 | Home / End | First / last cell in the row |
 | Ctrl + Home / Ctrl + End | First / last cell in the table |
 | Page Up / Page Down | Up / down a screenful of rows |
-| Enter or F2 | Activate the cell: open its editor, toggle its checkbox, follow its link |
+| Enter or F2 | Activate the cell: open its editor, toggle its checkbox, follow its link. Moves into the cell instead when it holds a menu button, a drag handle or several controls |
+| Tab / Shift + Tab (inside a cell) | Next / previous control of the cell |
 | Ctrl + C (Cmd + C) | Copy the focused cell's text |
-| Escape | Cancel an edit; leave full screen |
+| Escape | Cancel an edit; go back from a control to its cell; leave full screen |
 
 Rows and columns that aren't rendered (virtualization) are scrolled into view as you reach them. Focus comes back to the same cell after an edit is saved or cancelled, and to the nearest cell when its row is deleted.
+
+A cell with one plain control (a checkbox, a link, an edit button) is activated straight from the cell. A cell with a menu button (the row actions menu), a drag handle or several controls takes two steps: Enter or F2 moves focus onto the first control, where its own keys work (Enter or the down arrow opens a menu, Space picks a row up). Tab and Shift + Tab move between the controls of the cell, and Escape, or Shift + Tab on the first control, goes back to the cell. A key that a control uses itself does not move the grid.
 
 A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) is drawn as one cell and is one stop: Left and Right step over the columns it covers, and Up and Down keep the column you came from.
 
@@ -7110,7 +7113,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 
 - Sort buttons report `aria-sort`; menus, filters and toggles are real buttons with names from `localization`.
 - **Resize a column** from the keyboard: Tab to its handle (a separator that announces the width), then the arrow keys (10px, or 50px with Shift), Home / End for the limits, Enter to fit.
-- **Reorder** columns and rows from the keyboard: focus the drag handle, Space to pick it up, the arrow keys to move, Space to drop, Escape to cancel. Each step is announced in the table's language, naming columns by their label and rows by their position.
+- **Reorder** columns and rows from the keyboard: focus the drag handle (for a row, Enter or F2 on its cell), Space to pick it up, the arrow keys to move, Space to drop, Escape to cancel. Each step is announced in the table's language, naming columns by their label and rows by their position.
 - The columns the table adds itself (selection, actions, expand, row pin, drag) have names for screen readers even when they show no header text.
 
 ## State changes
@@ -7244,7 +7247,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `enableStickyHeader` | `boolean` | `true` | Pin the header rows to the top of the scrollable surface. Also gives the surface a default viewport-bound max-height (`clamp(350px, 100dvh - 200px, 9999px)`) so tall content scrolls internally; override the bound with `slotProps.surface`. Default true. |
 | `enablePagination` | `boolean` | `true` | Splits rows into pages with pagination controls. Default `true`; turn it off for virtualization or infinite scroll. |
 | `enableInfiniteScroll` | `boolean` | `false` | Load more rows as the user scrolls near the bottom (infinite append). When on, the pager is hidden and pagination is forced to a single growing page, so all appended rows render. Fully controlled: the table calls `onLoadMore` only when the bottom sentinel nears the viewport AND `hasNextPage` AND `!isFetchingNextPage`. Pairs directly with TanStack Query's `useInfiniteQuery` (`fetchNextPage`/`hasNextPage`/`isFetchingNextPage`). Default false. |
-| `onLoadMore` | `() => void` |  | Called to request the next chunk. Should be stable (memoized) so the table doesn't re-trigger on every render. Append the result to `data`. |
+| `onLoadMore` | `() => void` |  | Called to request the next chunk, once each time the bottom comes near. Append the result to `data`. |
 | `hasNextPage` | `boolean` | `false` | Whether more rows remain to be loaded. Default false. |
 | `isFetchingNextPage` | `boolean` | `false` | Whether a load is currently in flight (blocks re-triggering). Default false. |
 | `infiniteScrollThreshold` | `number` | `200` | Distance in px from the bottom at which to prefetch. Default 200. |
