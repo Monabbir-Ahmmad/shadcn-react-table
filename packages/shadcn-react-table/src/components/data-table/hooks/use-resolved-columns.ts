@@ -28,7 +28,9 @@ interface UseResolvedColumnsParams<TData extends RowData> {
   selectAllMode: "page" | "all"
   enableSelectAll: boolean
   needsExpandColumn: boolean
-  positionExpandColumn: "first" | "last"
+  // "inline" puts the chevron in the first data column instead. A table with
+  // a detail panel keeps its expand column.
+  positionExpandColumn: "first" | "last" | "inline"
   enableRowNumbers: boolean
   rowNumberMode: "static" | "original"
   enableRowPinning: boolean

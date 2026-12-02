@@ -19,10 +19,16 @@ export interface HeaderControlsOptions {
   enableColumnPinning: boolean
   enableColumnVirtualization: boolean
   columnFilterDisplayMode: ColumnFilterDisplayMode
+  /** Whether the header of the tree column holds the expand-all button
+   *  (`positionExpandColumn: "inline"`). */
+  isExpanderInline: boolean
 }
 
 // size-7 (28px) icon button + the header's gap-0.5 (2px) between affordances.
 const ICON_BUTTON_WIDTH = 30
+// The size-6 (24px) button, its me-1.5 margin (6px) and the header's
+// gap-0.5 (2px).
+const EXPAND_ALL_WIDTH = 32
 // The sort glyph + its gap, rendered inside the label button.
 const SORT_INDICATOR_WIDTH = 20
 // Horizontal cell padding + a sliver of label, so a column never collapses to
@@ -50,6 +56,7 @@ export function headerControlsOptionsFromTable<TData extends RowData>(
     enableColumnPinning: config.enableColumnPinning,
     enableColumnVirtualization: config.enableColumnVirtualization,
     columnFilterDisplayMode: config.columnFilterDisplayMode,
+    isExpanderInline: config.isExpanderInline,
   }
 }
 
@@ -176,6 +183,13 @@ function getColumnDefControlsWidth<TData extends RowData>(
     (showActions ? ICON_BUTTON_WIDTH : 0) +
     (showFilter ? ICON_BUTTON_WIDTH : 0)
   )
+}
+
+/** The room that the expand-all button takes in the header of the tree
+ *  column when the chevron is inline: the size-6 button, its margin and the
+ *  header's gap. */
+export function getInlineExpandAllWidth(opts: HeaderControlsOptions): number {
+  return opts.isExpanderInline ? EXPAND_ALL_WIDTH : 0
 }
 
 /** {@link getHeaderControlsMinWidth} computed from a column def (pre-build). */

@@ -1,0 +1,163 @@
+import { cleanup, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { userEvent } from "vitest/browser"
+
+import { nextFrame } from "../../../../test/browser/pointer"
+import { DataTable } from "./data-table"
+import type { DataTableColumnDef } from "./table-types"
+import type { DataTableInstance, UseDataTableOptions } from "./types"
+import { useDataTable } from "./use-data-table"
+
+afterEach(cleanup)
+
+type Node = { id: string; name: string; subRows?: Node[] }
+
+const tree: Node[] = [
+  {
+    id: "parent",
+    name: "Parent",
+    subRows: [
+      {
+        id: "child",
+        name: "Child",
+        subRows: [{ id: "grandchild", name: "Grandchild with a long name" }],
+      },
+    ],
+  },
+  { id: "folder", name: "Folder", subRows: [{ id: "file", name: "File" }] },
+]
+
+const TREE_COLUMN_WIDTH = 120
+
+function TreeTable({
+  columns = [{ accessorKey: "name", header: "Name", size: TREE_COLUMN_WIDTH }],
+  onTable,
+  ...options
+}: Partial<UseDataTableOptions<Node>> & {
+  onTable?: (table: DataTableInstance<Node>) => void
+}) {
+  const table = useDataTable<Node>({
+    columns: columns as DataTableColumnDef<Node>[],
+    data: tree,
+    getRowId: (node) => node.id,
+    getSubRows: (node) => node.subRows,
+    enablePagination: false,
+    positionExpandColumn: "inline",
+    ...options,
+  })
+  onTable?.(table)
+  return <DataTable table={table} />
+}
+
+const cellOf = (text: string) => screen.getByText(text).closest("td")!
+
+const guidesIn = (cell: HTMLElement) =>
+  cell.querySelectorAll("span.border-s").length
+
+/** Waits for a row to leave the page: a closed row animates out first. */
+const rowGone = (text: string) =>
+  expect
+    .poll(async () => {
+      await nextFrame()
+      return screen.queryByText(text)
+    })
+    .toBeNull()
+
+describe("tree with the chevron inside the first column", () => {
+  it("draws the chevron in the cell, the expand-all button in the header and a guide per level", async () => {
+    render(<TreeTable enableTreeGuides />)
+    const header = screen.getByRole("columnheader", { name: /name/i })
+
+    // There is no separate expand column.
+    expect(screen.getAllByRole("columnheader")).toHaveLength(1)
+    expect(
+      within(cellOf("Parent")).getAllByRole("button", {
+        name: /toggle row expanded/i,
+      })
+    ).toHaveLength(1)
+
+    await userEvent.click(
+      within(header).getByRole("button", { name: /expand all/i })
+    )
+    await nextFrame()
+
+    expect(guidesIn(cellOf("Grandchild with a long name"))).toBe(2)
+    expect(guidesIn(cellOf("Child"))).toBe(1)
+    expect(guidesIn(cellOf("Parent"))).toBe(0)
+  })
+
+  it("opens and closes a row with the arrow keys on its cell", async () => {
+    render(<TreeTable />)
+    expect(screen.queryByText("Child")).toBeNull()
+
+    cellOf("Parent").focus()
+    await userEvent.keyboard("{ArrowRight}")
+    await nextFrame()
+    expect(screen.queryByText("Child")).not.toBeNull()
+
+    await userEvent.keyboard("{ArrowLeft}")
+    await rowGone("Child")
+  })
+
+  it("presses another control of the tree cell with Enter, and toggles the row only when the chevron is alone", async () => {
+    const onOpen = vi.fn()
+    render(
+      <TreeTable
+        columns={[
+          {
+            accessorKey: "name",
+            header: "Name",
+            size: TREE_COLUMN_WIDTH,
+            cell: ({ row }) =>
+              row.id === "parent" ? (
+                <button type="button" onClick={onOpen}>
+                  Open Parent
+                </button>
+              ) : (
+                row.original.name
+              ),
+          },
+        ]}
+      />
+    )
+
+    cellOf("Open Parent").focus()
+    await userEvent.keyboard("{Enter}")
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText("Child")).toBeNull()
+
+    cellOf("Folder").focus()
+    await userEvent.keyboard("{Enter}")
+    await nextFrame()
+    expect(screen.queryByText("File")).not.toBeNull()
+  })
+
+  it("sizes the column to fit its deepest row", async () => {
+    let table: DataTableInstance<Node> | undefined
+    render(
+      <TreeTable
+        enableColumnResizing
+        // No header controls, so only the rows decide the size.
+        enableSorting={false}
+        enableColumnActions={false}
+        initialState={{ expanded: true }}
+        onTable={(instance) => (table = instance)}
+      />
+    )
+    await nextFrame()
+    const deepCell = cellOf("Grandchild with a long name")
+    const text = new Range()
+    text.selectNodeContents(screen.getByText("Grandchild with a long name"))
+    const roomNeeded =
+      text.getBoundingClientRect().right -
+      deepCell.getBoundingClientRect().left +
+      parseFloat(getComputedStyle(deepCell).paddingRight)
+
+    table!.autoSizeColumn("name")
+    await nextFrame()
+
+    expect(table!.getColumn("name")!.getSize()).toBeGreaterThanOrEqual(
+      Math.floor(roomNeeded)
+    )
+  })
+})

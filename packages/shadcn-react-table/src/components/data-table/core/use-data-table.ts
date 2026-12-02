@@ -23,11 +23,19 @@ import {
   getColumnDefMinWidth,
   getColumnDefPreferredWidth,
   getHeaderControlsWidth,
+  getInlineExpandAllWidth,
   isDataColumnDef,
   type HeaderControlsOptions,
 } from "../helpers/header-controls"
 import { measureColumnWidth } from "../helpers/measure-column-width"
 import { getHasColumnSpans, getRowColSpans } from "../helpers/column-spans"
+import {
+  findFirstDataColumnId,
+  getColumnDefId,
+  getFirstDataColumnId,
+  rowHasInlineExpander,
+} from "../helpers/first-data-column"
+import { getTreeCellInsetRem } from "../helpers/tree-inset"
 import { toCallerHandle } from "../helpers/stable-instance"
 import { toDataTableState } from "../helpers/table-state"
 import { useAdvancedFilter } from "../hooks/use-advanced-filter"
@@ -75,6 +83,8 @@ const selectNothing = () => null
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100]
 const NO_FILTER_FNS = {}
+// An empty visibility state: every column is shown.
+const NO_VISIBILITY: Record<string, boolean> = {}
 
 /**
  * Core hook. Wraps `useTable` with MRT-flavoured defaults (row models,
@@ -165,6 +175,7 @@ export function useDataTable<TData extends RowData>(
     layoutMode = "semantic",
     enableColumnAutosize: enableColumnAutosizeProp,
     enableRowOrdering: enableRowOrderingOption = false,
+    enableTreeGuides = false,
     enableRowPinning = false,
     enableRowNumbers = false,
     rowNumberMode = "static",
@@ -288,7 +299,14 @@ export function useDataTable<TData extends RowData>(
     (!!renderDetailPanel || !!tableOptions.getSubRows || enableGrouping)
   // An expand column is needed for tree sub-rows or detail panels (grouped
   // rows carry their own chevron in the grouping cell).
-  const needsExpandColumn = !!renderDetailPanel || !!tableOptions.getSubRows
+  // "inline" puts the chevron of a tree row in the first data column instead
+  // of a column of its own. A table with a detail panel keeps its column.
+  const isExpanderInline =
+    positionExpandColumn === "inline" &&
+    !!tableOptions.getSubRows &&
+    !renderDetailPanel
+  const needsExpandColumn =
+    (!!renderDetailPanel || !!tableOptions.getSubRows) && !isExpanderInline
 
   // Loading affordances: each can be forced on/off, else derived from the
   // loading/saving flags (progress bar for either; skeletons + overlay only
@@ -544,8 +562,11 @@ export function useDataTable<TData extends RowData>(
       enableColumnPinning,
       enableColumnVirtualization,
       columnFilterDisplayMode,
+      // Makes room for the expand-all button in the tree column's header.
+      isExpanderInline,
     }),
     [
+      isExpanderInline,
       enableColumnActions,
       enableColumnOrdering,
       enableGrouping,
@@ -567,24 +588,45 @@ export function useDataTable<TData extends RowData>(
   // keeps it and the SSR and client size vars match — a mutation in a memo/effect
   // is dead-code-eliminated on the client and desyncs hydration.
   const baseColumnSize = tableOptions.defaultColumn?.size ?? 150
+  // With the inline chevron, the first visible data column is the tree
+  // column, and its header holds the expand-all button. Here it is found from
+  // the order of the column defs and the visibility given up front. The
+  // header and the autosize use the live column, which can be another one
+  // after a later reorder, pin or visibility change.
+  const visibility =
+    tableOptions.state?.columnVisibility ??
+    initialState?.columnVisibility ??
+    NO_VISIBILITY
+  const treeColumnId = isExpanderInline
+    ? findFirstDataColumnId(
+        flattenLeafColumns(resolvedColumns)
+          .map(getColumnDefId)
+          .filter((id): id is string => id != null && visibility[id] !== false)
+      )
+    : undefined
   const sizedColumns = React.useMemo(
     () =>
       resolvedColumns.map((def) => {
         if (!isDataColumnDef(def)) return def
+        const expandAll =
+          getColumnDefId(def) === treeColumnId
+            ? getInlineExpandAllWidth(headerControlsOptions)
+            : 0
         const minSize = Math.max(
           def.minSize ?? 0,
-          getColumnDefMinWidth(def, headerControlsOptions)
+          getColumnDefMinWidth(def, headerControlsOptions) + expandAll
         )
         const size =
           def.size != null
             ? def.size
             : Math.max(
                 baseColumnSize,
-                getColumnDefPreferredWidth(def, headerControlsOptions)
+                getColumnDefPreferredWidth(def, headerControlsOptions) +
+                  expandAll
               )
         return { ...def, minSize, size }
       }),
-    [resolvedColumns, headerControlsOptions, baseColumnSize]
+    [resolvedColumns, headerControlsOptions, baseColumnSize, treeColumnId]
   )
 
   /* eslint-enable react-hooks/preserve-manual-memoization */
@@ -771,17 +813,34 @@ export function useDataTable<TData extends RowData>(
         return value == null ? "" : String(value)
       })
       const headerText = getColumnLabel(column)
+      // The tree column holds the indentation of each row (and its inline
+      // chevron) and the expand-all button.
+      const isTreeColumn =
+        !!table.options.getSubRows && columnId === getFirstDataColumnId(table)
+      const remPx = isTreeColumn
+        ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+        : 0
+      const valueInsets = isTreeColumn
+        ? rows.map(
+            (row) =>
+              getTreeCellInsetRem(row.depth, rowHasInlineExpander(table, row)) *
+              remPx
+          )
+        : undefined
 
       // Reserve room beside the label for the header affordances that actually
       // render (sort indicator, drag grip, column-actions trigger, popover
       // filter button). Shared with the per-column minSize floor below so
       // measurement and the floor can never disagree — see helpers/header-controls.
-      const extraWidth = getHeaderControlsWidth(column, headerControlsOptions)
+      const extraWidth =
+        getHeaderControlsWidth(column, headerControlsOptions) +
+        (isTreeColumn ? getInlineExpandAllWidth(headerControlsOptions) : 0)
 
       const width = measureColumnWidth(values, headerText, {
         font,
         padding,
         extraWidth,
+        valueInsets,
       })
 
       // Respect any per-column size bounds from the column def.
@@ -875,6 +934,8 @@ export function useDataTable<TData extends RowData>(
     autoSizeAllColumns,
     enableRowOrdering,
     getRowCanDrag,
+    enableTreeGuides,
+    isExpanderInline,
     enableRowPinning,
     enableRowNumbers,
     rowNumberMode,
