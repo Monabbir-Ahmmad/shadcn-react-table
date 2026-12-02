@@ -32,6 +32,14 @@ const table = useDataTable({
 return <DataTable table={table} />
 ```
 
+## Choosing which rows can be dragged
+
+`enableRowOrdering` also takes a function, like TanStack's `enableRowSelection`. A row it refuses has no handle and cannot be dragged, but other rows can still be dropped on it. The function also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one on every render draws every row again.
+
+```tsx
+enableRowOrdering: (row) => !row.original.locked,
+```
+
 ## With virtualization
 
 Row ordering works with `enableRowVirtualization`. Drag a row toward the top or bottom edge of the table and it scrolls; the dragged row stays rendered while it moves past the rendered window, so you can drop it anywhere in a long list.

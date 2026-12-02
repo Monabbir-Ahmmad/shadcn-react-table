@@ -2169,6 +2169,14 @@ const table = useDataTable({
 return <DataTable table={table} />
 ```
 
+## Choosing which rows can be dragged
+
+`enableRowOrdering` also takes a function, like TanStack's `enableRowSelection`. A row it refuses has no handle and cannot be dragged, but other rows can still be dropped on it. The function also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one on every render draws every row again.
+
+```tsx
+enableRowOrdering: (row) => !row.original.locked,
+```
+
 ## With virtualization
 
 Row ordering works with `enableRowVirtualization`. Drag a row toward the top or bottom edge of the table and it scrolls; the dragged row stays rendered while it moves past the rendered window, so you can drop it anywhere in a long list.
@@ -2329,7 +2337,7 @@ function RowDraggingExample() {
 | --- | --- | --- | --- |
 | `enableRowDragging` | `boolean` | `false` | Adds a drag handle to each row for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false. |
 | `onRowDragEnd` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> over: RowDropTarget }) => void` |  | Called when a row is dropped on another table or a drop zone in the same `DataTableDndProvider`. Move the row in your data. |
-| `enableRowOrdering` | `boolean` | `false` | Drag-and-drop row reordering (adds a drag-handle column). |
+| `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
 | `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. |
 
 ## Related
@@ -7195,7 +7203,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `enableColumnResizing` | `boolean` | `false` | Column resizing via an edge drag handle. |
 | `layoutMode` | `LayoutMode` | `"semantic"` | How the table sizes its columns. `"semantic"` (default) uses the browser's table layout. `"grid"` keeps every column at its size and shares the spare width between the growing columns by weight (see the column's `meta.grow`; the table's own columns never grow), so the table fills its container. `"grid-no-grow"` keeps every column at its size and the table as wide as its columns. |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
-| `enableRowOrdering` | `boolean` | `false` | Drag-and-drop row reordering (adds a drag-handle column). |
+| `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
 | `enableRowPinning` | `boolean` | `false` | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` | `false` | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` | `"static"` | "static" tracks the current view (page-aware); "original" uses source index. |
@@ -7413,7 +7421,8 @@ table.dataTable.refs.searchInputRef.current?.focus()
 | `enableColumnResizing` | `boolean` |  | Column resizing via an edge drag handle. |
 | `layoutMode` | `LayoutMode` |  | How the table sizes its columns (see {@link LayoutMode}). |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
-| `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column). |
+| `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
+| `getRowCanDrag` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be dragged, when `enableRowOrdering` is a function. |
 | `enableRowPinning` | `boolean` |  | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` |  | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` |  | "static" tracks the current view (page-aware); "original" uses source index. |

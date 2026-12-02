@@ -140,6 +140,7 @@ export function DataTableBody<TData extends RowData>({
     enableColumnVirtualization,
     enableRowVirtualization,
     enableRowOrdering,
+    getRowCanDrag,
     enableRowDragging,
     renderDetailPanel,
     onRowClick,
@@ -559,6 +560,8 @@ export function DataTableBody<TData extends RowData>({
   const rowDnd = !!(enableRowOrdering || enableRowDragging)
   const isRowDraggable = (row: DataTableRow<TData>) =>
     rowDnd && !row.getIsPinned() && !row.getIsGrouped()
+  // A row that the `enableRowOrdering` function refuses has no handle.
+  const canDragRow = (row: DataTableRow<TData>) => getRowCanDrag?.(row) ?? true
 
   const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
     const isGrouped = row.getIsGrouped()
@@ -570,6 +573,7 @@ export function DataTableBody<TData extends RowData>({
           {...bodyRowProps(row, rowIndex)}
           row={row}
           draggable={isRowDraggable(row)}
+          canDrag={canDragRow(row)}
         >
           {renderCells(row, rowIndex)}
         </DataTableBodyRow>
@@ -712,6 +716,7 @@ export function DataTableBody<TData extends RowData>({
                         )}
                         row={item.row}
                         draggable={isRowDraggable(item.row)}
+                        canDrag={canDragRow(item.row)}
                       >
                         {renderCells(item.row, rowIndex)}
                       </DataTableBodyRow>
