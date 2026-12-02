@@ -383,6 +383,14 @@ export const useDataTableOptions: ApiMember[] = [
       "Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.",
   },
   {
+    name: "rowDragMode",
+    type: '"handle" | "row"',
+    required: false,
+    default: '"handle"',
+    description:
+      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on).',
+  },
+  {
     name: "enableRowPinning",
     type: "boolean",
     required: false,
@@ -426,7 +434,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called on a row drag-and-drop reorder; the consumer reorders its data.",
+      'Called on a row drag-and-drop reorder; the consumer reorders its data. With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put it under that row, for instance), not moved to its place.',
   },
   {
     name: "enableGrouping",
@@ -1377,6 +1385,14 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       "Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.",
+  },
+  {
+    name: "rowDragMode",
+    type: '"handle" | "row"',
+    required: true,
+    default: null,
+    description:
+      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on).',
   },
   {
     name: "getRowCanDrag",

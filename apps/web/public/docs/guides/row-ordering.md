@@ -63,6 +63,25 @@ return <DataTable table={table} />
 enableRowOrdering: (row) => !row.original.locked,
 ```
 
+## Dragging from the row
+
+With `rowDragMode: "row"` there is no handle column: the row itself is dragged. The other rows stay in place and a preview follows the pointer. The drag starts with the mouse (outside the row's buttons, links and fields, and outside any content marked `data-no-row-drag`), with a press and hold on a touch screen, or with Space on a cell when keyboard navigation is on. The mode also applies to `enableRowDragging`.
+
+In this mode the row is dropped _onto_ another row, not moved to its place, so `onRowOrderChange` tells you which row it landed on (for example, to put it under that row).
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  enableRowOrdering: true,
+  rowDragMode: "row",
+  onRowOrderChange: (activeRowId, overRowId) => {
+    // Move the row under `overRowId`.
+  },
+})
+```
+
 ## With virtualization
 
 Row ordering works with `enableRowVirtualization`. Drag a row toward the top or bottom edge of the table and it scrolls; the dragged row stays rendered while it moves past the rendered window, so you can drop it anywhere in a long list.
@@ -107,7 +126,8 @@ const table = useDataTable({
 })
 ```
 
-> **Custom range extractor:** A `rangeExtractor` passed in `rowVirtualizerOptions` still picks the rendered rows; the table adds the dragged row to its result.
+> **Custom range extractor:** A `rangeExtractor` passed in `rowVirtualizerOptions` still picks the rendered
+>   rows; the table adds the dragged row to its result.
 
 ## Related
 
