@@ -165,6 +165,7 @@ export function useDataTable<TData extends RowData>(
     layoutMode = "semantic",
     enableColumnAutosize: enableColumnAutosizeProp,
     enableRowOrdering: enableRowOrderingOption = false,
+    rowDragMode = "handle",
     enableRowPinning = false,
     enableRowNumbers = false,
     rowNumberMode = "static",
@@ -513,7 +514,9 @@ export function useDataTable<TData extends RowData>(
 
   const resolvedColumns = useResolvedColumns<TData>({
     columns,
-    enableRowOrdering: enableRowOrdering || enableRowDragging,
+    // There is no handle column when the row itself is dragged.
+    enableRowOrdering:
+      (enableRowOrdering || enableRowDragging) && rowDragMode === "handle",
     enableRowSelection,
     selectAllMode,
     enableSelectAll,
@@ -874,6 +877,7 @@ export function useDataTable<TData extends RowData>(
     autoSizeColumn,
     autoSizeAllColumns,
     enableRowOrdering,
+    rowDragMode,
     getRowCanDrag,
     enableRowPinning,
     enableRowNumbers,

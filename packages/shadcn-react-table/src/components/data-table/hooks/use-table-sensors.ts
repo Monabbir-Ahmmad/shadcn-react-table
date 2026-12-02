@@ -1,0 +1,87 @@
+"use client"
+
+import {
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type SensorDescriptor,
+} from "@dnd-kit/core"
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable"
+import type * as React from "react"
+
+/** Marks a row dragged by itself (`rowDragMode: "row"`), see the sensors. */
+export const DRAG_FROM_ROW = "data-drag-from-row"
+
+// A drag starts once the pointer has moved this far, so a click stays a
+// click.
+const DRAG_DISTANCE_PX = 5
+// A touch on a row dragged by itself starts a drag after a press this long
+// that moved less than the tolerance, so a swipe still scrolls the table.
+const TOUCH_HOLD_MS = 250
+const TOUCH_TOLERANCE_PX = 5
+
+const isDragFromRow = (event: React.SyntheticEvent) =>
+  event.currentTarget instanceof Element &&
+  event.currentTarget.hasAttribute(DRAG_FROM_ROW)
+
+/** The pointer sensor, which leaves the touches of a row dragged by itself to
+ *  {@link RowTouchSensor}: the browser would take them as a scroll. */
+class TablePointerSensor extends PointerSensor {
+  static activators: typeof PointerSensor.activators = [
+    {
+      eventName: "onPointerDown",
+      handler: (event, ...rest) =>
+        !(
+          (event.nativeEvent as PointerEvent).pointerType === "touch" &&
+          isDragFromRow(event)
+        ) && PointerSensor.activators[0]!.handler(event, ...rest),
+    },
+  ]
+}
+
+/** A press and hold on a row dragged by itself, on a touch screen. */
+class RowTouchSensor extends TouchSensor {
+  static activators: typeof TouchSensor.activators = [
+    {
+      eventName: "onTouchStart",
+      handler: (event, ...rest) =>
+        isDragFromRow(event) &&
+        TouchSensor.activators[0]!.handler(event, ...rest),
+    },
+  ]
+}
+
+/** Holds the place of the touch sensor while no row is dragged by itself:
+ *  dnd-kit expects the same number of sensors on every render, and this one
+ *  adds no page listener and starts no drag. */
+class NoTouchSensor {
+  static activators: typeof TouchSensor.activators = []
+  autoScrollEnabled = false
+}
+
+/**
+ * The drag sensors of a table, or of the tables of a `DataTableDndProvider`:
+ * the pointer (after a short move), the keyboard, and with `withTouchHold` a
+ * press and hold for the touches on a row dragged by itself. The touch sensor
+ * listens to every touch move of the page (dnd-kit needs it on iOS), so it is
+ * there only when a row can be dragged by itself.
+ */
+export function useTableSensors(
+  withTouchHold: boolean
+): SensorDescriptor<object>[] {
+  const pointer = useSensor(TablePointerSensor, {
+    activationConstraint: { distance: DRAG_DISTANCE_PX },
+  })
+  const keyboard = useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates,
+  })
+  const touch = useSensor(withTouchHold ? RowTouchSensor : NoTouchSensor, {
+    activationConstraint: {
+      delay: TOUCH_HOLD_MS,
+      tolerance: TOUCH_TOLERANCE_PX,
+    },
+  })
+  return useSensors(pointer, keyboard, touch)
+}
