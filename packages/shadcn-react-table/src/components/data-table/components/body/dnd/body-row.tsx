@@ -40,6 +40,11 @@ const ROW_CONTROL_SELECTOR = [
   "[data-no-row-drag]",
 ].join(", ")
 
+// Tints the row that a dragged row is over, when it may be dropped there,
+// like the other row states (see BODY_ROW_CLASS).
+const DROP_TARGET_CLASS =
+  "data-[drop-target=allowed]:[--row-tint:color-mix(in_oklab,var(--primary)_15%,transparent)]!"
+
 /**
  * Body row. `useSortable` is always called (disabled when row ordering is off).
  * Exposes its drag-handle props through {@link RowDragContext} so the drag
@@ -50,6 +55,7 @@ export function DataTableBodyRow<TData extends RowData>({
   draggable,
   canDrag = true,
   dragFromRow = false,
+  canDropOn,
   children,
   className,
   onClick,
@@ -63,6 +69,9 @@ export function DataTableBodyRow<TData extends RowData>({
   canDrag?: boolean
   /** A press on the row starts the drag (there is no handle column). */
   dragFromRow?: boolean
+  /** Whether the row with this id may be dropped on this one
+   *  (`canDropRow`). When it is not set, every row may. */
+  canDropOn?: (draggedRowId: string) => boolean
   children: React.ReactNode
   className?: string
   onClick?: React.MouseEventHandler<HTMLTableRowElement>
@@ -78,6 +87,8 @@ export function DataTableBodyRow<TData extends RowData>({
     transform,
     transition,
     isDragging,
+    isOver,
+    active,
   } = useSortable({
     id: dndId(row.id),
     // A row that cannot be dragged stays a drop target (in dnd-kit, a
@@ -131,7 +142,22 @@ export function DataTableBodyRow<TData extends RowData>({
             },
           ])
         )
+      : undefined // When a row of the same table is dragged over this one, whether it may be
+  // dropped here.
+  const dragged = active?.data.current as
+    { type?: string; tableKey?: string | null; rowId?: string } | undefined
+  const dropTarget =
+    dragFromRow &&
+    isOver &&
+    !isDragging &&
+    dragged?.type === "row" &&
+    dragged.tableKey === tableKey &&
+    dragged.rowId != null
+      ? (canDropOn?.(dragged.rowId) ?? true)
+        ? "allowed"
+        : "refused"
       : undefined
+
   // Inside a DataTableDndProvider a floating preview follows the pointer, so
   // the dragged row stays in place, dimmed.
   // A row dragged by itself also stays in place, under its own preview.
@@ -165,18 +191,21 @@ export function DataTableBodyRow<TData extends RowData>({
             style,
             "data-state": row.getIsSelected() ? "selected" : undefined,
             "data-dragging": isDragging || undefined,
-            // A row dragged by itself gets the drag listeners and the
-            // instructions for screen readers.
+            // A row dragged by itself gets the drag listeners, the
+            // instructions for screen readers and its drop target state.
             ...rowListeners,
             "aria-describedby": rowListeners
               ? attributes["aria-describedby"]
               : undefined,
             [DRAG_FROM_ROW]: rowListeners ? "" : undefined,
+            "data-drop-target": dropTarget,
             className: cn(
               BODY_ROW_CLASS,
               (onClick || onDoubleClick) && "cursor-pointer",
-              // A row dragged by itself shows a grab cursor.
-              rowListeners && "cursor-grab"
+              // A row dragged by itself shows a grab cursor and the drop
+              // target tint.
+              rowListeners && "cursor-grab",
+              dragFromRow && DROP_TARGET_CLASS
             ),
           } as React.ComponentProps<"tr">,
           { ...rest, onClick, onDoubleClick, className }

@@ -89,6 +89,9 @@ const ROW_SCOPED_KEYS = new Set([
   "onRowDoubleClick",
   "onCellClick",
   "onCellDoubleClick",
+  // Read when a row is dragged over another one (through `latest`), not by
+  // the rows themselves.
+  "canDropRow",
   "refs",
   // Rows take their padding from a CSS variable on the table root.
   "density",
@@ -579,6 +582,15 @@ export function DataTableBody<TData extends RowData>({
     rowDnd && !row.getIsPinned() && !row.getIsGrouped()
   // A row that the `enableRowOrdering` function refuses has no handle.
   const canDragRow = (row: DataTableRow<TData>) => getRowCanDrag?.(row) ?? true
+  /** Whether a row may be dropped on `target` in row mode (`canDropRow`,
+   *  read when the row is dragged over `target`). */
+  const canDropOn = (target: DataTableRow<TData>) => (draggedRowId: string) => {
+    // A drop only reorders when row ordering is on (see `useTableDnd`).
+    if (!enableRowOrdering) return false
+    const { canDropRow } = latest.current
+    const row = table.getCoreRowModel().rowsById[draggedRowId]
+    return !canDropRow || !row || canDropRow(row, target)
+  }
 
   const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
     const isGrouped = row.getIsGrouped()
@@ -592,6 +604,7 @@ export function DataTableBody<TData extends RowData>({
           draggable={isRowDraggable(row)}
           canDrag={canDragRow(row)}
           dragFromRow={dragFromRow}
+          canDropOn={dragFromRow ? canDropOn(row) : undefined}
         >
           {renderCells(row, rowIndex)}
         </DataTableBodyRow>
@@ -736,6 +749,9 @@ export function DataTableBody<TData extends RowData>({
                         draggable={isRowDraggable(item.row)}
                         canDrag={canDragRow(item.row)}
                         dragFromRow={dragFromRow}
+                        canDropOn={
+                          dragFromRow ? canDropOn(item.row) : undefined
+                        }
                       >
                         {renderCells(item.row, rowIndex)}
                       </DataTableBodyRow>

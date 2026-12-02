@@ -69,6 +69,60 @@ async function dragRow(from: string, rowCount: number) {
   await dragPointer(cell, { dx: 0, dy: rowHeight * rowCount })
 }
 
+/** Presses the mouse on a row and returns what moves and drops it. The
+ *  caller can look at the table between the moves. `moveDown` takes the
+ *  distance from where the row was picked up. */
+async function pickUpRow(cell: HTMLElement) {
+  const { left, top, height } = cell.getBoundingClientRect()
+  const start = { x: left + 20, y: top + height / 2 }
+  const pointer = {
+    bubbles: true,
+    pointerId: 1,
+    isPrimary: true,
+    pointerType: "mouse",
+    button: 0,
+  }
+  const moveTo = async (offsetY: number) => {
+    document.dispatchEvent(
+      new PointerEvent("pointermove", {
+        ...pointer,
+        buttons: 1,
+        clientX: start.x,
+        clientY: start.y + offsetY,
+      })
+    )
+    await nextFrame()
+  }
+  cell.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      ...pointer,
+      buttons: 1,
+      clientX: start.x,
+      clientY: start.y,
+    })
+  )
+  // The first move starts the drag, the next ones move it.
+  await moveTo(DRAG_START_PX)
+  let offsetY = DRAG_START_PX
+  return {
+    moveDown: async (distance: number) => {
+      offsetY = distance
+      await moveTo(offsetY)
+    },
+    drop: async () => {
+      document.dispatchEvent(
+        new PointerEvent("pointerup", {
+          ...pointer,
+          buttons: 0,
+          clientX: start.x,
+          clientY: start.y + offsetY,
+        })
+      )
+      await nextFrame()
+    },
+  }
+}
+
 describe("rows dragged by themselves", () => {
   it("reports the row it is dropped on, only where the pointer is, and draws no handle column", async () => {
     const onRowOrderChange = vi.fn()
@@ -139,36 +193,10 @@ describe("rows dragged by themselves", () => {
     await nextFrame()
     const cell = cellOf("Name 1")
     const rowHeight = cell.closest("tr")!.offsetHeight
-    const { left, top } = cell.getBoundingClientRect()
-    const start = { x: left + 20, y: top + rowHeight / 2 }
-    const pointer = {
-      bubbles: true,
-      pointerId: 1,
-      isPrimary: true,
-      pointerType: "mouse",
-      button: 0,
-    }
+    const { top } = cell.getBoundingClientRect()
 
-    cell.dispatchEvent(
-      new PointerEvent("pointerdown", {
-        ...pointer,
-        buttons: 1,
-        clientX: start.x,
-        clientY: start.y,
-      })
-    )
-    // The first move starts the drag, the second one moves it.
-    for (const distance of [DRAG_START_PX, rowHeight * 2]) {
-      document.dispatchEvent(
-        new PointerEvent("pointermove", {
-          ...pointer,
-          buttons: 1,
-          clientX: start.x,
-          clientY: start.y + distance,
-        })
-      )
-      await nextFrame()
-    }
+    const drag = await pickUpRow(cell)
+    await drag.moveDown(rowHeight * 2)
 
     const preview = document.querySelector(
       '[data-slot="data-table-drag-preview"]'
@@ -181,10 +209,49 @@ describe("rows dragged by themselves", () => {
     )
     expect(cellOf("Name 2").closest("tr")!.style.transform).toBe("")
 
-    document.dispatchEvent(
-      new PointerEvent("pointerup", { ...pointer, buttons: 0 })
+    await drag.drop()
+  })
+
+  it("marks the row under the pointer as a drop target the function allows or refuses, and still reports a refused drop", async () => {
+    const onRowOrderChange = vi.fn()
+    render(
+      <RowTable
+        canDropRow={(_row, target) => target.id !== "row-3"}
+        onRowOrderChange={onRowOrderChange}
+      />
     )
     await nextFrame()
+    const cell = cellOf("Name 1")
+    const rowHeight = cell.closest("tr")!.offsetHeight
+    const dropTargetOf = (text: string) =>
+      cellOf(text).closest("tr")!.getAttribute("data-drop-target")
+
+    const drag = await pickUpRow(cell)
+    await drag.moveDown(rowHeight)
+    expect(dropTargetOf("Name 2")).toBe("allowed")
+    await drag.moveDown(rowHeight * 2)
+    expect(dropTargetOf("Name 3")).toBe("refused")
+    expect(dropTargetOf("Name 2")).toBeNull()
+    await drag.drop()
+
+    expect(dropTargetOf("Name 3")).toBeNull()
+    expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-3")
+  })
+
+  it("marks every row as refused when dropping a row reorders nothing", async () => {
+    render(<RowTable enableRowOrdering={false} enableRowDragging />)
+    await nextFrame()
+    const cell = cellOf("Name 1")
+    const rowHeight = cell.closest("tr")!.offsetHeight
+
+    const drag = await pickUpRow(cell)
+    await drag.moveDown(rowHeight)
+
+    expect(
+      cellOf("Name 2").closest("tr")!.getAttribute("data-drop-target")
+    ).toBe("refused")
+
+    await drag.drop()
   })
 
   it("starts a drag with a press and hold on a touch screen, and not with a quick swipe", async () => {
