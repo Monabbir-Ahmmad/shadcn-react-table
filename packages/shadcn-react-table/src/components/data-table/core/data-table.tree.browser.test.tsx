@@ -29,8 +29,13 @@ const tree: Node[] = [
 
 const TREE_COLUMN_WIDTH = 120
 
+// One array for every render: new columns would re-render the rows anyway.
+const NAME_COLUMNS = [
+  { accessorKey: "name", header: "Name", size: TREE_COLUMN_WIDTH },
+]
+
 function TreeTable({
-  columns = [{ accessorKey: "name", header: "Name", size: TREE_COLUMN_WIDTH }],
+  columns = NAME_COLUMNS,
   onTable,
   ...options
 }: Partial<UseDataTableOptions<Node>> & {
@@ -159,5 +164,18 @@ describe("tree with the chevron inside the first column", () => {
     expect(table!.getColumn("name")!.getSize()).toBeGreaterThanOrEqual(
       Math.floor(roomNeeded)
     )
+  })
+
+  it("drops the chevrons when getRowCanExpand stops allowing rows to open", () => {
+    const chevrons = () =>
+      screen.queryAllByRole("button", { name: /toggle row expanded/i })
+    const { rerender } = render(<TreeTable />)
+    expect(chevrons()).toHaveLength(2)
+
+    rerender(<TreeTable getRowCanExpand={() => false} />)
+    expect(chevrons()).toHaveLength(0)
+
+    rerender(<TreeTable />)
+    expect(chevrons()).toHaveLength(2)
   })
 })

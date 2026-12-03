@@ -194,6 +194,8 @@ export function DataTableBody<TData extends RowData>({
     table.options.enableCellSpanning,
     table.options.groupedColumnMode,
     table.options.keepPinnedRows,
+    // Decides which rows show a chevron.
+    table.options.getRowCanExpand,
     headerRowCount,
     virtualColumns.map((vc) => vc.index).join(),
   ]
