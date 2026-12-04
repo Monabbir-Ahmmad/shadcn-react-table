@@ -17,6 +17,9 @@ export interface RowDragHandleProps {
   attributes: Record<string, unknown>
   listeners: Record<string, unknown> | undefined
   setActivatorNodeRef: (el: HTMLElement | null) => void
+  /** When false, the `enableRowOrdering` function refuses the row, and it
+   *  shows no handle. */
+  canDrag: boolean
 }
 
 export const RowDragContext = React.createContext<RowDragHandleProps | null>(
@@ -53,6 +56,8 @@ function RowDragHandle({
   Icon: IconComponent
 }) {
   const ctx = React.useContext(RowDragContext)
+  // A row that cannot be dragged shows no handle.
+  if (ctx && !ctx.canDrag) return null
   return (
     <Button
       type="button"

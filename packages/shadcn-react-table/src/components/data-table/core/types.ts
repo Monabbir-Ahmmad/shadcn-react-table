@@ -648,6 +648,9 @@ export interface DataTableConfig<TData extends RowData> {
   /** Auto-size every resizable visible column. */
   autoSizeAllColumns: () => void
   enableRowOrdering: boolean
+  rowDragMode: "handle" | "row"
+  /** Whether a row can be dragged, when `enableRowOrdering` is a function. */
+  getRowCanDrag?: (row: DataTableRow<TData>) => boolean
   enableRowPinning: boolean
   enableRowNumbers: boolean
   rowNumberMode: "static" | "original"
@@ -1054,8 +1057,20 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    * the column to its default size instead.
    */
   enableColumnAutosize?: boolean
-  /** Drag-and-drop row reordering (adds a drag-handle column). */
-  enableRowOrdering?: boolean
+  /** Drag-and-drop row reordering (adds a drag-handle column). A function
+   *  decides per row, like TanStack's `enableRowSelection`: a row it refuses
+   *  has no handle and cannot be dragged, but it stays a drop target. It also
+   *  decides which rows `enableRowDragging` can drag out. Pass a stable
+   *  function: a new one draws every row again. */
+  enableRowOrdering?: boolean | ((row: DataTableRow<TData>) => boolean)
+  /** What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the
+   *  injected handle column ("handle", default) or the row itself ("row": no
+   *  handle column). In "row" mode a row is dropped onto another one (see
+   *  `onRowOrderChange`), the other rows stay in place and a preview follows
+   *  the pointer. It starts with the mouse (outside the row's controls and
+   *  `data-no-row-drag` content), a press and hold on a touch screen, or
+   *  Space on a cell (keyboard navigation on). */
+  rowDragMode?: "handle" | "row"
   /** Row pinning (top) via a pin toggle in the row-number column. */
   enableRowPinning?: boolean
   /** Adds a leading row-number column. */
@@ -1074,7 +1089,9 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
     table: DataTableInstance<TData>
     over: RowDropTarget
   }) => void
-  /** Called on a row drag-and-drop reorder; the consumer reorders its data. */
+  /** Called on a row drag-and-drop reorder; the consumer reorders its data.
+   *  With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put
+   *  it under that row, for instance), not moved to its place. */
   onRowOrderChange?: (activeRowId: string, overRowId: string) => void
   /** Row grouping (group-by menu + drop-to-group zone + aggregated group rows). */
   enableGrouping?: boolean

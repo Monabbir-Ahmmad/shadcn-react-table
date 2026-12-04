@@ -1,6 +1,10 @@
 "use client"
 
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  type SortingStrategy,
+} from "@dnd-kit/sortable"
 import { type RowData } from "@tanstack/react-table"
 import type { Virtualizer } from "@tanstack/react-virtual"
 import * as React from "react"
@@ -17,6 +21,7 @@ import {
 import type { DataTableInstance } from "../../core/types"
 import { getPinSide } from "../../helpers/column-pinning"
 import { getHasColumnSpans, getRowColSpans } from "../../helpers/column-spans"
+import { usesRowDragMode } from "../../helpers/uses-row-drag-mode"
 import { getHeaderRowCount } from "../../helpers/grid-rows"
 import { resolveRowHeight } from "../../helpers/resolve-row-height"
 import type {
@@ -66,6 +71,12 @@ interface CellSpan<TData extends RowData> {
    *  split in two. The first part keeps the key of the cell. */
   key?: string
 }
+
+// In row mode a row is dropped onto another row, not between two rows. The
+// default sorting strategy would slide the rows between the dragged row and
+// the target out of the way, but the drop target is found from where the
+// rows really are.
+const keepRowsInPlace: SortingStrategy = () => null
 
 // Table-instance members scoped to single rows (handled by `rowDeps`), event
 // handlers (read through a ref), and the refs object (new every render).
@@ -140,6 +151,8 @@ export function DataTableBody<TData extends RowData>({
     enableColumnVirtualization,
     enableRowVirtualization,
     enableRowOrdering,
+    getRowCanDrag,
+    rowDragMode,
     enableRowDragging,
     renderDetailPanel,
     onRowClick,
@@ -557,8 +570,15 @@ export function DataTableBody<TData extends RowData>({
   )
 
   const rowDnd = !!(enableRowOrdering || enableRowDragging)
+  // Whether rows are dragged by themselves, with no handle column.
+  const dragFromRow = usesRowDragMode(table)
+  // In row mode the other rows stay in place during a drag.
+  const rowSortingStrategy =
+    rowDragMode === "row" ? keepRowsInPlace : verticalListSortingStrategy
   const isRowDraggable = (row: DataTableRow<TData>) =>
     rowDnd && !row.getIsPinned() && !row.getIsGrouped()
+  // A row that the `enableRowOrdering` function refuses has no handle.
+  const canDragRow = (row: DataTableRow<TData>) => getRowCanDrag?.(row) ?? true
 
   const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
     const isGrouped = row.getIsGrouped()
@@ -570,6 +590,8 @@ export function DataTableBody<TData extends RowData>({
           {...bodyRowProps(row, rowIndex)}
           row={row}
           draggable={isRowDraggable(row)}
+          canDrag={canDragRow(row)}
+          dragFromRow={dragFromRow}
         >
           {renderCells(row, rowIndex)}
         </DataTableBodyRow>
@@ -712,6 +734,8 @@ export function DataTableBody<TData extends RowData>({
                         )}
                         row={item.row}
                         draggable={isRowDraggable(item.row)}
+                        canDrag={canDragRow(item.row)}
+                        dragFromRow={dragFromRow}
                       >
                         {renderCells(item.row, rowIndex)}
                       </DataTableBodyRow>
@@ -726,7 +750,7 @@ export function DataTableBody<TData extends RowData>({
               return (
                 <SortableContext
                   items={sortableIds}
-                  strategy={verticalListSortingStrategy}
+                  strategy={rowSortingStrategy}
                 >
                   {nodes}
                 </SortableContext>
@@ -738,10 +762,7 @@ export function DataTableBody<TData extends RowData>({
         ) : hasRows ? (
           <>
             {!stickyPins && topRows.map((row, i) => renderRow(row, i))}
-            <SortableContext
-              items={sortableIds}
-              strategy={verticalListSortingStrategy}
-            >
+            <SortableContext items={sortableIds} strategy={rowSortingStrategy}>
               {renderCenterRows()}
             </SortableContext>
             {!stickyPins &&

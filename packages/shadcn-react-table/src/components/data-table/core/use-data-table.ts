@@ -164,7 +164,8 @@ export function useDataTable<TData extends RowData>(
     enableColumnResizing = false,
     layoutMode = "semantic",
     enableColumnAutosize: enableColumnAutosizeProp,
-    enableRowOrdering = false,
+    enableRowOrdering: enableRowOrderingOption = false,
+    rowDragMode = "handle",
     enableRowPinning = false,
     enableRowNumbers = false,
     rowNumberMode = "static",
@@ -273,6 +274,14 @@ export function useDataTable<TData extends RowData>(
     () => resolveIcons(configCtx.icons, iconsProp),
     [configCtx.icons, iconsProp]
   )
+
+  // `enableRowOrdering` can be a function that decides, row by row, which
+  // rows can be dragged.
+  const enableRowOrdering = !!enableRowOrderingOption
+  const getRowCanDrag =
+    typeof enableRowOrderingOption === "function"
+      ? enableRowOrderingOption
+      : undefined
 
   // Expansion turns on for tree data (getSubRows), detail panels, or grouping.
   const enableExpanding =
@@ -505,7 +514,9 @@ export function useDataTable<TData extends RowData>(
 
   const resolvedColumns = useResolvedColumns<TData>({
     columns,
-    enableRowOrdering: enableRowOrdering || enableRowDragging,
+    // There is no handle column when the row itself is dragged.
+    enableRowOrdering:
+      (enableRowOrdering || enableRowDragging) && rowDragMode === "handle",
     enableRowSelection,
     selectAllMode,
     enableSelectAll,
@@ -866,6 +877,8 @@ export function useDataTable<TData extends RowData>(
     autoSizeColumn,
     autoSizeAllColumns,
     enableRowOrdering,
+    rowDragMode,
+    getRowCanDrag,
     enableRowPinning,
     enableRowNumbers,
     rowNumberMode,

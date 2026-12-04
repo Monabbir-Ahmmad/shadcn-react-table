@@ -347,6 +347,10 @@ export function useGridNavigation<T extends HTMLElement>({
     if (!enabled) return
     const root = ref.current
     if (!root) return
+    // While a row or a column is dragged with the keyboard, the keys move it
+    // and not the focus.
+    if (root.querySelector("[data-dragging]")) return
+
     // A control keeps the keys it handled: the down arrow that opens a menu
     // button, the Escape that closes a popup.
     if (event.defaultPrevented) return
