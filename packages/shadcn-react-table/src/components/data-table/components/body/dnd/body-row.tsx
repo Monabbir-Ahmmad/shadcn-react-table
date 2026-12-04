@@ -23,6 +23,7 @@ import { DndKeyContext, useDndId } from "../../../core/dnd-scope"
 export function DataTableBodyRow<TData extends RowData>({
   row,
   draggable,
+  canDrag = true,
   children,
   className,
   onClick,
@@ -31,6 +32,9 @@ export function DataTableBodyRow<TData extends RowData>({
 }: Omit<React.ComponentProps<"tr">, "children"> & {
   row: DataTableRow<TData>
   draggable: boolean
+  /** When false, the row cannot be dragged and has no handle, but it is
+   *  still a drop target. */
+  canDrag?: boolean
   children: React.ReactNode
   className?: string
   onClick?: React.MouseEventHandler<HTMLTableRowElement>
@@ -48,7 +52,9 @@ export function DataTableBodyRow<TData extends RowData>({
     isDragging,
   } = useSortable({
     id: dndId(row.id),
-    disabled: !draggable,
+    // A boolean `disabled` only stops the drag: a row that cannot be dragged
+    // is still a drop target.
+    disabled: !(draggable && canDrag),
     data: { type: "row", tableKey, rowId: row.id },
   })
 
@@ -68,8 +74,11 @@ export function DataTableBodyRow<TData extends RowData>({
       attributes: attributes as unknown as Record<string, unknown>,
       listeners: listeners as Record<string, unknown> | undefined,
       setActivatorNodeRef,
+      // Hides the handle of a row that the function refuses. A pinned or
+      // grouped row keeps its handle, which does nothing.
+      canDrag,
     }),
-    [attributes, listeners, setActivatorNodeRef]
+    [attributes, listeners, setActivatorNodeRef, canDrag]
   )
 
   return (

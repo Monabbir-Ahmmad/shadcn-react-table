@@ -50,7 +50,7 @@
 | `enableColumnResizing` | `boolean` | `false` | Column resizing via an edge drag handle. |
 | `layoutMode` | `LayoutMode` | `"semantic"` | How the table sizes its columns. `"semantic"` (default) uses the browser's table layout. `"grid"` keeps every column at its size and shares the spare width between the growing columns by weight (see the column's `meta.grow`; the table's own columns never grow), so the table fills its container. `"grid-no-grow"` keeps every column at its size and the table as wide as its columns. |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
-| `enableRowOrdering` | `boolean` | `false` | Drag-and-drop row reordering (adds a drag-handle column). |
+| `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
 | `enableRowPinning` | `boolean` | `false` | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` | `false` | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` | `"static"` | "static" tracks the current view (page-aware); "original" uses source index. |

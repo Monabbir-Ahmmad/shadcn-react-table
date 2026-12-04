@@ -648,6 +648,8 @@ export interface DataTableConfig<TData extends RowData> {
   /** Auto-size every resizable visible column. */
   autoSizeAllColumns: () => void
   enableRowOrdering: boolean
+  /** Whether a row can be dragged, when `enableRowOrdering` is a function. */
+  getRowCanDrag?: (row: DataTableRow<TData>) => boolean
   enableRowPinning: boolean
   enableRowNumbers: boolean
   rowNumberMode: "static" | "original"
@@ -1054,8 +1056,12 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    * the column to its default size instead.
    */
   enableColumnAutosize?: boolean
-  /** Drag-and-drop row reordering (adds a drag-handle column). */
-  enableRowOrdering?: boolean
+  /** Drag-and-drop row reordering (adds a drag-handle column). A function
+   *  decides per row, like TanStack's `enableRowSelection`: a row it refuses
+   *  has no handle and cannot be dragged, but it stays a drop target. It also
+   *  decides which rows `enableRowDragging` can drag out. Pass a stable
+   *  function: a new one draws every row again. */
+  enableRowOrdering?: boolean | ((row: DataTableRow<TData>) => boolean)
   /** Row pinning (top) via a pin toggle in the row-number column. */
   enableRowPinning?: boolean
   /** Adds a leading row-number column. */

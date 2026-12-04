@@ -376,10 +376,11 @@ export const useDataTableOptions: ApiMember[] = [
   },
   {
     name: "enableRowOrdering",
-    type: "boolean",
+    type: "boolean | ((row: DataTableRow<TData>) => boolean)",
     required: false,
     default: "false",
-    description: "Drag-and-drop row reordering (adds a drag-handle column).",
+    description:
+      "Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.",
   },
   {
     name: "enableRowPinning",
@@ -1374,7 +1375,16 @@ export const dataTableOptions: ApiMember[] = [
     type: "boolean",
     required: true,
     default: null,
-    description: "Drag-and-drop row reordering (adds a drag-handle column).",
+    description:
+      "Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.",
+  },
+  {
+    name: "getRowCanDrag",
+    type: "(row: DataTableRow<TData>) => boolean",
+    required: false,
+    default: null,
+    description:
+      "Whether a row can be dragged, when `enableRowOrdering` is a function.",
   },
   {
     name: "enableRowPinning",
