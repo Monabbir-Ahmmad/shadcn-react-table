@@ -35,6 +35,7 @@ import {
 import { getColumnLabel } from "../../helpers/column-label"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
 
 // Stands in for the All/Any picker when splitting the localized sentence.
 const LOGIC_SLOT = "\u0000"
@@ -198,7 +199,7 @@ function FilterPanelContent<TData extends RowData>({
             <SelectTrigger className="w-auto min-w-20">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent {...SELECT_LIST_PROPS}>
               <SelectItem value="all">
                 {localization.advancedFiltersMatchAll}
               </SelectItem>
@@ -241,7 +242,7 @@ function FilterPanelContent<TData extends RowData>({
                           placeholder={localization.advancedFiltersColumn}
                         />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent {...SELECT_LIST_PROPS}>
                         {columns.map((c) => (
                           <SelectItem key={c.id} value={c.id}>
                             {getColumnLabel(c)}
@@ -269,7 +270,7 @@ function FilterPanelContent<TData extends RowData>({
                       <SelectTrigger className="w-40 shrink-0">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent {...SELECT_LIST_PROPS}>
                         {operators.map((op) => (
                           <SelectItem key={op} value={op}>
                             {localization.advancedFilterOperators[op] ?? op}
@@ -353,7 +354,7 @@ function RuleValueInput<TData extends RowData>({
         <SelectTrigger className="flex-1">
           <SelectValue placeholder={localization.advancedFiltersValue} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent {...SELECT_LIST_PROPS}>
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value}>
               {o.label}
@@ -373,7 +374,7 @@ function RuleValueInput<TData extends RowData>({
         <SelectTrigger className="flex-1">
           <SelectValue placeholder={localization.advancedFiltersValue} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent {...SELECT_LIST_PROPS}>
           <SelectItem value="true">{localization.true}</SelectItem>
           <SelectItem value="false">{localization.false}</SelectItem>
         </SelectContent>

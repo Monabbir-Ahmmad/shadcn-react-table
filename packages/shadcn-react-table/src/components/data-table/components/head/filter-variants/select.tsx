@@ -15,6 +15,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import { getColumnLabel } from "../../../helpers/column-label"
 import { FIELD_CLASS, useSelectOptions, type FilterFieldProps } from "./shared"
 import { dt } from "../../../core/internal"
+import { SELECT_LIST_PROPS } from "../../../helpers/select-list-props"
 
 export function SelectFilterField<TData extends RowData, TValue>({
   column,
@@ -39,7 +40,7 @@ export function SelectFilterField<TData extends RowData, TValue>({
             placeholder={localization.filterPlaceholder(getColumnLabel(column))}
           />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent {...SELECT_LIST_PROPS}>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
