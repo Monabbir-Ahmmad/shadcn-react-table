@@ -14,8 +14,9 @@ import { toStableInstance } from "../helpers/stable-instance"
 import { DataTableBody } from "../components/body/data-table-body"
 import { ColumnSizing } from "../components/body/column-sizing"
 import { getHasColumnSpans } from "../helpers/column-spans"
+import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { DataTableRowMotion } from "../components/body/row-motion"
-import { DraggedRowTracker } from "../components/body/dnd"
+import { DraggedRowTracker, RowDragPreview } from "../components/body/dnd"
 import {
   DataTableFooter,
   hasFooter,
@@ -284,6 +285,14 @@ function DataTableRoot<TData extends RowData>({
       },
     })
   }, [dndScope, dndKey])
+  // Ask the provider for its touch hold while rows are dragged by
+  // themselves. The effect depends on the provider's callback, not on the
+  // scope object, which changes on each render of the provider.
+  const requestTouchHold = dndScope?.requestTouchHold
+  const isRowDragMode = usesRowDragMode(table)
+  React.useEffect(() => {
+    if (requestTouchHold && isRowDragMode) return requestTouchHold()
+  }, [requestTouchHold, isRowDragMode])
   // The row being dragged, kept rendered by the row virtualizer while the
   // drag scrolls it out of the window (see DraggedRowTracker).
   const [draggedRowId, setDraggedRowId] = React.useState<string | null>(null)
@@ -702,6 +711,7 @@ function DataTableRoot<TData extends RowData>({
               onDragEnd={handleDragEnd}
             >
               {dndContent}
+              {isRowDragMode && <RowDragPreview table={table} />}
             </DndContext>
           )}
         </DndKeyContext.Provider>

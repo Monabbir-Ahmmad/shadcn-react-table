@@ -177,6 +177,23 @@ describe("row reordering", () => {
     expect(onRowOrderChange.mock.calls[0]![1]).toBe("row-3")
   })
 
+  it("gives no handle to a row the function refuses, which stays a drop target", async () => {
+    const onRowOrderChange = vi.fn()
+    render(
+      <Table
+        enableRowOrdering={(row) => row.id !== "row-4"}
+        onRowOrderChange={onRowOrderChange}
+      />
+    )
+    const handles = screen.getAllByRole("button", { name: /reorder row/i })
+    expect(handles).toHaveLength(4)
+
+    const height = handles[0]!.closest("tr")!.offsetHeight
+    await dragPointer(handles[0]!, { dx: 0, dy: height * 3 })
+
+    expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-4")
+  })
+
   it("reports the moved row after a keyboard move", async () => {
     const onRowOrderChange = vi.fn()
     render(<Table enableRowOrdering onRowOrderChange={onRowOrderChange} />)

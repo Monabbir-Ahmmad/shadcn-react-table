@@ -14,6 +14,36 @@ import { BODY_ROW_CLASS } from "../../../core/constants"
 import { RowDragContext } from "../../../injected-columns/injected-columns"
 import type { DataTableRow } from "../../../core/table-types"
 import { DndKeyContext, useDndId } from "../../../core/dnd-scope"
+import { DRAG_FROM_ROW } from "../../../hooks/use-table-sensors"
+
+// The controls of a row that keep their own press (the grid's roving
+// controls included), and the content that a cell keeps out of the drag
+// (`data-no-row-drag`, such as text to select). A cell itself is not a
+// control.
+const ROW_CONTROL_SELECTOR = [
+  "button",
+  "a",
+  "input",
+  "select",
+  "textarea",
+  "label",
+  "summary",
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="button"]',
+  '[role="checkbox"]',
+  '[role="switch"]',
+  '[role="link"]',
+  '[role="menuitem"]',
+  '[role="combobox"]',
+  "[data-grid-roving]",
+  '[tabindex]:not([tabindex="-1"]):not([data-cell-row])',
+  "[data-no-row-drag]",
+].join(", ")
+
+// Tints the row that a dragged row is over, when it may be dropped there,
+// like the other row states (see BODY_ROW_CLASS).
+const DROP_TARGET_CLASS =
+  "data-[drop-target=allowed]:[--row-tint:color-mix(in_oklab,var(--primary)_15%,transparent)]!"
 
 /**
  * Body row. `useSortable` is always called (disabled when row ordering is off).
@@ -23,6 +53,9 @@ import { DndKeyContext, useDndId } from "../../../core/dnd-scope"
 export function DataTableBodyRow<TData extends RowData>({
   row,
   draggable,
+  canDrag = true,
+  dragFromRow = false,
+  canDropOn,
   children,
   className,
   onClick,
@@ -31,6 +64,14 @@ export function DataTableBodyRow<TData extends RowData>({
 }: Omit<React.ComponentProps<"tr">, "children"> & {
   row: DataTableRow<TData>
   draggable: boolean
+  /** When false, the row cannot be dragged and has no handle, but it is
+   *  still a drop target. */
+  canDrag?: boolean
+  /** A press on the row starts the drag (there is no handle column). */
+  dragFromRow?: boolean
+  /** Whether the row with this id may be dropped on this one
+   *  (`canDropRow`). When it is not set, every row may. */
+  canDropOn?: (draggedRowId: string) => boolean
   children: React.ReactNode
   className?: string
   onClick?: React.MouseEventHandler<HTMLTableRowElement>
@@ -46,15 +87,81 @@ export function DataTableBodyRow<TData extends RowData>({
     transform,
     transition,
     isDragging,
+    isOver,
+    active,
   } = useSortable({
     id: dndId(row.id),
-    disabled: !draggable,
+    // A row that cannot be dragged stays a drop target (in dnd-kit, a
+    // boolean `disabled` only stops the drag). When rows are dragged by
+    // themselves, a group row is not a target (its id is made up, it is not a
+    // row of the data), and neither is a pinned row (it is outside the
+    // sortable list).
+    disabled: {
+      draggable: !(draggable && canDrag),
+      droppable: dragFromRow && (row.getIsGrouped() || !!row.getIsPinned()),
+    },
     data: { type: "row", tableKey, rowId: row.id },
   })
 
+  // In row mode, a press anywhere on the row starts the drag, except on a
+  // control of the row (a button, a link, a field) or on content marked
+  // `data-no-row-drag`: those keep their own press. A press inside a portal
+  // of the row, such as an open menu, is ignored too: React sends it up to
+  // the row, but the page does not. From the keyboard, Space on a focused
+  // cell starts the drag. Enter does not, because it runs the cell's own
+  // command. `listeners` is undefined when the row cannot be dragged.
+  const shouldStartDrag = (
+    event: React.SyntheticEvent<HTMLTableRowElement>
+  ) => {
+    const target = event.target as Element
+    // Skip a press in a portal of the row, or in a table nested in one of
+    // its cells.
+    if (target.closest("tr") !== event.currentTarget) return false
+    if (event.type === "keydown") {
+      return (
+        target.matches("[data-cell-row]") &&
+        (event.nativeEvent as KeyboardEvent).code === "Space"
+      )
+    }
+    // A control that wraps the whole row is not a control of the row, and
+    // the row itself may be focusable.
+    const control = target.closest(ROW_CONTROL_SELECTOR)
+    return (
+      !control ||
+      control === event.currentTarget ||
+      !event.currentTarget.contains(control)
+    )
+  }
+  const rowListeners =
+    dragFromRow && listeners
+      ? Object.fromEntries(
+          Object.entries(listeners).map(([name, listener]) => [
+            name,
+            (event: React.SyntheticEvent<HTMLTableRowElement>) => {
+              if (shouldStartDrag(event)) listener(event)
+            },
+          ])
+        )
+      : undefined // When a row of the same table is dragged over this one, whether it may be
+  // dropped here.
+  const dragged = active?.data.current as
+    { type?: string; tableKey?: string | null; rowId?: string } | undefined
+  const dropTarget =
+    dragFromRow &&
+    isOver &&
+    !isDragging &&
+    dragged?.type === "row" &&
+    dragged.tableKey === tableKey &&
+    dragged.rowId != null
+      ? (canDropOn?.(dragged.rowId) ?? true)
+        ? "allowed"
+        : "refused"
+      : undefined
+
   // Inside a DataTableDndProvider a floating preview follows the pointer, so
   // the dragged row stays in place, dimmed.
-  const previewed = isDragging && tableKey != null
+  // A row dragged by itself also stays in place, under its own preview.
+  const previewed = isDragging && (tableKey != null || dragFromRow)
   const style: React.CSSProperties = {
     transform: previewed ? undefined : CSS.Transform.toString(transform),
     transition,
@@ -68,8 +175,11 @@ export function DataTableBodyRow<TData extends RowData>({
       attributes: attributes as unknown as Record<string, unknown>,
       listeners: listeners as Record<string, unknown> | undefined,
       setActivatorNodeRef,
+      // Hides the handle of a row that the function refuses. A pinned or
+      // grouped row keeps its handle, which does nothing.
+      canDrag,
     }),
-    [attributes, listeners, setActivatorNodeRef]
+    [attributes, listeners, setActivatorNodeRef, canDrag]
   )
 
   return (
@@ -81,9 +191,21 @@ export function DataTableBodyRow<TData extends RowData>({
             style,
             "data-state": row.getIsSelected() ? "selected" : undefined,
             "data-dragging": isDragging || undefined,
+            // A row dragged by itself gets the drag listeners, the
+            // instructions for screen readers and its drop target state.
+            ...rowListeners,
+            "aria-describedby": rowListeners
+              ? attributes["aria-describedby"]
+              : undefined,
+            [DRAG_FROM_ROW]: rowListeners ? "" : undefined,
+            "data-drop-target": dropTarget,
             className: cn(
               BODY_ROW_CLASS,
-              (onClick || onDoubleClick) && "cursor-pointer"
+              (onClick || onDoubleClick) && "cursor-pointer",
+              // A row dragged by itself shows a grab cursor and the drop
+              // target tint.
+              rowListeners && "cursor-grab",
+              dragFromRow && DROP_TARGET_CLASS
             ),
           } as React.ComponentProps<"tr">,
           { ...rest, onClick, onDoubleClick, className }
