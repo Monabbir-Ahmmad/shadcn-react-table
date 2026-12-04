@@ -6,6 +6,17 @@ see the [updating guide](https://monabbir-ahmmad.github.io/shadcn-react-table/do
 Changes waiting for a release are in [`.changeset/`](../../.changeset), and
 move here when the next version is cut.
 
+## 1.6.0
+
+### Minor Changes
+
+- **New:** `enableRowOrdering` also takes a function that decides which rows can be dragged, like `enableRowSelection`. A row it refuses has no drag handle and cannot be dragged, but other rows can still be dropped on it.
+
+### Patch Changes
+
+- **Fixed:** the "Rows per page" list now opens beside its trigger and flips to the side that has room, so it is no longer cut off or laid over the trigger when the pagination sits at the bottom of the viewport.
+- **Fixed:** the other select lists of the table (a column's select filter, a cell's select editor, the selects of the advanced filter panel) now open beside their trigger and flip to the side that has room, like the "Rows per page" list. Near the bottom of the viewport a list no longer covers its trigger or gets cut off.
+
 ## 1.5.0
 
 ### Minor Changes
