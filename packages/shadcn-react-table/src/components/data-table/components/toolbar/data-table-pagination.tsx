@@ -142,7 +142,19 @@ export function DataTablePagination<TData extends RowData>({
                 placeholder={formatInteger(pageSize, localization.language)}
               />
             </SelectTrigger>
-            <SelectContent>
+            {/* The list opens beside the trigger, on the side that has room:
+                below it, or above it when the pagination sits at the bottom
+                of the viewport. Radix's default lays the list over the
+                trigger and never flips, so there it can be cut off.
+                `position` is Radix's prop: Base UI already moves the list
+                when it lacks room, and types only its own props, hence the
+                assertion (as for TooltipProvider). */}
+            <SelectContent
+              {...({
+                position: "popper",
+                align: "start",
+              } as Partial<React.ComponentProps<typeof SelectContent>>)}
+            >
               {pageSizeOptions.map((size) => (
                 <SelectItem key={size} value={`${size}`}>
                   {formatInteger(size, localization.language)}
