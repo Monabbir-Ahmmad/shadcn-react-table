@@ -14,6 +14,7 @@ import {
 import type { DataTableFilterOption, EditVariant } from "../../core/types"
 import { stopPropagation } from "../../helpers/stop-propagation"
 import { mergeProps } from "../../helpers/slot-props"
+import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
 
 /**
  * A controlled inline edit field (text / number / select). The parent owns the
@@ -93,7 +94,7 @@ export function DataTableEditField({
           >
             <SelectValue placeholder="—" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent {...SELECT_LIST_PROPS}>
             {(options ?? []).map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
