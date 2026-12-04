@@ -51,6 +51,10 @@ const CELL = "[data-cell-row]"
  *  as one in a detail panel, keeps its own cells. */
 const GRID_ROOT = '[data-slot="data-table-surface"]'
 
+/** The button that opens and closes a tree row from its tree cell (the
+ *  inline chevron). */
+const TREE_TOGGLE = "[data-tree-toggle]"
+
 /** Frames to wait for a scrolled-to cell to render before giving up. */
 const MAX_FOCUS_FRAMES = 30
 
@@ -287,7 +291,12 @@ export function useGridNavigation<T extends HTMLElement>({
     cell: HTMLElement
   ) => {
     if (event.key === "Enter" || event.key === "F2") {
-      const controls = controlsOf(root, cell)
+      // The tree chevron is the cell's control only when it has no other.
+      const allControls = controlsOf(root, cell)
+      const otherControls = allControls.filter(
+        (candidate) => !candidate.matches(TREE_TOGGLE)
+      )
+      const controls = otherControls.length > 0 ? otherControls : allControls
       const control = controls[0]
       if (!control) return
       event.preventDefault()
@@ -385,6 +394,24 @@ export function useGridNavigation<T extends HTMLElement>({
     const maxRow = rowCount() - 1
     const maxCol = colCount() - 1
     if (maxRow < 0 || maxCol < 0) return
+
+    // As in a WAI-ARIA treegrid, the arrow keys open and close a tree row
+    // from its tree cell: forward opens a closed row, and back closes an open
+    // one. Otherwise they move the focus.
+    const toggle = current?.querySelector<HTMLElement>(TREE_TOGGLE)
+    if (
+      toggle &&
+      (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
+      !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    ) {
+      const forward = (event.key === "ArrowRight") !== rtl
+      const treeRow = toggle.closest("tr")
+      if (forward !== (treeRow?.getAttribute("aria-expanded") === "true")) {
+        event.preventDefault()
+        toggle.click()
+        return
+      }
+    }
 
     let { row, col } = from
     // The first and last columns of the current cell, or of the cell at the

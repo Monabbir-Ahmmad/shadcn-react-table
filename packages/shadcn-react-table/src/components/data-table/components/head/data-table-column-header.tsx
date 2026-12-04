@@ -32,6 +32,8 @@ import { DataTableColumnActions } from "../menus/data-table-column-actions"
 import { DataTableColumnFilter } from "./data-table-column-filter"
 import type { DataTableHeader } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { getFirstDataColumnId } from "../../helpers/first-data-column"
+import { ExpandAllButton } from "../../injected-columns/expand-column"
 
 interface DataTableColumnHeaderProps<TData extends RowData, TValue> {
   header: DataTableHeader<TData, TValue>
@@ -57,7 +59,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
   table,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   const { column } = header
-  const { localization, icons } = dt(table)
+  const { localization, icons, isExpanderInline } = dt(table)
   const controls = headerControlsOptionsFromTable(table)
   const sortHintId = React.useId()
   const align = column.columnDef.meta?.align ?? "left"
@@ -114,12 +116,31 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
     />
   )
 
+  // With the tree chevron inline, the expand-all button sits before the
+  // title of the tree column, above the chevrons of the rows. Its margin puts
+  // the title where the names of the rows start.
+  const isTreeColumn =
+    isExpanderInline && column.id === getFirstDataColumnId(table)
+  const expandAll = (className: string) =>
+    isTreeColumn && (
+      <ExpandAllButton
+        table={table}
+        localization={localization}
+        icons={icons}
+        className={className}
+      >
+        {/* Without a button, an empty slot of its size keeps its place. */}
+        <span aria-hidden className={cn("size-6 shrink-0", className)} />
+      </ExpandAllButton>
+    )
+
   // Non-interactive header (e.g. the selection column): render content plainly.
   if (!canSort && !showActions) {
     return (
       <div
         className={cn("group/th flex items-center gap-1", ALIGN_CLASS[align])}
       >
+        {expandAll("me-1")}
         {labelNode}
         {dragHandle}
         {filterPopover}
@@ -137,6 +158,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
     <div
       className={cn("group/th flex items-center gap-0.5", ALIGN_CLASS[align])}
     >
+      {expandAll("me-1.5")}
       {canSort ? (
         <>
           <Tooltip>

@@ -3134,6 +3134,26 @@ return <DataTable table={table} />
 
 > **Indentation:** Use `row.depth` inside a cell renderer to indent child rows so the hierarchy reads clearly.
 
+## Chevron inside the first column
+
+By default a tree has an expand column. Set `positionExpandColumn: "inline"` to put each row's chevron inside the first data column instead, after the indentation, with the expand-all button before the column's title. A row with no children leaves the chevron's place empty, so the names line up. A table with a detail panel keeps its expand column.
+
+Set `enableTreeGuides: true` to draw a vertical guide line for each level of depth.
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  getSubRows: (row) => row.subRows,
+  positionExpandColumn: "inline",
+  enableTreeGuides: true,
+  enablePagination: false,
+})
+```
+
+With keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, as in a WAI-ARIA tree grid (the keys swap in right-to-left tables). In every other case the arrows move between cells. The row, not the chevron, holds `aria-expanded`. Enter on a cell that has another control presses that control. It toggles the row only when the chevron is the cell's only control.
+
 ## From a flat list
 
 APIs often return trees as a flat list with parent ids. Build `subRows` once with `useMemo` and pass `getSubRows` as usual.
@@ -7196,6 +7216,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `layoutMode` | `LayoutMode` | `"semantic"` | How the table sizes its columns. `"semantic"` (default) uses the browser's table layout. `"grid"` keeps every column at its size and shares the spare width between the growing columns by weight (see the column's `meta.grow`; the table's own columns never grow), so the table fills its container. `"grid-no-grow"` keeps every column at its size and the table as wide as its columns. |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
 | `enableRowOrdering` | `boolean` | `false` | Drag-and-drop row reordering (adds a drag-handle column). |
+| `enableTreeGuides` | `boolean` | `false` | Tree data: draw a vertical guide line per depth level, full row height. |
 | `enableRowPinning` | `boolean` | `false` | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` | `false` | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` | `"static"` | "static" tracks the current view (page-aware); "original" uses source index. |
@@ -7258,7 +7279,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `positionToolbarAlertBanner` | `"top" \| "bottom" \| "head-overlay" \| "none"` | `"top"` | Where the row-selection alert banner renders: above the table (`"top"`, default), below it (`"bottom"`), over the header row (`"head-overlay"`, with the select-all checkbox, so selecting rows does not move the table; needs the table head), or nowhere (`"none"`). |
 | `positionToolbarDropZone` | `"top" \| "bottom" \| "both" \| "none"` | `"top"` | Where the group-by drop zone renders (grouping only). Default "top". |
 | `positionActionsColumn` | `"first" \| "last"` | `"last"` | Position of the auto-injected row-actions column. Default "last". |
-| `positionExpandColumn` | `"first" \| "last"` | `"first"` | Position of the auto-injected expand column (tree / detail panel). Default "first". |
+| `positionExpandColumn` | `"first" \| "last" \| "inline"` | `"first"` | Position of the auto-injected expand column (tree / detail panel). Default "first". "inline" adds no column: the chevron of a tree row renders inside the first data column, after the indentation, and the expand-all button before the title of that column. It applies to tree data without a detail panel; with a detail panel, the column stays. |
 | `selectAllMode` | `"page" \| "all"` | `"page"` | Select-all scope for the header checkbox: the current page ("page", default) or every row ("all"). |
 | `enableSelectAll` | `boolean` | `true` | Show the select-all checkbox in the selection column header. Default true. |
 | `enableTopToolbar` | `boolean` | `true` | Shows the toolbar above the table (title, search, filters, view options). Default `true`. |
@@ -7414,6 +7435,8 @@ table.dataTable.refs.searchInputRef.current?.focus()
 | `layoutMode` | `LayoutMode` |  | How the table sizes its columns (see {@link LayoutMode}). |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
 | `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column). |
+| `enableTreeGuides` | `boolean` |  | Tree data: draw a vertical guide line per depth level, full row height. |
+| `isExpanderInline` | `boolean` |  | True when the tree chevron renders inside the first data column. |
 | `enableRowPinning` | `boolean` |  | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` |  | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` |  | "static" tracks the current view (page-aware); "original" uses source index. |

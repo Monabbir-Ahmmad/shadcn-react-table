@@ -29,6 +29,26 @@ return <DataTable table={table} />
 Use `row.depth` inside a cell renderer to indent child rows so the hierarchy reads clearly.
 </Callout>
 
+## Chevron inside the first column
+
+By default a tree has an expand column. Set `positionExpandColumn: "inline"` to put each row's chevron inside the first data column instead, after the indentation, with the expand-all button before the column's title. A row with no children leaves the chevron's place empty, so the names line up. A table with a detail panel keeps its expand column.
+
+Set `enableTreeGuides: true` to draw a vertical guide line for each level of depth.
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  getSubRows: (row) => row.subRows,
+  positionExpandColumn: "inline",
+  enableTreeGuides: true,
+  enablePagination: false,
+})
+```
+
+With keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, as in a WAI-ARIA tree grid (the keys swap in right-to-left tables). In every other case the arrows move between cells. The row, not the chevron, holds `aria-expanded`. Enter on a cell that has another control presses that control. It toggles the row only when the chevron is the cell's only control.
+
 ## From a flat list
 
 APIs often return trees as a flat list with parent ids. Build `subRows` once with `useMemo` and pass `getSubRows` as usual.
