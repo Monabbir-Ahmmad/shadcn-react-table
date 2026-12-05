@@ -65,7 +65,23 @@ enableRowOrdering: (row) => !row.original.locked,
 
 ## Dragging from the row
 
-With `rowDragMode: "row"` there is no handle column: the row itself is dragged. The other rows stay in place and a preview follows the pointer. The drag starts with the mouse (outside the row's buttons, links and fields, and outside any content marked `data-no-row-drag`), with a press and hold on a touch screen, or with Space on a cell when keyboard navigation is on. The mode also applies to `enableRowDragging`.
+With `rowDragMode: "row"` there is no handle column: the row itself is dragged. The other rows stay in place and a preview follows the pointer. The mode also applies to `enableRowDragging`.
+
+- **Mouse:** press on the row and drag. A press on a button, link or field of the row keeps its own behavior.
+- **Touch (experimental):** press and hold the row, then drag. This is tested with synthetic touch events only, not yet on real devices, where a long press can also start a text selection or open the context menu.
+- **Keyboard:** Space on a cell picks the row up, but only when `enableKeyboardNavigation` is on. Without it, a table in row mode has no keyboard way to move a row.
+
+The mouse also cannot select text in a row, because a press there starts a drag. Mark the content that must stay selectable with `data-no-row-drag`:
+
+```tsx
+{
+  accessorKey: "notes",
+  header: "Notes",
+  cell: ({ getValue }) => (
+    <span data-no-row-drag>{getValue<string>()}</span>
+  ),
+}
+```
 
 In this mode the row is dropped _onto_ another row, not moved to its place, so `onRowOrderChange` tells you which row it landed on (for example, to put it under that row).
 
