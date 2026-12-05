@@ -16,10 +16,7 @@ import {
 import type { DataTableInstance } from "../../core/types"
 import { getPinSide } from "../../helpers/column-pinning"
 import { getHasColumnSpans, getRowColSpans } from "../../helpers/column-spans"
-import {
-  getFirstDataColumnId,
-  rowHoldsAriaExpanded,
-} from "../../helpers/first-data-column"
+import { getFirstDataColumnId } from "../../helpers/first-data-column"
 import { getHeaderRowCount } from "../../helpers/grid-rows"
 import { resolveRowHeight } from "../../helpers/resolve-row-height"
 import type {
@@ -504,11 +501,6 @@ export function DataTableBody<TData extends RowData>({
         // No tint fade (selection, hover) for people who prefer less motion.
         className: "motion-reduce:transition-none",
         ...gridRowProps(row, rowIndex),
-        // As in a WAI-ARIA treegrid, the row holds the expanded state of its
-        // inline chevron, not the chevron itself.
-        "aria-expanded": rowHoldsAriaExpanded(table, row)
-          ? row.getIsExpanded()
-          : undefined,
         onClick: onRowClick
           ? (event: React.MouseEvent<HTMLTableRowElement>) =>
               latest.current.onRowClick?.({ row, table, event })

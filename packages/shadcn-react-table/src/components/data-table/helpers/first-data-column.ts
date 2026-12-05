@@ -45,16 +45,3 @@ export function rowHasInlineExpander<TData extends RowData>(
 ): boolean {
   return dt(table).isExpanderInline && !row.getIsGrouped()
 }
-
-/** Whether the row, not its inline expand button, holds `aria-expanded`:
- *  the grid's rows are those of a treegrid, a plain table's are not. */
-export function rowHoldsAriaExpanded<TData extends RowData>(
-  table: DataTableInstance<TData>,
-  row: DataTableRow<TData>
-): boolean {
-  return (
-    rowHasInlineExpander(table, row) &&
-    dt(table).enableKeyboardNavigation &&
-    row.getCanExpand()
-  )
-}

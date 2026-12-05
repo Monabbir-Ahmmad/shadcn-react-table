@@ -38,6 +38,11 @@ const columns: DataTableColumnDef<Row>[] = [
   { accessorKey: "joined", header: "Joined", meta: { filterVariant: "date" } },
 ]
 
+const treeRows: Row[] = rows.slice(0, 3).map((row, i) => ({
+  ...row,
+  children: i === 0 ? rows.slice(3, 5) : undefined,
+}))
+
 function Table(options: Partial<UseDataTableOptions<Row>>) {
   const table = useDataTable<Row>({
     columns,
@@ -105,6 +110,19 @@ describe("accessibility (axe)", () => {
         enableTableFooter={false}
         renderDetailPanel={({ row }) => <p>Details for {row.original.name}</p>}
         initialState={{ expanded: { "1": true } }}
+      />
+    )
+    expect(await violations()).toEqual([])
+  })
+
+  it("has no violations in a tree with the chevron inside the first column", async () => {
+    render(
+      <Table
+        data={treeRows}
+        getSubRows={(row) => row.children}
+        positionExpandColumn="inline"
+        enableTreeGuides
+        initialState={{ expanded: true }}
       />
     )
     expect(await violations()).toEqual([])

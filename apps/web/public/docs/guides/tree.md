@@ -59,7 +59,7 @@ const table = useDataTable({
 })
 ```
 
-With keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, as in a WAI-ARIA tree grid (the keys swap in right-to-left tables). In every other case the arrows move between cells. The row, not the chevron, holds `aria-expanded`. Enter on a cell that has another control presses that control. It toggles the row only when the chevron is the cell's only control.
+With keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, as in a WAI-ARIA tree grid (the keys swap in right-to-left tables). In every other case the arrows move between cells. The chevron holds `aria-expanded`, in every mode. Enter on a cell that has another control presses that control. It toggles the row only when the chevron is the cell's only control.
 
 ## From a flat list
 

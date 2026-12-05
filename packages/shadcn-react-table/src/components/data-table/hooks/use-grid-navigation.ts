@@ -405,8 +405,7 @@ export function useGridNavigation<T extends HTMLElement>({
       !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
     ) {
       const forward = (event.key === "ArrowRight") !== rtl
-      const treeRow = toggle.closest("tr")
-      if (forward !== (treeRow?.getAttribute("aria-expanded") === "true")) {
+      if (forward !== (toggle.getAttribute("aria-expanded") === "true")) {
         event.preventDefault()
         toggle.click()
         return

@@ -83,20 +83,17 @@ export function ExpandAllButton<TData extends RowData>({
 /** A row's expand / collapse button, or nothing when the row cannot
  *  expand. In a tree cell (`isTreeToggle`), the button marks itself with
  *  `data-tree-toggle`: the grid's arrow keys then open and close the row,
- *  and its Enter key prefers another control of the cell. The row holds
- *  `aria-expanded` when `ariaExpandedOnRow` is set; otherwise the button does. */
+ *  and its Enter key prefers another control of the cell. */
 export function RowExpandButton<TData extends RowData>({
   row,
   localization,
   icons,
   isTreeToggle = false,
-  ariaExpandedOnRow = false,
 }: {
   row: DataTableRow<TData>
   localization: DataTableLocalization
   icons: DataTableIcons
   isTreeToggle?: boolean
-  ariaExpandedOnRow?: boolean
 }) {
   if (!row.getCanExpand()) return null
   return (
@@ -104,7 +101,7 @@ export function RowExpandButton<TData extends RowData>({
       variant="ghost"
       size="icon-xs"
       aria-label={localization.toggleRowExpanded}
-      aria-expanded={ariaExpandedOnRow ? undefined : row.getIsExpanded()}
+      aria-expanded={row.getIsExpanded()}
       data-tree-toggle={isTreeToggle ? "" : undefined}
       onClick={(event) => {
         stopPropagation(event)

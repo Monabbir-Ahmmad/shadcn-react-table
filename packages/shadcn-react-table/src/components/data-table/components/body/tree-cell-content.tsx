@@ -8,10 +8,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import { dt } from "../../core/internal"
 import type { DataTableRow } from "../../core/table-types"
 import type { DataTableInstance } from "../../core/types"
-import {
-  rowHasInlineExpander,
-  rowHoldsAriaExpanded,
-} from "../../helpers/first-data-column"
+import { rowHasInlineExpander } from "../../helpers/first-data-column"
 import {
   INLINE_LEVEL_WIDTH_REM,
   PLAIN_LEVEL_WIDTH_REM,
@@ -74,7 +71,6 @@ export function TreeCellContent<TData extends RowData>({
               localization={localization}
               icons={icons}
               isTreeToggle
-              ariaExpandedOnRow={rowHoldsAriaExpanded(table, row)}
             />
           </span>
         )}
