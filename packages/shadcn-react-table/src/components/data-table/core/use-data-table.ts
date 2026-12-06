@@ -45,6 +45,7 @@ import { createEditingActions } from "../hooks/use-editing-state"
 import { useGlobalFilterMode } from "../hooks/use-global-filter-mode"
 import { usePageIndexClamp } from "../hooks/use-page-index-clamp"
 import { useTableStateListener } from "../hooks/use-table-state"
+import { useTreeColumnId } from "../hooks/use-tree-column-id"
 import { usePageResetOnFilterChange } from "../hooks/use-page-reset-on-filter-change"
 import { useResolvedColumns } from "../hooks/use-resolved-columns"
 import { useDataTableConfigContext } from "./config-context"
@@ -595,22 +596,25 @@ export function useDataTable<TData extends RowData>(
   // With the inline chevron, the tree column is the first visible data column
   // of the column order, and its header holds the expand-all button. The defs
   // below give that one column the room of the button, in its `minSize` and
-  // its default `size`. It starts as the first column of the defs that is not
-  // hidden, and follows the table (see `syncTreeColumn`) when the order,
-  // the visibility or the grouping make another column the first one.
+  // its default `size`. It follows the table when the order, the visibility
+  // or the grouping make another column the first one. The table is built
+  // from these defs, so its first render starts from the first column of the
+  // defs that is not hidden, and React checks the table's own answer once it
+  // is committed and whenever the table changes.
   // Pinning does not move it: a pinned column is drawn first, but the tree
   // stays in the column that is first in the order.
   const visibility =
     tableOptions.state?.columnVisibility ??
     initialState?.columnVisibility ??
     NO_VISIBILITY
-  const [liveTreeColumnId, setLiveTreeColumnId] = React.useState(() =>
+  const [firstRenderTreeColumnId] = React.useState(() =>
     findFirstDataColumnId(
       flattenLeafColumns(resolvedColumns)
         .map(getColumnDefId)
         .filter((id): id is string => id != null && visibility[id] !== false)
     )
   )
+  const liveTreeColumnId = useTreeColumnId(tableRef, firstRenderTreeColumnId)
   const treeColumnId = isExpanderInline ? liveTreeColumnId : undefined
   const sizedColumns = React.useMemo(() => {
     // Inside a header group only the tree column is sized: the other columns
@@ -735,18 +739,6 @@ export function useDataTable<TData extends RowData>(
   // eslint-disable-next-line react-hooks/refs
   tableRef.current = table
 
-  // The tree column is read from the table: another column is first once the
-  // order, the visibility or the grouping change. The calling component does
-  // not render on state changes, so a listener tells it, and a change it
-  // receives in a render (a controlled state, the first one) is taken at once.
-  const syncTreeColumn = () => {
-    if (!isExpanderInline) return
-    const id = getFirstDataColumnId(table)
-    if (id !== liveTreeColumnId) setLiveTreeColumnId(id)
-  }
-  syncTreeColumn()
-  useTableStateListener(table, syncTreeColumn)
-
   const ui = getUiState(table)
   const enableColumnFilters = tableOptions.enableColumnFilters !== false
 
@@ -780,6 +772,10 @@ export function useDataTable<TData extends RowData>(
   // The callbacks below end up on the instance config, which gets live UI
   // getters attached (see `withLiveUiState`); the compiler cannot keep them
   // memoized across that, and skips this hook as noted above.
+  // The callbacks below end up on the instance config, which gets live UI
+  // getters attached (see `withLiveUiState`); the compiler cannot keep them
+  // memoized across that, and skips this hook as noted above.
+  /* eslint-disable react-hooks/preserve-manual-memoization */
   // Switching a column's mode resets its value so a stale value (e.g. a
   // numeric range left over from "between") can't break the new mode. Valueless
   // modes (empty/notEmpty) get a truthy sentinel so they stay active. Lives here
@@ -913,6 +909,8 @@ export function useDataTable<TData extends RowData>(
     }
     uiActions.cancelEdit()
   }, [table, uiActions])
+
+  /* eslint-enable react-hooks/preserve-manual-memoization */
 
   const config: DataTableConfig<TData> = {
     localization,

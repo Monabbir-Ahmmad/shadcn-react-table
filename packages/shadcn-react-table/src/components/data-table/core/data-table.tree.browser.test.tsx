@@ -1,3 +1,4 @@
+import * as React from "react"
 import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
@@ -53,12 +54,24 @@ const NAME_COLUMNS = [
   { accessorKey: "name", header: "Name", size: TREE_COLUMN_WIDTH },
 ]
 
+/** Runs `run` once when it mounts, as a component of the table that restores
+ *  a saved layout does. */
+function RunOnMount({ run }: { run: () => void }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useEffect(run, [])
+  return null
+}
+
 function TreeTable({
   columns = NAME_COLUMNS,
   onTable,
+  onMount,
   ...options
 }: Partial<UseDataTableOptions<Node>> & {
   onTable?: (table: DataTableInstance<Node>) => void
+  // Runs in the mount effect of a component under this one, before the effects
+  // of this component.
+  onMount?: (table: DataTableInstance<Node>) => void
 }) {
   const table = useDataTable<Node>({
     columns: columns as DataTableColumnDef<Node>[],
@@ -70,7 +83,12 @@ function TreeTable({
     ...options,
   })
   onTable?.(table)
-  return <DataTable table={table} />
+  return (
+    <>
+      <DataTable table={table} />
+      {onMount && <RunOnMount run={() => onMount(table)} />}
+    </>
+  )
 }
 
 const cellOf = (text: string) => screen.getByText(text).closest("td")!
@@ -204,7 +222,9 @@ describe("tree with the chevron inside the first column", () => {
 
   /** The width each column is drawn at, after `change` ran on the table. */
   const drawnSizes = async (
-    options: Partial<UseDataTableOptions<Node>>,
+    options: Partial<UseDataTableOptions<Node>> & {
+      onMount?: (table: DataTableInstance<Node>) => void
+    },
     change?: (table: DataTableInstance<Node>) => void
   ) => {
     let table: DataTableInstance<Node> | undefined
@@ -236,7 +256,7 @@ describe("tree with the chevron inside the first column", () => {
 
   it.each<{
     name: string
-    options: Partial<UseDataTableOptions<Node>>
+    options: Parameters<typeof drawnSizes>[0]
     change?: (table: DataTableInstance<Node>) => void
     tree: "name" | "owner"
   }>([
@@ -264,6 +284,13 @@ describe("tree with the chevron inside the first column", () => {
       name: "a column order set later",
       options: {},
       change: (table) => table.setColumnOrder(["owner", "name", "other"]),
+      tree: "owner",
+    },
+    {
+      name: "a column order set by a component of the table while it mounts",
+      options: {
+        onMount: (table) => table.setColumnOrder(["owner", "name", "other"]),
+      },
       tree: "owner",
     },
     {
