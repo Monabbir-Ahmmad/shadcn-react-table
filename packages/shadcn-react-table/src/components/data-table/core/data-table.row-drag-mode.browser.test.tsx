@@ -411,6 +411,13 @@ describe("rows dragged by themselves", () => {
 
     expect(dropTargetOf("Name 3")).toBeNull()
     expect(onRowOrderChange).not.toHaveBeenCalled()
+
+    // A drop on a row the function allows is reported.
+    const second = await pickUpRow(cell)
+    await second.moveDown(rowHeight)
+    await expect.poll(() => dropTargetOf("Name 2")).toBe("allowed")
+    await second.drop()
+    expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-2")
   })
 
   it("asks canDropRow for the same rows when the row is hovered and when it is dropped", async () => {
