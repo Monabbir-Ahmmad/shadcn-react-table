@@ -98,9 +98,9 @@ export function DataTableBodyRow<TData extends RowData>({
   canDrag?: boolean
   /** A press on the row starts the drag (there is no handle column). */
   dragFromRow?: boolean
-  /** Whether the row with this id may be dropped on this one
-   *  (`canDropRow`). When it is not set, every row may. */
-  canDropOn?: (draggedRowId: string) => boolean
+  /** Whether the dragged row, then the target row, given by id, may be
+   *  dropped (`canDropRow`). When it is not set, every row may. */
+  canDropOn?: (draggedRowId: string, targetRowId: string) => boolean
   children: React.ReactNode
   className?: string
   onClick?: React.MouseEventHandler<HTMLTableRowElement>
@@ -161,7 +161,7 @@ export function DataTableBodyRow<TData extends RowData>({
     dragged?.type === "row" &&
     dragged.tableKey === tableKey &&
     dragged.rowId != null
-      ? (canDropOn?.(dragged.rowId) ?? true)
+      ? (canDropOn?.(dragged.rowId, row.id) ?? true)
         ? "allowed"
         : "refused"
       : undefined

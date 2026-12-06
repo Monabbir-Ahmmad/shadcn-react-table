@@ -1,19 +1,24 @@
 import type { RowData } from "@tanstack/react-table"
 
 import { dt } from "../core/internal"
-import type { DataTableRow } from "../core/table-types"
 import type { DataTableInstance } from "../core/types"
+import { usesRowDragMode } from "./uses-row-drag-mode"
 
-/** Whether the dragged row may be dropped on `target`: a drop only reorders
- *  when row ordering is on, and `canDropRow` can refuse a target. The row
- *  highlight and the drop itself both ask here. */
+/** Whether the dragged row may be dropped on the target row, both given by
+ *  id: a drop only reorders when row ordering is on, and in row mode
+ *  `canDropRow` can refuse a target. Both rows come from the table's data, as
+ *  `canDropRow` gets them. The row highlight, the drop and the screen-reader
+ *  text all ask here. */
 export function canDropRowOn<TData extends RowData>(
   table: DataTableInstance<TData>,
   draggedRowId: string,
-  target: DataTableRow<TData>
+  targetRowId: string
 ): boolean {
   const { enableRowOrdering, canDropRow } = dt(table)
   if (!enableRowOrdering) return false
-  const row = table.getCoreRowModel().rowsById[draggedRowId]
-  return !canDropRow || !row || canDropRow(row, target)
+  if (!usesRowDragMode(table)) return true
+  const { rowsById } = table.getCoreRowModel()
+  const row = rowsById[draggedRowId]
+  const target = rowsById[targetRowId]
+  return !!row && !!target && (!canDropRow || canDropRow(row, target))
 }

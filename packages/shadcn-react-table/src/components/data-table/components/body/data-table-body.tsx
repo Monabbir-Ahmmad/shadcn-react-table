@@ -582,10 +582,12 @@ export function DataTableBody<TData extends RowData>({
     rowDnd && !row.getIsPinned() && !row.getIsGrouped()
   // A row that the `enableRowOrdering` function refuses has no handle.
   const canDragRow = (row: DataTableRow<TData>) => getRowCanDrag?.(row) ?? true
-  /** Whether a row may be dropped on `target` in row mode, asked when the row
-   *  is dragged over `target`. */
-  const canDropOn = (target: DataTableRow<TData>) => (draggedRowId: string) =>
-    canDropRowOn(table, draggedRowId, target)
+  // Asked by the row under a dragged row, to show whether it may be dropped
+  // there.
+  const canDropOn = dragFromRow
+    ? (draggedRowId: string, targetRowId: string) =>
+        canDropRowOn(table, draggedRowId, targetRowId)
+    : undefined
 
   const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
     const isGrouped = row.getIsGrouped()
@@ -599,7 +601,7 @@ export function DataTableBody<TData extends RowData>({
           draggable={isRowDraggable(row)}
           canDrag={canDragRow(row)}
           dragFromRow={dragFromRow}
-          canDropOn={dragFromRow ? canDropOn(row) : undefined}
+          canDropOn={canDropOn}
         >
           {renderCells(row, rowIndex)}
         </DataTableBodyRow>
@@ -744,9 +746,7 @@ export function DataTableBody<TData extends RowData>({
                         draggable={isRowDraggable(item.row)}
                         canDrag={canDragRow(item.row)}
                         dragFromRow={dragFromRow}
-                        canDropOn={
-                          dragFromRow ? canDropOn(item.row) : undefined
-                        }
+                        canDropOn={canDropOn}
                       >
                         {renderCells(item.row, rowIndex)}
                       </DataTableBodyRow>

@@ -16,7 +16,7 @@ import { useDataTable } from "./use-data-table"
 
 afterEach(cleanup)
 
-type Row = { id: string; name: string; group?: string }
+type Row = { id: string; name: string; group?: string; children?: Row[] }
 
 // More than the distance a pointer must move to start a drag.
 const DRAG_START_PX = 10
@@ -391,17 +391,69 @@ describe("rows dragged by themselves", () => {
     const rowHeight = cell.closest("tr")!.offsetHeight
     const dropTargetOf = (text: string) =>
       cellOf(text).closest("tr")!.getAttribute("data-drop-target")
+    const tintOf = (text: string) =>
+      getComputedStyle(cellOf(text).closest("tr")!).getPropertyValue(
+        "--row-tint"
+      )
 
     const drag = await pickUpRow(cell)
+    // The row that is dragged is not a target.
+    expect(cell.closest("tr")!.getAttribute("data-drop-target")).toBeNull()
     await drag.moveDown(rowHeight)
     await expect.poll(() => dropTargetOf("Name 2")).toBe("allowed")
+    // The allowed row is tinted, the refused one is not.
+    expect(tintOf("Name 2")).not.toBe(tintOf("Name 4"))
     await drag.moveDown(rowHeight * 2)
     await expect.poll(() => dropTargetOf("Name 3")).toBe("refused")
+    expect(tintOf("Name 3")).toBe(tintOf("Name 4"))
     expect(dropTargetOf("Name 2")).toBeNull()
     await drag.drop()
 
     expect(dropTargetOf("Name 3")).toBeNull()
     expect(onRowOrderChange).not.toHaveBeenCalled()
+  })
+
+  it("asks canDropRow for the same rows when the row is hovered and when it is dropped", async () => {
+    const asked: { id: string; target: unknown }[] = []
+    const tree: Row[] = [
+      {
+        id: "p",
+        name: "Name P",
+        children: [
+          { id: "p1", name: "Name P1" },
+          { id: "p2", name: "Name P2" },
+        ],
+      },
+      { id: "q", name: "Name Q" },
+    ]
+    render(
+      <RowTable
+        data={tree}
+        getSubRows={(row) => row.children}
+        enableSorting
+        initialState={{
+          sorting: [{ id: "name", desc: true }],
+          expanded: true,
+        }}
+        canDropRow={(_row, target) => {
+          asked.push({ id: target.id, target })
+          return true
+        }}
+      />
+    )
+    await nextFrame()
+    const from = cellOf("Name Q").getBoundingClientRect()
+    const to = cellOf("Name P").getBoundingClientRect()
+
+    await dragPointer(cellOf("Name Q"), {
+      dx: to.left - from.left,
+      dy: to.top + to.height / 2 - (from.top + from.height / 2),
+    })
+
+    const onP = asked.filter(({ id }) => id === "p").map(({ target }) => target)
+    // The hover and the drop both asked, with one and the same row.
+    expect(onP.length).toBeGreaterThan(1)
+    expect(new Set(onP).size).toBe(1)
   })
 
   it("marks every row as refused when dropping a row reorders nothing", async () => {

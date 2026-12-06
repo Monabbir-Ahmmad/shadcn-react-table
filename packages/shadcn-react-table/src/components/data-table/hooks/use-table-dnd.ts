@@ -77,18 +77,10 @@ export function useTableDnd<TData extends RowData>(
 
     if (from.type === "row") {
       // Reordering applies with row ordering on (a row may be draggable only
-      // to move it out of the table).
-      if (!dt(table).enableRowOrdering || to.type !== "row") return
-      if (from.rowId === to.rowId) return
-      // A row refused as a target in row mode reports nothing.
-      const target = table.getCoreRowModel().rowsById[to.rowId!]
-      if (
-        dt(table).rowDragMode === "row" &&
-        target &&
-        !canDropRowOn(table, from.rowId!, target)
-      ) {
-        return
-      }
+      // to move it out of the table), and reports nothing for a drop that
+      // `canDropRow` refuses.
+      if (to.type !== "row" || from.rowId === to.rowId) return
+      if (!canDropRowOn(table, from.rowId!, to.rowId!)) return
       onRowOrderChange?.(from.rowId!, to.rowId!)
       return
     }

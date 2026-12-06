@@ -37,9 +37,9 @@ function setup(
   )
 }
 
-const item = (id: string, type?: string) => ({
+const item = (id: string, type?: string, data?: object) => ({
   id,
-  data: { current: type ? { type } : undefined },
+  data: { current: type ? { type, ...data } : undefined },
   rect: { current: { initial: null, translated: null } },
 })
 
@@ -103,6 +103,24 @@ describe("useDragAnnouncements", () => {
       defaultLocalization.dragCancel("Name")
     )
     expect(ann.onDragOver!(args(item("name", "column")))).toBeUndefined()
+  })
+
+  it("announces a cancel for a row drop that canDropRow refuses", () => {
+    const { result } = setup([a, b], {
+      enableRowOrdering: true,
+      rowDragMode: "row",
+      canDropRow: (_row, target) => target.id !== "b",
+    })
+    const { announcements: ann } = result.current
+    const row = (id: string) => item(id, "row", { rowId: id })
+    const first = defaultLocalization.dragRowLabel(1)
+    const second = defaultLocalization.dragRowLabel(2)
+    expect(ann.onDragEnd!(args(row("a"), row("b")))).toBe(
+      defaultLocalization.dragCancel(first)
+    )
+    expect(ann.onDragEnd!(args(row("b"), row("a")))).toBe(
+      defaultLocalization.dragEnd(second, first)
+    )
   })
 
   it("provides the localized screen-reader instructions", () => {
