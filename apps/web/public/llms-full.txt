@@ -3217,8 +3217,7 @@ function LazySubRowsExample() {
     columns: [{ accessorKey: "name", header: "Folder" }],
     getRowId: (row) => row.id,
     getSubRows: (row) => row.subRows,
-    // Rows can expand before their children are loaded.
-    getRowCanExpand: (row) => row.original.hasChildren,
+    getRowCanExpand: folderCanExpand,
     enablePagination: false,
     state: { expanded },
     onExpandedChange: (updater) => {
