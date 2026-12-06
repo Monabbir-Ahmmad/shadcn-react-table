@@ -591,6 +591,7 @@ export function useDataTable<TData extends RowData>(
   // keeps it and the SSR and client size vars match — a mutation in a memo/effect
   // is dead-code-eliminated on the client and desyncs hydration.
   const baseColumnSize = tableOptions.defaultColumn?.size ?? 150
+  const baseMinSize = tableOptions.defaultColumn?.minSize ?? 0
   // With the inline chevron, the tree column is the first visible data column
   // of the column order, and its header holds the expand-all button. The defs
   // below give that one column the room of the button, in its `minSize` and
@@ -633,8 +634,10 @@ export function useDataTable<TData extends RowData>(
       const expandAll = isTreeColumn
         ? getInlineExpandAllWidth(headerControlsOptions)
         : 0
+      // The own `minSize` of a def wins over the one of `defaultColumn`, so
+      // the tree column, which always gets one, reads that one itself.
       const minSize = Math.max(
-        def.minSize ?? 0,
+        def.minSize ?? (isTreeColumn ? baseMinSize : 0),
         getColumnDefMinWidth(def, headerControlsOptions) + expandAll
       )
       // A column with no data accessor keeps its own default size.
@@ -649,7 +652,13 @@ export function useDataTable<TData extends RowData>(
       return { ...def, minSize, size }
     }
     return resolvedColumns.map((def) => sizeDef(def))
-  }, [resolvedColumns, headerControlsOptions, baseColumnSize, treeColumnId])
+  }, [
+    resolvedColumns,
+    headerControlsOptions,
+    baseColumnSize,
+    baseMinSize,
+    treeColumnId,
+  ])
 
   /* eslint-enable react-hooks/preserve-manual-memoization */
 

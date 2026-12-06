@@ -398,14 +398,15 @@ export function useGridNavigation<T extends HTMLElement>({
     // As in a WAI-ARIA treegrid, the arrow keys open and close a tree row
     // from its tree cell: forward opens a closed row, and back closes an open
     // one. Otherwise they move the focus.
+    const sideways = event.key === "ArrowRight" || event.key === "ArrowLeft"
+    const hasModifier =
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
     const toggle =
+      sideways &&
+      !hasModifier &&
       current &&
       controlsOf(root, current).find((control) => control.matches(TREE_TOGGLE))
-    if (
-      toggle &&
-      (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
-      !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-    ) {
+    if (toggle) {
       const forward = (event.key === "ArrowRight") !== rtl
       if (forward !== (toggle.getAttribute("aria-expanded") === "true")) {
         event.preventDefault()

@@ -29,6 +29,25 @@ const tree: Node[] = [
 
 const TREE_COLUMN_WIDTH = 120
 
+// Levels of the deep tree: their indentation alone is wider than the widest
+// an auto-sized column gets from its text.
+const DEEP_LEVELS = 16
+
+/** A chain of `levels` rows, each the only child of the one above. */
+function deepChain(levels: number): Node[] {
+  const leaf: Node = { id: "leaf", name: "Deep leaf" }
+  return [
+    Array.from({ length: levels - 1 }).reduce<Node>(
+      (child, _, index) => ({
+        id: `level-${index}`,
+        name: `Level ${index}`,
+        subRows: [child],
+      }),
+      leaf
+    ),
+  ]
+}
+
 // One array for every render: new columns would re-render the rows anyway.
 const NAME_COLUMNS = [
   { accessorKey: "name", header: "Name", size: TREE_COLUMN_WIDTH },
@@ -137,34 +156,42 @@ describe("tree with the chevron inside the first column", () => {
     expect(screen.queryByText("File")).not.toBeNull()
   })
 
-  it("sizes the column to fit its deepest row", async () => {
-    let table: DataTableInstance<Node> | undefined
-    render(
-      <TreeTable
-        enableColumnResizing
-        // No header controls, so only the rows decide the size.
-        enableSorting={false}
-        enableColumnActions={false}
-        initialState={{ expanded: true }}
-        onTable={(instance) => (table = instance)}
-      />
-    )
-    await nextFrame()
-    const deepCell = cellOf("Grandchild with a long name")
-    const text = new Range()
-    text.selectNodeContents(screen.getByText("Grandchild with a long name"))
-    const roomNeeded =
-      text.getBoundingClientRect().right -
-      deepCell.getBoundingClientRect().left +
-      parseFloat(getComputedStyle(deepCell).paddingRight)
+  it.each([
+    { name: "three levels", data: tree, leaf: "Grandchild with a long name" },
+    // Deeper than the widest an auto-sized column gets from its text.
+    { name: "a deep chain", data: deepChain(DEEP_LEVELS), leaf: "Deep leaf" },
+  ])(
+    "sizes the column to fit its deepest row: $name",
+    async ({ data, leaf }) => {
+      let table: DataTableInstance<Node> | undefined
+      render(
+        <TreeTable
+          data={data}
+          enableColumnResizing
+          // No header controls, so only the rows decide the size.
+          enableSorting={false}
+          enableColumnActions={false}
+          initialState={{ expanded: true }}
+          onTable={(instance) => (table = instance)}
+        />
+      )
+      await nextFrame()
+      const deepCell = cellOf(leaf)
+      const text = new Range()
+      text.selectNodeContents(screen.getByText(leaf))
+      const roomNeeded =
+        text.getBoundingClientRect().right -
+        deepCell.getBoundingClientRect().left +
+        parseFloat(getComputedStyle(deepCell).paddingRight)
 
-    table!.autoSizeColumn("name")
-    await nextFrame()
+      table!.autoSizeColumn("name")
+      await nextFrame()
 
-    expect(table!.getColumn("name")!.getSize()).toBeGreaterThanOrEqual(
-      Math.floor(roomNeeded)
-    )
-  })
+      expect(table!.getColumn("name")!.getSize()).toBeGreaterThanOrEqual(
+        Math.floor(roomNeeded)
+      )
+    }
+  )
 
   // Both columns are stored far below any floor, so the size each one is
   // drawn at is its narrowest width.
@@ -262,6 +289,15 @@ describe("tree with the chevron inside the first column", () => {
       for (const id of others) expect(sizes[id]).toBe(without[id]!)
     }
   )
+
+  it("keeps the minimum width that defaultColumn gives the tree column", async () => {
+    const MIN_WIDTH_PX = 300
+    const sizes = await drawnSizes({
+      defaultColumn: { minSize: MIN_WIDTH_PX },
+    })
+
+    expect(sizes.name).toBeGreaterThanOrEqual(MIN_WIDTH_PX)
+  })
 
   it.each<{
     name: string

@@ -1,7 +1,7 @@
 "use client"
 
 import type { RowData } from "@tanstack/react-table"
-import * as React from "react"
+import type * as React from "react"
 import { flushSync } from "react-dom"
 
 import { cn } from "@workspace/ui/lib/utils"
@@ -19,19 +19,8 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   header: DataTableHeader<TData, TValue>
   table: DataTableInstance<TData>
 }) {
+  if (!header.column.getCanResize()) return null
   const { column } = header
-  const size = column.getSize()
-  const { maxSize } = column.columnDef
-  // The `minSize` of the def holds the room of the header controls (and of the
-  // expand-all button, for the tree column).
-  const min = column.columnDef.minSize ?? 0
-  const max =
-    typeof maxSize === "number" && maxSize < Number.MAX_SAFE_INTEGER
-      ? maxSize
-      : undefined
-  const canResize = column.getCanResize()
-
-  if (!canResize) return null
   // In grid mode a growing column is wider than its size by its share of the
   // spare width (written on the surface, see `useColumnGrow`). Read when
   // used: the shares change without re-rendering the header.
@@ -42,6 +31,13 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
       Number(surface.style.getPropertyValue(getColumnGrowVar(columnId))) || 0
     )
   }
+  const size = column.getSize()
+  const { minSize, maxSize } = column.columnDef
+  const min = typeof minSize === "number" ? minSize : 0
+  const max =
+    typeof maxSize === "number" && maxSize < Number.MAX_SAFE_INTEGER
+      ? maxSize
+      : undefined
 
   const resizeTo = (next: number) => {
     const clamped = Math.round(Math.min(max ?? Infinity, Math.max(min, next)))
