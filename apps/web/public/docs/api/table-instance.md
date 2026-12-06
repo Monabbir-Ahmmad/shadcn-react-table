@@ -59,9 +59,9 @@ table.dataTable.refs.searchInputRef.current?.focus()
 | `layoutMode` | `LayoutMode` |  | How the table sizes its columns (see {@link LayoutMode}). |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
 | `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
-| `rowDragMode` | `"handle" \| "row"` |  | What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row's controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged. |
+| `rowDragMode` | `"handle" \| "row"` |  | What starts a row drag: a handle column, or a press on the row. |
 | `getRowCanDrag` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be dragged, when `enableRowOrdering` is a function. |
-| `canDropRow` | `( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean` |  | With `rowDragMode: "row"`, whether `row` may be dropped on `target`. The row under the pointer is highlighted only when it may, and a refused drop does not call `onRowOrderChange`. Pass a stable function. |
+| `canDropRow` | `( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean` |  | Whether a dragged row may be dropped on a target row, in row mode. |
 | `enableRowPinning` | `boolean` |  | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` |  | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` |  | "static" tracks the current view (page-aware); "original" uses source index. |

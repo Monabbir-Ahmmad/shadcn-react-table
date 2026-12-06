@@ -442,7 +442,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. The row under the pointer is highlighted only when it may, and a refused drop does not call `onRowOrderChange`. Pass a stable function.',
+      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. Both rows are as they are in your data, whatever the sorting and the filters. The row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`, and a screen reader hears it as cancelled. It does not apply to a drop on another table or on a drop zone. It runs while the row under the pointer is drawn, about once per pointer move: keep it quick, without side effects, and never throw.',
   },
   {
     name: "enableGrouping",
@@ -1400,7 +1400,7 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description:
-      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged.',
+      "What starts a row drag: a handle column, or a press on the row.",
   },
   {
     name: "getRowCanDrag",
@@ -1416,7 +1416,7 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. The row under the pointer is highlighted only when it may, and a refused drop does not call `onRowOrderChange`. Pass a stable function.',
+      "Whether a dragged row may be dropped on a target row, in row mode.",
   },
   {
     name: "enableRowPinning",

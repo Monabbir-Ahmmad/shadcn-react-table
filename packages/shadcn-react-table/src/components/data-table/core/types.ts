@@ -648,9 +648,11 @@ export interface DataTableConfig<TData extends RowData> {
   /** Auto-size every resizable visible column. */
   autoSizeAllColumns: () => void
   enableRowOrdering: boolean
+  /** What starts a row drag: a handle column, or a press on the row. */
   rowDragMode: "handle" | "row"
   /** Whether a row can be dragged, when `enableRowOrdering` is a function. */
   getRowCanDrag?: (row: DataTableRow<TData>) => boolean
+  /** Whether a dragged row may be dropped on a target row, in row mode. */
   canDropRow?: (
     row: DataTableRow<TData>,
     target: DataTableRow<TData>
@@ -1100,8 +1102,13 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  it under that row, for instance), not moved to its place. */
   onRowOrderChange?: (activeRowId: string, overRowId: string) => void
   /** With `rowDragMode: "row"`, whether `row` may be dropped on `target`.
-   *  The row under the pointer is highlighted only when it may, and a refused
-   *  drop does not call `onRowOrderChange`. Pass a stable function. */
+   *  Both rows are as they are in your data, whatever the sorting and the
+   *  filters. The row under the pointer is highlighted only when it may take
+   *  the drop. A refused drop does not call `onRowOrderChange`, and a screen
+   *  reader hears it as cancelled. It does not apply to a drop on another
+   *  table or on a drop zone. It runs while the row under the pointer is
+   *  drawn, about once per pointer move: keep it quick, without side effects,
+   *  and never throw. */
   canDropRow?: (
     row: DataTableRow<TData>,
     target: DataTableRow<TData>
