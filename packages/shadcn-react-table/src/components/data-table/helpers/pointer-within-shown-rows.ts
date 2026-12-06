@@ -1,4 +1,8 @@
-import { pointerWithin, type CollisionDetection } from "@dnd-kit/core"
+import {
+  pointerWithin,
+  type CollisionDetection,
+  type DroppableContainer,
+} from "@dnd-kit/core"
 
 /**
  * dnd-kit's `pointerWithin`, without the rows that are under the pointer but
@@ -10,21 +14,33 @@ import { pointerWithin, type CollisionDetection } from "@dnd-kit/core"
 export const pointerWithinShownRows: CollisionDetection = (args) => {
   const hits = pointerWithin(args)
   const point = args.pointerCoordinates
-  // Without a pointer, or without a layout to ask (a test page with no
-  // `elementsFromPoint`), every hit counts.
-  if (!point || hits.length === 0 || !document.elementsFromPoint) return hits
-  // Find the topmost cell under the pointer (the browser lists cells, not
-  // their rows). It can sit in a table nested in a cell of the row, and the
-  // row still holds it.
-  const shown = document
-    .elementsFromPoint(point.x, point.y)
-    .find((element) => element.matches("td, th"))
-  const byId = new Map(args.droppableContainers.map((c) => [c.id, c]))
+  if (!point || hits.length === 0) return hits
+  // The topmost cell under the pointer in each document or shadow root that
+  // holds a hit (the browser lists cells, not their rows). It can sit in a
+  // table nested in a cell of the row, and the row still holds it. Without a
+  // layout to ask (a test page with no `elementsFromPoint`), every hit
+  // counts.
+  const shownIn = new Map<Node, Element | undefined>()
+  const shownCell = (node: Node) => {
+    const root = node.getRootNode() as Document | ShadowRoot
+    if (!root.elementsFromPoint) return null
+    if (!shownIn.has(root)) {
+      shownIn.set(
+        root,
+        root
+          .elementsFromPoint(point.x, point.y)
+          .find((element) => element.matches("td, th"))
+      )
+    }
+    return shownIn.get(root)
+  }
   return hits.filter((hit) => {
-    const container = byId.get(hit.id)
-    return (
-      container?.data.current?.type !== "row" ||
-      (!!shown && !!container.node.current?.contains(shown))
-    )
+    const container = hit.data?.droppableContainer as
+      DroppableContainer | undefined
+    const node = container?.node.current
+    if (container?.data.current?.type !== "row") return true
+    if (!node) return false
+    const shown = shownCell(node)
+    return shown === null || (!!shown && node.contains(shown))
   })
 }

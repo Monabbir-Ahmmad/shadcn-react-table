@@ -3,7 +3,11 @@ import { createPortal } from "react-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
-import { dragPointer, nextFrame } from "../../../../test/browser/pointer"
+import {
+  dragPointer,
+  flickPointer,
+  nextFrame,
+} from "../../../../test/browser/pointer"
 import { DataTable } from "./data-table"
 import { DataTableDndProvider, type RowDropTarget } from "./dnd-scope"
 import type { DataTableColumnDef } from "./table-types"
@@ -407,6 +411,17 @@ describe("rows dragged by themselves", () => {
     // Turning the row mode on again does not bring the old drag back.
     rerender(<RowTable />)
     await nextFrame()
+    cellOf("Name 4").focus()
+    await userEvent.keyboard("[ArrowDown]")
+    expect(document.activeElement).toBe(cellOf("Name 5"))
+  })
+
+  it("keeps the arrow keys for the grid after a drag that ends before the table draws it", async () => {
+    render(<RowTable />)
+    await nextFrame()
+
+    await flickPointer(cellOf("Name 1"), { dy: DRAG_START_PX })
+
     cellOf("Name 4").focus()
     await userEvent.keyboard("[ArrowDown]")
     expect(document.activeElement).toBe(cellOf("Name 5"))

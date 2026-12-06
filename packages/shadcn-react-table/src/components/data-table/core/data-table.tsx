@@ -16,7 +16,11 @@ import { ColumnSizing } from "../components/body/column-sizing"
 import { getHasColumnSpans } from "../helpers/column-spans"
 import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { DataTableRowMotion } from "../components/body/row-motion"
-import { DraggedRowTracker, RowDragPreview } from "../components/body/dnd"
+import {
+  DraggedRowTracker,
+  RowDragPreview,
+  RowDraggingFlag,
+} from "../components/body/dnd"
 import {
   DataTableFooter,
   hasFooter,
@@ -300,15 +304,6 @@ function DataTableRoot<TData extends RowData>({
   // the drag (see `useGridNavigation`). A ref, as the keys read it when
   // pressed and nothing is drawn from it.
   const rowDraggingRef = React.useRef(false)
-  // The tracker that clears the flag is gone once the row mode ends, so a
-  // drag that ends after that would leave it set for the next row mode.
-  React.useEffect(() => {
-    if (isRowDragMode) {
-      return () => {
-        rowDraggingRef.current = false
-      }
-    }
-  }, [isRowDragMode])
   const {
     rowVirtualizer,
     columnVirtualizer,
@@ -325,7 +320,7 @@ function DataTableRoot<TData extends RowData>({
     useGridNavigation<HTMLDivElement>({
       enabled: enableKeyboardNavigation,
       rtl: direction === "rtl",
-      isRowDragging: () => isRowDragMode && rowDraggingRef.current,
+      isRowDragging: () => rowDraggingRef.current,
       ref: gridRef,
       rowCount: () =>
         table.getTopRows().length +
@@ -424,11 +419,9 @@ function DataTableRoot<TData extends RowData>({
         />
       )}
       {isRowDragMode && (
-        <DraggedRowTracker
+        <RowDraggingFlag
           tableKey={dndScope ? dndKey : null}
-          onChange={(rowId) => {
-            rowDraggingRef.current = rowId != null
-          }}
+          flagRef={rowDraggingRef}
         />
       )}
       {zoneTop.present && (
