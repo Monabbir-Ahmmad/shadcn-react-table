@@ -300,6 +300,15 @@ function DataTableRoot<TData extends RowData>({
   // the drag (see `useGridNavigation`). A ref, as the keys read it when
   // pressed and nothing is drawn from it.
   const rowDraggingRef = React.useRef(false)
+  // The tracker that clears the flag is gone once the row mode ends, so a
+  // drag that ends after that would leave it set for the next row mode.
+  React.useEffect(() => {
+    if (isRowDragMode) {
+      return () => {
+        rowDraggingRef.current = false
+      }
+    }
+  }, [isRowDragMode])
   const {
     rowVirtualizer,
     columnVirtualizer,

@@ -390,7 +390,7 @@ describe("rows dragged by themselves", () => {
     }
   )
 
-  it("gives the keys back to the grid when the row mode is turned off during a drag", async () => {
+  it("gives the keys back to the grid when the row mode is turned off during a drag, and again after it is turned on", async () => {
     const { rerender } = render(<RowTable />)
     await nextFrame()
     const focused = cellOf("Name 4")
@@ -401,6 +401,13 @@ describe("rows dragged by themselves", () => {
       await nextFrame()
     })
 
+    await userEvent.keyboard("[ArrowDown]")
+    expect(document.activeElement).toBe(cellOf("Name 5"))
+
+    // Turning the row mode on again does not bring the old drag back.
+    rerender(<RowTable />)
+    await nextFrame()
+    cellOf("Name 4").focus()
     await userEvent.keyboard("[ArrowDown]")
     expect(document.activeElement).toBe(cellOf("Name 5"))
   })
