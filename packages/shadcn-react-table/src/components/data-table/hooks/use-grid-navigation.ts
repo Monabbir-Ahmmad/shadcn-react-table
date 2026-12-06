@@ -395,7 +395,7 @@ export function useGridNavigation<T extends HTMLElement>({
     const maxCol = colCount() - 1
     if (maxRow < 0 || maxCol < 0) return
 
-    // As in a WAI-ARIA treegrid, the arrow keys open and close a tree row
+    // Like the keys of a WAI-ARIA treegrid, the arrow keys open and close a tree row
     // from its tree cell: forward opens a closed row, and back closes an open
     // one. Otherwise they move the focus.
     const sideways = event.key === "ArrowRight" || event.key === "ArrowLeft"

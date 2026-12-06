@@ -1330,7 +1330,7 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
   positionExpandColumn?: "first" | "last" | "inline"
   /** Tree data: draw a vertical guide line per depth level, full row height.
    *  With `positionExpandColumn: "inline"` each level is as wide as the
-   *  chevron; without it, a narrower level. */
+   *  chevron slot and its gap; without it, a narrower level. */
   enableTreeGuides?: boolean
   /** Select-all scope for the header checkbox: the current page ("page",
    *  default) or every row ("all"). */

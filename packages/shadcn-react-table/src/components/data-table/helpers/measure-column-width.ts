@@ -11,7 +11,7 @@ export interface MeasureColumnWidthOptions {
   /** Lower bound for the result. Default 0. */
   minWidth?: number
   /** Upper bound, to stop one long value producing an absurd column. Default
-   *  400. It limits the text: the deepest inset comes on top of it. */
+   *  400. The deepest inset comes on top of it. */
   maxWidth?: number
 }
 
