@@ -3144,7 +3144,7 @@ return <DataTable table={table} />
 
 ## Chevron inside the first column
 
-By default a tree has an expand column. Set `positionExpandColumn: "inline"` to put each row's chevron inside the first data column instead, after the indentation, with the expand-all button before the column's title. A row with no children leaves the chevron's place empty, so the names line up. A table with a detail panel keeps its expand column.
+By default a tree has an expand column. Set `positionExpandColumn: "inline"` to put each row's chevron inside the first data column instead, after the indentation, with the expand-all button before the column's title. A row with no children leaves the chevron's place empty, so the names line up. A table with a detail panel keeps its expand column. The first data column is the first one that is visible in the column order, so it can change with a column order, the visibility or the grouping; the expand-all button and the room it needs move with it. A pinned column is drawn first, but the tree stays in the column that is first in the order.
 
 Set `enableTreeGuides: true` to draw a vertical guide line for each level of depth. It works with or without the inline chevron.
 

@@ -22,7 +22,6 @@ import { getColumnLabel } from "../helpers/column-label"
 import {
   getColumnDefMinWidth,
   getColumnDefPreferredWidth,
-  getColumnMinSize,
   getHeaderControlsWidth,
   getInlineExpandAllWidth,
   isDataColumnDef,
@@ -73,7 +72,7 @@ import type {
   DataTableInstance,
   UseDataTableOptions,
 } from "./types"
-import type { DataTableRow } from "./table-types"
+import type { DataTableColumnDef, DataTableRow } from "./table-types"
 
 type CoreTableState = Partial<TableState<DataTableFeatures>>
 type CoreStoreState = TableState<DataTableFeatures>
@@ -592,47 +591,64 @@ export function useDataTable<TData extends RowData>(
   // keeps it and the SSR and client size vars match — a mutation in a memo/effect
   // is dead-code-eliminated on the client and desyncs hydration.
   const baseColumnSize = tableOptions.defaultColumn?.size ?? 150
-  // With the inline chevron, the first visible data column is the tree
-  // column, and its header holds the expand-all button. Here it is found from
-  // the order of the column defs and the visibility given up front, for the
-  // default size and the floor of the defs. The header, the autosize and the
-  // narrowest width (`getColumnMinSize`) use the live column, which can be
-  // another one after a reorder, pin or visibility change.
+  // With the inline chevron, the tree column is the first visible data column
+  // of the column order, and its header holds the expand-all button. The defs
+  // below give that one column the room of the button, in its `minSize` and
+  // its default `size`. It starts as the first column of the defs that is not
+  // hidden, and follows the table (see `syncTreeColumn`) when the order,
+  // the visibility or the grouping make another column the first one.
+  // Pinning does not move it: a pinned column is drawn first, but the tree
+  // stays in the column that is first in the order.
   const visibility =
     tableOptions.state?.columnVisibility ??
     initialState?.columnVisibility ??
     NO_VISIBILITY
-  const treeColumnId = isExpanderInline
-    ? findFirstDataColumnId(
-        flattenLeafColumns(resolvedColumns)
-          .map(getColumnDefId)
-          .filter((id): id is string => id != null && visibility[id] !== false)
-      )
-    : undefined
-  const sizedColumns = React.useMemo(
-    () =>
-      resolvedColumns.map((def) => {
-        if (!isDataColumnDef(def)) return def
-        const expandAll =
-          getColumnDefId(def) === treeColumnId
-            ? getInlineExpandAllWidth(headerControlsOptions)
-            : 0
-        const minSize = Math.max(
-          def.minSize ?? 0,
-          getColumnDefMinWidth(def, headerControlsOptions) + expandAll
-        )
-        const size =
-          def.size != null
-            ? def.size
-            : Math.max(
-                baseColumnSize,
-                getColumnDefPreferredWidth(def, headerControlsOptions) +
-                  expandAll
-              )
-        return { ...def, minSize, size }
-      }),
-    [resolvedColumns, headerControlsOptions, baseColumnSize, treeColumnId]
+  const [liveTreeColumnId, setLiveTreeColumnId] = React.useState(() =>
+    findFirstDataColumnId(
+      flattenLeafColumns(resolvedColumns)
+        .map(getColumnDefId)
+        .filter((id): id is string => id != null && visibility[id] !== false)
+    )
   )
+  const treeColumnId = isExpanderInline ? liveTreeColumnId : undefined
+  const sizedColumns = React.useMemo(() => {
+    // Inside a header group only the tree column is sized: the other columns
+    // of a group have no floor of their own.
+    const sizeDef = (
+      def: DataTableColumnDef<TData, unknown>,
+      isGrouped = false
+    ): DataTableColumnDef<TData, unknown> => {
+      const group = (def as { columns?: DataTableColumnDef<TData, unknown>[] })
+        .columns
+      if (Array.isArray(group)) {
+        // A header group keeps its def unless the tree column is inside it.
+        const children = group.map((child) => sizeDef(child, true))
+        return children.some((child, i) => child !== group[i])
+          ? { ...def, columns: children }
+          : def
+      }
+      const isTreeColumn = getColumnDefId(def) === treeColumnId
+      if (!isTreeColumn && (isGrouped || !isDataColumnDef(def))) return def
+      const expandAll = isTreeColumn
+        ? getInlineExpandAllWidth(headerControlsOptions)
+        : 0
+      const minSize = Math.max(
+        def.minSize ?? 0,
+        getColumnDefMinWidth(def, headerControlsOptions) + expandAll
+      )
+      // A column with no data accessor keeps its own default size.
+      if (!isDataColumnDef(def)) return { ...def, minSize }
+      const size =
+        def.size != null
+          ? def.size
+          : Math.max(
+              baseColumnSize,
+              getColumnDefPreferredWidth(def, headerControlsOptions) + expandAll
+            )
+      return { ...def, minSize, size }
+    }
+    return resolvedColumns.map((def) => sizeDef(def))
+  }, [resolvedColumns, headerControlsOptions, baseColumnSize, treeColumnId])
 
   /* eslint-enable react-hooks/preserve-manual-memoization */
 
@@ -709,6 +725,18 @@ export function useDataTable<TData extends RowData>(
   // eslint-disable-next-line react-hooks/refs
   tableRef.current = table
 
+  // The tree column is read from the table: another column is first once the
+  // order, the visibility or the grouping change. The calling component does
+  // not render on state changes, so a listener tells it, and a change it
+  // receives in a render (a controlled state, the first one) is taken at once.
+  const syncTreeColumn = () => {
+    if (!isExpanderInline) return
+    const id = getFirstDataColumnId(table)
+    if (id !== liveTreeColumnId) setLiveTreeColumnId(id)
+  }
+  syncTreeColumn()
+  useTableStateListener(table, syncTreeColumn)
+
   const ui = getUiState(table)
   const enableColumnFilters = tableOptions.enableColumnFilters !== false
 
@@ -742,7 +770,6 @@ export function useDataTable<TData extends RowData>(
   // The callbacks below end up on the instance config, which gets live UI
   // getters attached (see `withLiveUiState`); the compiler cannot keep them
   // memoized across that, and skips this hook as noted above.
-  /* eslint-disable react-hooks/preserve-manual-memoization */
   // Switching a column's mode resets its value so a stale value (e.g. a
   // numeric range left over from "between") can't break the new mode. Valueless
   // modes (empty/notEmpty) get a truthy sentinel so they stay active. Lives here
@@ -850,7 +877,7 @@ export function useDataTable<TData extends RowData>(
 
       // Respect any per-column size bounds from the column def.
       const { maxSize } = column.columnDef
-      let clamped = Math.max(width, getColumnMinSize(table, column))
+      let clamped = Math.max(width, column.columnDef.minSize ?? 0)
       if (typeof maxSize === "number") clamped = Math.min(clamped, maxSize)
 
       table.setColumnSizing((prev) => ({ ...prev, [columnId]: clamped }))
@@ -876,8 +903,6 @@ export function useDataTable<TData extends RowData>(
     }
     uiActions.cancelEdit()
   }, [table, uiActions])
-
-  /* eslint-enable react-hooks/preserve-manual-memoization */
 
   const config: DataTableConfig<TData> = {
     localization,

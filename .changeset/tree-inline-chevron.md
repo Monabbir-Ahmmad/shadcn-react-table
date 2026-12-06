@@ -7,3 +7,5 @@
 **Fixed:** Auto-sizing the first column of a tree counts the indentation of each row, so deep names are no longer cut.
 
 **Fixed:** Rows show or hide their chevron when `getRowCanExpand` changes, instead of keeping the one they had. Pass the same function on every render: a new one each time makes every row draw again.
+
+**Fixed:** The room of the expand-all button follows the first column of the tree when the column order, the visibility or the grouping change, with the column resizing on or off. The column that is no longer first gives it back.

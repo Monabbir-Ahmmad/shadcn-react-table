@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
@@ -166,36 +166,146 @@ describe("tree with the chevron inside the first column", () => {
     )
   })
 
-  it("keeps the room of the expand-all button in the narrowest width of a column moved to the front", () => {
-    const columns = [
-      { accessorKey: "name", header: "Name" },
-      { id: "owner", accessorFn: () => "Ann", header: "Owner" },
-    ]
-    // The narrowest width the resize handle of the first column allows.
-    const narrowestFirstColumn = (
-      options: Partial<UseDataTableOptions<Node>>
-    ) => {
-      const { unmount } = render(
-        <TreeTable
-          columns={columns}
-          enableColumnResizing
-          initialState={{ columnOrder: ["owner", "name"] }}
-          {...options}
-        />
-      )
-      const header = screen.getByRole("columnheader", { name: /owner/i })
-      const width = Number(
-        within(header).getByRole("separator").getAttribute("aria-valuemin")
-      )
-      unmount()
-      return width
-    }
+  // Both columns are stored far below any floor, so the size each one is
+  // drawn at is its narrowest width.
+  const NARROW_SIZES = { name: 20, owner: 20, other: 20 }
+  const THREE_COLUMNS = [
+    { accessorKey: "name", header: "Name" },
+    { id: "owner", accessorFn: () => "Ann", header: "Owner" },
+    { id: "other", accessorFn: () => "Bob", header: "Other" },
+  ]
 
-    // Owner comes first only after the column defs were sized.
-    expect(
-      narrowestFirstColumn({ positionExpandColumn: "inline" })
-    ).toBeGreaterThan(narrowestFirstColumn({ positionExpandColumn: "first" }))
-  })
+  /** The width each column is drawn at, after `change` ran on the table. */
+  const drawnSizes = async (
+    options: Partial<UseDataTableOptions<Node>>,
+    change?: (table: DataTableInstance<Node>) => void
+  ) => {
+    let table: DataTableInstance<Node> | undefined
+    const { unmount } = render(
+      <TreeTable
+        columns={THREE_COLUMNS}
+        {...options}
+        initialState={{
+          columnSizing: NARROW_SIZES,
+          ...options.initialState,
+        }}
+        onTable={(instance) => {
+          table = instance
+        }}
+      />
+    )
+    await nextFrame()
+    if (change) act(() => change(table!))
+    await nextFrame()
+    const sizes = Object.fromEntries(
+      Object.keys(NARROW_SIZES).map((id) => [
+        id,
+        table!.getColumn(id)!.getSize(),
+      ])
+    )
+    unmount()
+    return sizes
+  }
+
+  it.each<{
+    name: string
+    options: Partial<UseDataTableOptions<Node>>
+    change?: (table: DataTableInstance<Node>) => void
+    tree: "name" | "owner"
+  }>([
+    { name: "the first column", options: {}, tree: "name" },
+    {
+      name: "a column order given up front",
+      options: { initialState: { columnOrder: ["owner", "name", "other"] } },
+      tree: "owner",
+    },
+    {
+      name: "a column order set later",
+      options: {},
+      change: (table) => table.setColumnOrder(["owner", "name", "other"]),
+      tree: "owner",
+    },
+    {
+      name: "the first column hidden later",
+      options: {},
+      change: (table) => table.setColumnVisibility({ name: false }),
+      tree: "owner",
+    },
+    {
+      name: "a column grouped later",
+      options: {},
+      change: (table) => table.setGrouping(["owner"]),
+      tree: "owner",
+    },
+  ])(
+    "keeps the room of the expand-all button in the narrowest width of the tree column only, with the column resizing off: $name",
+    async ({ options, change, tree }) => {
+      const without = await drawnSizes({ positionExpandColumn: "first" })
+      const sizes = await drawnSizes(options, change)
+
+      const others = Object.keys(sizes).filter((id) => id !== tree)
+      expect(sizes[tree]).toBeGreaterThan(without[tree]!)
+      for (const id of others) expect(sizes[id]).toBe(without[id]!)
+    }
+  )
+
+  it.each<{
+    name: string
+    columns: DataTableColumnDef<Node>[]
+    tree: string
+    /** A column that has no floor of its own, so it is drawn as stored. */
+    unfloored?: string
+  }>([
+    {
+      name: "a column inside a header group",
+      columns: [
+        {
+          id: "group",
+          header: "Group",
+          columns: [
+            { accessorKey: "name", header: "Name" },
+            { id: "owner", accessorFn: () => "Ann", header: "Owner" },
+          ],
+        },
+      ],
+      tree: "name",
+      unfloored: "owner",
+    },
+    {
+      name: "a column with no accessor",
+      columns: [
+        { id: "name", header: "Name", cell: () => "Parent" },
+        { id: "owner", accessorFn: () => "Ann", header: "Owner" },
+      ],
+      tree: "name",
+    },
+  ])(
+    "keeps the room of the expand-all button in the narrowest width of the tree column: $name",
+    async ({ columns, tree, unfloored }) => {
+      const sizeOf = async (positionExpandColumn: "first" | "inline") => {
+        let table: DataTableInstance<Node> | undefined
+        const { unmount } = render(
+          <TreeTable
+            columns={columns}
+            positionExpandColumn={positionExpandColumn}
+            initialState={{ columnSizing: { name: 20, owner: 20 } }}
+            onTable={(instance) => {
+              table = instance
+            }}
+          />
+        )
+        await nextFrame()
+        const size = table!.getColumn(tree)!.getSize()
+        const other = unfloored && table!.getColumn(unfloored)!.getSize()
+        unmount()
+        return { size, other }
+      }
+
+      const inline = await sizeOf("inline")
+      expect(inline.size).toBeGreaterThan((await sizeOf("first")).size)
+      if (unfloored) expect(inline.other).toBe(20)
+    }
+  )
 
   it.each<{
     name: string
