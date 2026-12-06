@@ -7,7 +7,6 @@ import * as React from "react"
 import type { DataTableInstance } from "../core/types"
 import { canDropRowOn } from "../helpers/can-drop-row"
 import { getColumnLabel } from "../helpers/column-label"
-import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { dt } from "../core/internal"
 import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 
@@ -59,18 +58,18 @@ export function useDragAnnouncements<TData extends RowData>(
       "group-zone"
         ? localization.groupByColumn(name(active))
         : name(over)
-    // A drop on a row of the same table that `canDropRow` refuses ends without
-    // a change, like a cancelled drag.
-    const isRefusedRowDrop = (active: Item, over: Item) => {
+    // A row dropped in its own table on another row it may not go on, or on
+    // the table's drop target, ends without a change, like a cancelled drag.
+    // A drop on the row itself is a drop in place.
+    const endsWithoutChange = (active: Item, over: Item) => {
       const from = active.data.current as RowDragData | undefined
-      const to = over.data.current as RowDragData | undefined
+      const to = (over.data.current ?? {}) as RowDragData
+      if (from?.type !== "row" || from.tableKey !== to.tableKey) return false
       return (
-        usesRowDragMode(table) &&
-        from?.type === "row" &&
-        to?.type === "row" &&
-        from.tableKey === to.tableKey &&
-        from.rowId !== to.rowId &&
-        !canDropRowOn(table, from.rowId!, to.rowId!)
+        to.type === "table" ||
+        (to.type === "row" &&
+          from.rowId !== to.rowId &&
+          !canDropRowOn(table, from.rowId!, to.rowId!))
       )
     }
     return {
@@ -82,7 +81,7 @@ export function useDragAnnouncements<TData extends RowData>(
             ? localization.dragOver(name(active), target(active, over))
             : undefined,
         onDragEnd: ({ active, over }) =>
-          over && !isRefusedRowDrop(active, over)
+          over && !endsWithoutChange(active, over)
             ? localization.dragEnd(name(active), target(active, over))
             : localization.dragCancel(name(active)),
         onDragCancel: ({ active }) =>

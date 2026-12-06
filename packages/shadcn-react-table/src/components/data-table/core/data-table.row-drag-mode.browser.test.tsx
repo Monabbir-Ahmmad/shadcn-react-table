@@ -414,7 +414,7 @@ describe("rows dragged by themselves", () => {
   })
 
   it("asks canDropRow for the same rows when the row is hovered and when it is dropped", async () => {
-    const asked: { id: string; target: unknown }[] = []
+    const asked: { id: string; target: unknown; isDataRow: boolean }[] = []
     const tree: Row[] = [
       {
         id: "p",
@@ -431,12 +431,21 @@ describe("rows dragged by themselves", () => {
         data={tree}
         getSubRows={(row) => row.children}
         enableSorting
+        enableFilterMatchHighlighting={false}
+        // A filter makes the displayed rows other objects than the rows of
+        // the data.
         initialState={{
           sorting: [{ id: "name", desc: true }],
+          columnFilters: [{ id: "name", value: "Name" }],
           expanded: true,
         }}
         canDropRow={(_row, target) => {
-          asked.push({ id: target.id, target })
+          asked.push({
+            id: target.id,
+            target,
+            isDataRow:
+              target.table.getCoreRowModel().rowsById[target.id] === target,
+          })
           return true
         }}
       />
@@ -450,10 +459,12 @@ describe("rows dragged by themselves", () => {
       dy: to.top + to.height / 2 - (from.top + from.height / 2),
     })
 
-    const onP = asked.filter(({ id }) => id === "p").map(({ target }) => target)
-    // The hover and the drop both asked, with one and the same row.
+    const onP = asked.filter(({ id }) => id === "p")
+    // The hover and the drop both asked, with one and the same row, the one
+    // of the data and not the displayed copy of it.
     expect(onP.length).toBeGreaterThan(1)
-    expect(new Set(onP).size).toBe(1)
+    expect(new Set(onP.map(({ target }) => target)).size).toBe(1)
+    expect(onP.every(({ isDataRow }) => isDataRow)).toBe(true)
   })
 
   it("marks every row as refused when dropping a row reorders nothing", async () => {

@@ -105,21 +105,45 @@ describe("useDragAnnouncements", () => {
     expect(ann.onDragOver!(args(item("name", "column")))).toBeUndefined()
   })
 
-  it("announces a cancel for a row drop that canDropRow refuses", () => {
-    const { result } = setup([a, b], {
-      enableRowOrdering: true,
-      rowDragMode: "row",
-      canDropRow: (_row, target) => target.id !== "b",
-    })
+  it.each<{
+    name: string
+    options: Partial<UseDataTableOptions<Person>>
+    // The target of the drop that changes nothing.
+    over: ReturnType<typeof item>
+  }>([
+    {
+      name: "a row that canDropRow refuses",
+      options: {
+        enableRowOrdering: true,
+        rowDragMode: "row",
+        canDropRow: (_row, target) => target.id !== "b",
+      },
+      over: item("b", "row", { rowId: "b", tableKey: "k" }),
+    },
+    {
+      name: "a row of a table that cannot reorder its rows",
+      options: { enableRowOrdering: false, enableRowDragging: true },
+      over: item("b", "row", { rowId: "b", tableKey: "k" }),
+    },
+    {
+      name: "the drop target of its own table",
+      options: { enableRowOrdering: true },
+      over: item("k::table", "table", { tableKey: "k" }),
+    },
+  ])("announces a cancel for a row dropped on $name", ({ options, over }) => {
+    const { result } = setup([a, b], options)
     const { announcements: ann } = result.current
-    const row = (id: string) => item(id, "row", { rowId: id })
     const first = defaultLocalization.dragRowLabel(1)
-    const second = defaultLocalization.dragRowLabel(2)
-    expect(ann.onDragEnd!(args(row("a"), row("b")))).toBe(
+    const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
+
+    expect(ann.onDragEnd!(args(dragged, over))).toBe(
       defaultLocalization.dragCancel(first)
     )
-    expect(ann.onDragEnd!(args(row("b"), row("a")))).toBe(
-      defaultLocalization.dragEnd(second, first)
+    // A drop on another table is that table's business, and is still
+    // announced as a drop.
+    const other = item("t2::table", "table", { tableKey: "t2" })
+    expect(ann.onDragEnd!(args(dragged, other))).toBe(
+      defaultLocalization.dragEnd(first, "t2::table")
     )
   })
 
