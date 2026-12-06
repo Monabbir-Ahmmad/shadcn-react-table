@@ -220,6 +220,20 @@ describe("tree with the chevron inside the first column", () => {
       tree: "owner",
     },
     {
+      name: "a column order controlled by the caller",
+      options: {
+        state: { columnOrder: ["owner", "name", "other"] },
+        onColumnOrderChange: () => {},
+      },
+      tree: "owner",
+    },
+    {
+      name: "a later column pinned to the left",
+      options: { enableColumnPinning: true },
+      change: (table) => table.setColumnPinning({ start: ["owner"], end: [] }),
+      tree: "name",
+    },
+    {
       name: "a column order set later",
       options: {},
       change: (table) => table.setColumnOrder(["owner", "name", "other"]),

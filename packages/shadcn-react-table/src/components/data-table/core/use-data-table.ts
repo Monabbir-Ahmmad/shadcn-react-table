@@ -627,7 +627,8 @@ export function useDataTable<TData extends RowData>(
           ? { ...def, columns: children }
           : def
       }
-      const isTreeColumn = getColumnDefId(def) === treeColumnId
+      const isTreeColumn =
+        treeColumnId !== undefined && getColumnDefId(def) === treeColumnId
       if (!isTreeColumn && (isGrouped || !isDataColumnDef(def))) return def
       const expandAll = isTreeColumn
         ? getInlineExpandAllWidth(headerControlsOptions)
