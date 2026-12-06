@@ -173,4 +173,6 @@ export const dataTableLocalizationCs: DataTableLocalization = {
   noResultsFound: "Nenalezeny žádné výsledky",
   facetFilterAny: "Libovolné", // needs review
   resetFilters: "Obnovit", // needs review
+  dragInstructionsRow:
+    "Chcete-li řádek zvednout, zaměřte jednu z jeho buněk a stiskněte mezerník. Při přetahování ho posouvejte šipkami nahoru a dolů. Dalším stisknutím mezerníku ho pustíte, klávesou Escape přetažení zrušíte.", // needs review
 }

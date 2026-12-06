@@ -7,6 +7,7 @@ import * as React from "react"
 import type { DataTableInstance } from "../core/types"
 import { getColumnLabel } from "../helpers/column-label"
 import { dt } from "../core/internal"
+import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 
 /** dnd-kit screen-reader text in the table's language, naming columns by
  *  their label, rows by their position (counting earlier pages) and the group
@@ -18,6 +19,7 @@ export function useDragAnnouncements<TData extends RowData>(
   screenReaderInstructions: ScreenReaderInstructions
 } {
   const { localization } = dt(table)
+  const isRowDragMode = usesRowDragMode(table)
   return React.useMemo(() => {
     const label = (
       id: string | number,
@@ -68,7 +70,11 @@ export function useDragAnnouncements<TData extends RowData>(
         onDragCancel: ({ active }) =>
           localization.dragCancel(label(active.id, active.data.current)),
       },
-      screenReaderInstructions: { draggable: localization.dragInstructions },
+      screenReaderInstructions: {
+        draggable: isRowDragMode
+          ? localization.dragInstructionsRow
+          : localization.dragInstructions,
+      },
     }
-  }, [table, localization])
+  }, [table, localization, isRowDragMode])
 }

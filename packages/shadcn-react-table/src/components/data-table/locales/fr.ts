@@ -173,4 +173,6 @@ export const dataTableLocalizationFr: DataTableLocalization = {
   noResultsFound: "Aucun résultat trouvé",
   facetFilterAny: "Tous", // needs review
   resetFilters: "Réinitialiser", // needs review
+  dragInstructionsRow:
+    "Pour saisir une ligne, placez le focus sur l'une de ses cellules et appuyez sur la barre d'espace. Pendant le déplacement, utilisez les flèches haut et bas. Appuyez de nouveau sur la barre d'espace pour la déposer, ou sur Échap pour annuler.", // needs review
 }

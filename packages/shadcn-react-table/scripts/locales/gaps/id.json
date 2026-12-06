@@ -65,5 +65,6 @@
   "dragEnd": "{label} dijatuhkan di {over}.",
   "dragCancel": "Penyeretan dibatalkan. {label} dijatuhkan.",
   "dragInstructions": "Untuk mengangkat item, tekan spasi atau enter. Saat menyeret, gunakan tombol panah untuk memindahkannya. Tekan spasi atau enter lagi untuk menjatuhkannya, atau tekan escape untuk membatalkan.",
+  "dragInstructionsRow": "Untuk mengambil baris, fokuskan salah satu selnya lalu tekan spasi. Saat menyeret, gunakan tombol panah atas dan bawah untuk memindahkannya. Tekan spasi lagi untuk menjatuhkannya, atau tekan Escape untuk membatalkan.",
   "dragRowLabel": "Baris {position}"
 }

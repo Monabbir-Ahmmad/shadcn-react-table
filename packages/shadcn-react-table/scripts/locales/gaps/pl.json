@@ -65,5 +65,6 @@
   "dragEnd": "{label} upuszczono na: {over}.",
   "dragCancel": "Przeciąganie anulowano. {label} upuszczono.",
   "dragInstructions": "Aby podnieść element, naciśnij spację lub Enter. Podczas przeciągania użyj klawiszy strzałek, aby go przesunąć. Naciśnij ponownie spację lub Enter, aby go upuścić, albo Escape, aby anulować.",
+  "dragInstructionsRow": "Aby podnieść wiersz, ustaw fokus na jednej z jego komórek i naciśnij spację. Podczas przeciągania przesuwaj go strzałkami w górę i w dół. Naciśnij spację ponownie, aby go upuścić, lub Escape, aby anulować.",
   "dragRowLabel": "Wiersz {position}"
 }

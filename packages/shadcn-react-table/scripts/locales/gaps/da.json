@@ -65,5 +65,6 @@
   "dragEnd": "{label} blev sluppet på {over}.",
   "dragCancel": "Træk blev annulleret. {label} blev sluppet.",
   "dragInstructions": "Tryk på mellemrum eller Enter for at samle et element op. Brug piletasterne til at flytte det under træk. Tryk på mellemrum eller Enter igen for at slippe det, eller tryk på Escape for at annullere.",
+  "dragInstructionsRow": "For at samle en række op skal du sætte fokus på en af dens celler og trykke på mellemrum. Mens du trækker, kan du flytte den med pil op og pil ned. Tryk på mellemrum igen for at slippe den, eller tryk på Escape for at annullere.",
   "dragRowLabel": "Række {position}"
 }

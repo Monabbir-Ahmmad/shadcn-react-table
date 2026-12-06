@@ -65,5 +65,6 @@
   "dragEnd": "Hai rilasciato {label} su {over}.",
   "dragCancel": "Trascinamento annullato. Hai rilasciato {label}.",
   "dragInstructions": "Per prelevare un elemento, premi spazio o invio. Durante il trascinamento, usa i tasti freccia per spostarlo. Premi di nuovo spazio o invio per rilasciarlo, oppure premi esc per annullare.",
+  "dragInstructionsRow": "Per prendere una riga, porta il focus su una delle sue celle e premi la barra spaziatrice. Durante il trascinamento, usa le frecce su e giù per spostarla. Premi di nuovo la barra spaziatrice per rilasciarla, oppure Esc per annullare.",
   "dragRowLabel": "Riga {position}"
 }

@@ -182,6 +182,7 @@ const GAP_KEYS = [
   "dragEnd",
   "dragCancel",
   "dragInstructions",
+  "dragInstructionsRow",
   "dragRowLabel",
 ]
 

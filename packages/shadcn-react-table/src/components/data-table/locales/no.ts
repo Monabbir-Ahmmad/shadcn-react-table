@@ -170,4 +170,6 @@ export const dataTableLocalizationNo: DataTableLocalization = {
   noResultsFound: "Ingen resultater funnet",
   facetFilterAny: "Alle", // needs review
   resetFilters: "Tilbakestill", // needs review
+  dragInstructionsRow:
+    "For å ta opp en rad, sett fokus på en av cellene og trykk mellomrom. Mens du drar, flytter du den med pil opp og pil ned. Trykk mellomrom igjen for å slippe den, eller Escape for å avbryte.", // needs review
 }

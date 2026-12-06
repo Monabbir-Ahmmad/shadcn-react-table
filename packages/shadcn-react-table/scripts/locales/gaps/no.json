@@ -65,5 +65,6 @@
   "dragEnd": "{label} ble sluppet på {over}.",
   "dragCancel": "Dra-operasjonen ble avbrutt. {label} ble sluppet.",
   "dragInstructions": "For å plukke opp et element, trykk mellomrom eller enter. Mens du drar, bruker du piltastene for å flytte det. Trykk mellomrom eller enter igjen for å slippe det, eller trykk escape for å avbryte.",
+  "dragInstructionsRow": "For å ta opp en rad, sett fokus på en av cellene og trykk mellomrom. Mens du drar, flytter du den med pil opp og pil ned. Trykk mellomrom igjen for å slippe den, eller Escape for å avbryte.",
   "dragRowLabel": "Rad {position}"
 }

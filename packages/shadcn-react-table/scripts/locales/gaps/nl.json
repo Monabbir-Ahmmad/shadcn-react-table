@@ -65,5 +65,6 @@
   "dragEnd": "{label} is neergezet op {over}.",
   "dragCancel": "Slepen geannuleerd. {label} is neergezet.",
   "dragInstructions": "Druk op spatie of enter om een item op te pakken. Gebruik tijdens het slepen de pijltjestoetsen om het te verplaatsen. Druk nogmaals op spatie of enter om het neer te zetten, of druk op escape om te annuleren.",
+  "dragInstructionsRow": "Om een rij op te pakken, zet je de focus op een van de cellen en druk je op de spatiebalk. Tijdens het slepen verplaats je de rij met de pijl omhoog en omlaag. Druk nogmaals op de spatiebalk om de rij neer te zetten, of op Escape om te annuleren.",
   "dragRowLabel": "Rij {position}"
 }

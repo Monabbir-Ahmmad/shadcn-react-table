@@ -65,5 +65,6 @@
   "dragEnd": "{label} đã được thả vào {over}.",
   "dragCancel": "Đã huỷ kéo. {label} đã được thả.",
   "dragInstructions": "Để nhấc một mục, nhấn phím cách hoặc Enter. Khi đang kéo, dùng các phím mũi tên để di chuyển mục đó. Nhấn phím cách hoặc Enter lần nữa để thả, hoặc nhấn Escape để huỷ.",
+  "dragInstructionsRow": "Để nhấc một hàng, hãy đặt tiêu điểm vào một ô của hàng và nhấn phím cách. Khi kéo, dùng phím mũi tên lên và xuống để di chuyển. Nhấn phím cách lần nữa để thả, hoặc nhấn Escape để hủy.",
   "dragRowLabel": "Hàng {position}"
 }

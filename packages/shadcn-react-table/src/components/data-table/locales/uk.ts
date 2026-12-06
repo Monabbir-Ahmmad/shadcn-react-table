@@ -170,4 +170,6 @@ export const dataTableLocalizationUk: DataTableLocalization = {
   noResultsFound: "Нічого не знайдено",
   facetFilterAny: "Будь-який", // needs review
   resetFilters: "Скинути", // needs review
+  dragInstructionsRow:
+    "Щоб узяти рядок, переведіть фокус на одну з його комірок і натисніть пробіл. Під час перетягування переміщуйте його стрілками вгору та вниз. Натисніть пробіл ще раз, щоб відпустити рядок, або Escape, щоб скасувати.", // needs review
 }

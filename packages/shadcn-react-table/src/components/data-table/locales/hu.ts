@@ -171,4 +171,6 @@ export const dataTableLocalizationHu: DataTableLocalization = {
   noResultsFound: "Nincs találat",
   facetFilterAny: "Bármely", // needs review
   resetFilters: "Visszaállítás", // needs review
+  dragInstructionsRow:
+    "Egy sor felvételéhez fókuszáljon az egyik cellájára, és nyomja meg a szóközt. Húzás közben a fel és le nyílbillentyűkkel mozgathatja. A leejtéshez nyomja meg újra a szóközt, a megszakításhoz pedig az Escape billentyűt.", // needs review
 }

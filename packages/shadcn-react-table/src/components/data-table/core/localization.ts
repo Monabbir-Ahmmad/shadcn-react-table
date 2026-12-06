@@ -152,6 +152,9 @@ export interface DataTableLocalization {
   dragEnd: (label: string, over: string) => string
   dragCancel: (label: string) => string
   dragInstructions: string
+  /** The instructions of a table whose rows are dragged by themselves
+   *  (`rowDragMode: "row"`), where Enter does not pick a row up. */
+  dragInstructionsRow: string
   dragRowLabel: (position: number) => string
 }
 
@@ -324,5 +327,7 @@ export const defaultLocalization: DataTableLocalization = {
   dragCancel: (label) => `Dragging was cancelled. ${label} was dropped.`,
   dragInstructions:
     "To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.",
+  dragInstructionsRow:
+    "To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.",
   dragRowLabel: (position) => `Row ${position.toLocaleString("en")}`,
 }

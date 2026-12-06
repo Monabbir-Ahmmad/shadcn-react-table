@@ -65,5 +65,6 @@
   "dragEnd": "Položka {label} byla upuštěna na položku {over}.",
   "dragCancel": "Přetahování bylo zrušeno. Položka {label} byla upuštěna.",
   "dragInstructions": "Chcete-li položku zvednout, stiskněte mezerník nebo Enter. Při přetahování ji přesouvejte šipkami. Dalším stisknutím mezerníku nebo Enter ji upustíte, klávesou Escape akci zrušíte.",
+  "dragInstructionsRow": "Chcete-li řádek zvednout, zaměřte jednu z jeho buněk a stiskněte mezerník. Při přetahování ho posouvejte šipkami nahoru a dolů. Dalším stisknutím mezerníku ho pustíte, klávesou Escape přetažení zrušíte.",
   "dragRowLabel": "Řádek {position}"
 }

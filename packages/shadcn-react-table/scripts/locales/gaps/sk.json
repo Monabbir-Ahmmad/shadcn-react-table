@@ -65,5 +65,6 @@
   "dragEnd": "Pustené na {over}: {label}.",
   "dragCancel": "Presúvanie bolo zrušené. Pustené: {label}.",
   "dragInstructions": "Ak chcete zdvihnúť položku, stlačte medzerník alebo Enter. Počas presúvania ju premiestňujte šípkami. Opätovným stlačením medzerníka alebo Enter ju pustíte, alebo stlačením Escape presúvanie zrušíte.",
+  "dragInstructionsRow": "Ak chcete riadok zdvihnúť, zamerajte jednu z jeho buniek a stlačte medzerník. Pri presúvaní ho posúvajte šípkami nahor a nadol. Opätovným stlačením medzerníka ho pustíte, klávesom Escape presun zrušíte.",
   "dragRowLabel": "Riadok {position}"
 }

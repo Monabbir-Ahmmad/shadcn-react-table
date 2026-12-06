@@ -170,4 +170,6 @@ export const dataTableLocalizationRu: DataTableLocalization = {
   noResultsFound: "Результатов не найдено",
   facetFilterAny: "Любой", // needs review
   resetFilters: "Сбросить", // needs review
+  dragInstructionsRow:
+    "Чтобы взять строку, переведите фокус на одну из её ячеек и нажмите пробел. Во время перетаскивания перемещайте её стрелками вверх и вниз. Нажмите пробел ещё раз, чтобы отпустить строку, или Escape, чтобы отменить.", // needs review
 }

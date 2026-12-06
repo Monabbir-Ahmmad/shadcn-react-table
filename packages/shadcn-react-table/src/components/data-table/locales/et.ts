@@ -170,4 +170,6 @@ export const dataTableLocalizationEt: DataTableLocalization = {
   noResultsFound: "Tulemusi ei leitud",
   facetFilterAny: "Kõik", // needs review
   resetFilters: "Lähtesta", // needs review
+  dragInstructionsRow:
+    "Rea üles võtmiseks fokuseerige üks selle lahtritest ja vajutage tühikuklahvi. Lohistamise ajal liigutage seda üles- ja allanooleklahviga. Allapanemiseks vajutage uuesti tühikut, tühistamiseks klahvi Escape.", // needs review
 }

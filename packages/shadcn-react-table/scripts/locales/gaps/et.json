@@ -65,5 +65,6 @@
   "dragEnd": "{label} lasti maha objekti {over} peale.",
   "dragCancel": "Lohistamine tühistati. {label} lasti maha.",
   "dragInstructions": "Elemendi üleskorjamiseks vajuta tühikuklahvi või sisestusklahvi. Lohistamise ajal liiguta seda nooleklahvidega. Selle mahalaskmiseks vajuta uuesti tühikuklahvi või sisestusklahvi, tühistamiseks vajuta Esc.",
+  "dragInstructionsRow": "Rea üles võtmiseks fokuseerige üks selle lahtritest ja vajutage tühikuklahvi. Lohistamise ajal liigutage seda üles- ja allanooleklahviga. Allapanemiseks vajutage uuesti tühikut, tühistamiseks klahvi Escape.",
   "dragRowLabel": "Rida {position}"
 }

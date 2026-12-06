@@ -170,4 +170,6 @@ export const dataTableLocalizationKo: DataTableLocalization = {
   noResultsFound: "찾은 결과가 없습니다.",
   facetFilterAny: "전체", // needs review
   resetFilters: "초기화", // needs review
+  dragInstructionsRow:
+    "행을 집으려면 해당 행의 셀 중 하나에 초점을 맞추고 스페이스바를 누르세요. 끄는 동안 위쪽 및 아래쪽 화살표 키로 이동할 수 있습니다. 스페이스바를 다시 누르면 놓고, Escape 키를 누르면 취소합니다.", // needs review
 }

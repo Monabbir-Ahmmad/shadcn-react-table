@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { defaultLocalization } from "../core/localization"
 import type { DataTableColumnDef } from "../core/table-types"
+import type { UseDataTableOptions } from "../core/types"
 import { useDataTable } from "../core/use-data-table"
 import { GROUP_DROPZONE_ID } from "../components/toolbar/data-table-grouping"
 import { useDragAnnouncements } from "./use-drag-announcements"
@@ -18,13 +19,17 @@ const columns: DataTableColumnDef<Person>[] = [
 const a: Person = { id: "a", name: "Ann", age: 1 }
 const b: Person = { id: "b", name: "Bob", age: 2 }
 
-function setup(data: Person[]) {
+function setup(
+  data: Person[],
+  options: Partial<UseDataTableOptions<Person>> = {}
+) {
   return renderHook(
     ({ data }: { data: Person[] }) => {
       const table = useDataTable<Person>({
         columns,
         data,
         getRowId: (row) => row.id,
+        ...options,
       })
       return useDragAnnouncements(table)
     },
@@ -104,6 +109,14 @@ describe("useDragAnnouncements", () => {
     const { result } = setup([a, b])
     expect(result.current.screenReaderInstructions.draggable).toBe(
       defaultLocalization.dragInstructions
+    )
+    // A row picked up by the row itself is not picked up with Enter.
+    const { result: rowMode } = setup([a, b], {
+      enableRowOrdering: true,
+      rowDragMode: "row",
+    })
+    expect(rowMode.current.screenReaderInstructions.draggable).toBe(
+      defaultLocalization.dragInstructionsRow
     )
   })
 

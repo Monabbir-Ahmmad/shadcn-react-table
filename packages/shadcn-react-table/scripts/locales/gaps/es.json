@@ -65,5 +65,6 @@
   "dragEnd": "{label} se soltó sobre {over}.",
   "dragCancel": "Se canceló el arrastre. Se soltó {label}.",
   "dragInstructions": "Para recoger un elemento, pulsa la barra espaciadora o Intro. Mientras arrastras, usa las teclas de flecha para moverlo. Pulsa de nuevo la barra espaciadora o Intro para soltarlo, o pulsa Escape para cancelar.",
+  "dragInstructionsRow": "Para recoger una fila, enfoque una de sus celdas y pulse la barra espaciadora. Mientras la arrastra, use las flechas hacia arriba y hacia abajo para moverla. Pulse de nuevo la barra espaciadora para soltarla o Escape para cancelar.",
   "dragRowLabel": "Fila {position}"
 }

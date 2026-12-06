@@ -65,5 +65,6 @@
   "dragEnd": "{label} släpptes på {over}.",
   "dragCancel": "Dragningen avbröts. {label} släpptes.",
   "dragInstructions": "Tryck på mellanslag eller Enter för att plocka upp ett objekt. Använd piltangenterna för att flytta det under dragningen. Tryck på mellanslag eller Enter igen för att släppa det, eller tryck på Escape för att avbryta.",
+  "dragInstructionsRow": "Om du vill ta upp en rad sätter du fokus på en av dess celler och trycker på mellanslag. Under dragningen flyttar du den med pil upp och pil ned. Tryck på mellanslag igen för att släppa den, eller på Escape för att avbryta.",
   "dragRowLabel": "Rad {position}"
 }

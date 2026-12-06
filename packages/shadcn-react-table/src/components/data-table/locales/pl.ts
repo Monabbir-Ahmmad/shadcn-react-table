@@ -170,4 +170,6 @@ export const dataTableLocalizationPl: DataTableLocalization = {
   noResultsFound: "Brak wyników",
   facetFilterAny: "Dowolne", // needs review
   resetFilters: "Resetuj", // needs review
+  dragInstructionsRow:
+    "Aby podnieść wiersz, ustaw fokus na jednej z jego komórek i naciśnij spację. Podczas przeciągania przesuwaj go strzałkami w górę i w dół. Naciśnij spację ponownie, aby go upuścić, lub Escape, aby anulować.", // needs review
 }

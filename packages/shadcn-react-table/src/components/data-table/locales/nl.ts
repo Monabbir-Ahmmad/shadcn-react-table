@@ -170,4 +170,6 @@ export const dataTableLocalizationNl: DataTableLocalization = {
   noResultsFound: "Geen resultaten gevonden",
   facetFilterAny: "Alle", // needs review
   resetFilters: "Herstellen", // needs review
+  dragInstructionsRow:
+    "Om een rij op te pakken, zet je de focus op een van de cellen en druk je op de spatiebalk. Tijdens het slepen verplaats je de rij met de pijl omhoog en omlaag. Druk nogmaals op de spatiebalk om de rij neer te zetten, of op Escape om te annuleren.", // needs review
 }

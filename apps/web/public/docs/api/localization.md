@@ -120,4 +120,5 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `dragEnd` | `(label: string, over: string) => string` | `(label, over) => `${label} was dropped on ${over}.`` |  |
 | `dragCancel` | `(label: string) => string` | `(label) => `Dragging was cancelled. ${label} was dropped.`` |  |
 | `dragInstructions` | `string` | `To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.` |  |
+| `dragInstructionsRow` | `string` | `To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.` | The instructions of a table whose rows are dragged by themselves (`rowDragMode: "row"`), where Enter does not pick a row up. |
 | `dragRowLabel` | `(position: number) => string` | `(position) => `Row ${position.toLocaleString("en")}`` |  |

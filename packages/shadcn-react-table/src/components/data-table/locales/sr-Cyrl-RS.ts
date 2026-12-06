@@ -170,4 +170,6 @@ export const dataTableLocalizationSrCyrlRS: DataTableLocalization = {
   noResultsFound: "Нема резултата",
   facetFilterAny: "Било који", // needs review
   resetFilters: "Поништи", // needs review
+  dragInstructionsRow:
+    "Да бисте подигли ред, фокусирајте једну од његових ћелија и притисните размакницу. Током превлачења померајте га стрелицама горе и доле. Поново притисните размакницу да га спустите или Escape да откажете.", // needs review
 }

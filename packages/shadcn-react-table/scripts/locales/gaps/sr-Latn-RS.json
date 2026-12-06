@@ -65,5 +65,6 @@
   "dragEnd": "Pušteno na {over}: {label}.",
   "dragCancel": "Prevlačenje je otkazano. Pušteno: {label}.",
   "dragInstructions": "Da podigneš stavku, pritisni razmaknicu ili Enter. Tokom prevlačenja koristi tastere sa strelicama da je pomeriš. Ponovo pritisni razmaknicu ili Enter da je pustiš, ili pritisni Escape da otkažeš.",
+  "dragInstructionsRow": "Da biste podigli red, fokusirajte jednu od njegovih ćelija i pritisnite razmaknicu. Tokom prevlačenja pomerajte ga strelicama gore i dole. Ponovo pritisnite razmaknicu da ga spustite ili Escape da otkažete.",
   "dragRowLabel": "Red {position}"
 }

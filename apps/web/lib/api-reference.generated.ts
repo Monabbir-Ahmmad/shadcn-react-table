@@ -2916,6 +2916,15 @@ export const localizationKeys: ApiMember[] = [
     description: "",
   },
   {
+    name: "dragInstructionsRow",
+    type: "string",
+    required: true,
+    default:
+      "To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.",
+    description:
+      'The instructions of a table whose rows are dragged by themselves (`rowDragMode: "row"`), where Enter does not pick a row up.',
+  },
+  {
     name: "dragRowLabel",
     type: "(position: number) => string",
     required: true,

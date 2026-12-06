@@ -65,5 +65,6 @@
   "dragEnd": "{label}, {over} üzerine bırakıldı.",
   "dragCancel": "Sürükleme iptal edildi. {label} bırakıldı.",
   "dragInstructions": "Bir öğeyi almak için boşluk veya Enter tuşuna basın. Sürüklerken öğeyi taşımak için ok tuşlarını kullanın. Bırakmak için tekrar boşluk veya Enter tuşuna basın ya da iptal etmek için Escape tuşuna basın.",
+  "dragInstructionsRow": "Bir satırı almak için hücrelerinden birine odaklanın ve boşluk tuşuna basın. Sürüklerken yukarı ve aşağı ok tuşlarıyla taşıyın. Bırakmak için boşluk tuşuna tekrar basın, iptal etmek için Escape tuşuna basın.",
   "dragRowLabel": "{position}. Satır"
 }

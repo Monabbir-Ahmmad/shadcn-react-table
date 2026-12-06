@@ -65,5 +65,6 @@
   "dragEnd": "{label} elengedve ide: {over}.",
   "dragCancel": "A húzás megszakítva. {label} elengedve.",
   "dragInstructions": "Elem felvételéhez nyomja meg a szóközt vagy az Entert. Húzás közben a nyílbillentyűkkel mozgathatja. A leejtéshez nyomja meg újra a szóközt vagy az Entert, a megszakításhoz pedig az Escape billentyűt.",
+  "dragInstructionsRow": "Egy sor felvételéhez fókuszáljon az egyik cellájára, és nyomja meg a szóközt. Húzás közben a fel és le nyílbillentyűkkel mozgathatja. A leejtéshez nyomja meg újra a szóközt, a megszakításhoz pedig az Escape billentyűt.",
   "dragRowLabel": "{position}. sor"
 }

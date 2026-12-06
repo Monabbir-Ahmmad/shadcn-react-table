@@ -171,4 +171,6 @@ export const dataTableLocalizationDe: DataTableLocalization = {
   noResultsFound: "Keine Ergebnisse gefunden",
   facetFilterAny: "Alle", // needs review
   resetFilters: "Zurücksetzen", // needs review
+  dragInstructionsRow:
+    "Um eine Zeile aufzunehmen, setzen Sie den Fokus auf eine ihrer Zellen und drücken Sie die Leertaste. Während des Ziehens bewegen Sie sie mit den Pfeiltasten nach oben und unten. Drücken Sie erneut die Leertaste, um sie abzulegen, oder Escape, um abzubrechen.", // needs review
 }

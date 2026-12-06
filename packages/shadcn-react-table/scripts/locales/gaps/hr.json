@@ -65,5 +65,6 @@
   "dragEnd": "{label} je ispušten na: {over}.",
   "dragCancel": "Povlačenje je otkazano. {label} je ispušten.",
   "dragInstructions": "Za podizanje stavke pritisnite razmaknicu ili Enter. Tijekom povlačenja koristite tipke sa strelicama za pomicanje. Ponovno pritisnite razmaknicu ili Enter za ispuštanje ili Escape za otkazivanje.",
+  "dragInstructionsRow": "Za podizanje retka fokusirajte jednu od njegovih ćelija i pritisnite razmaknicu. Tijekom povlačenja pomičite ga strelicama gore i dolje. Ponovno pritisnite razmaknicu za ispuštanje ili Escape za otkazivanje.",
   "dragRowLabel": "Redak {position}"
 }
