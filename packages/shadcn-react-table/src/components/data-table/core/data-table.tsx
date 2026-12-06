@@ -316,7 +316,7 @@ function DataTableRoot<TData extends RowData>({
     useGridNavigation<HTMLDivElement>({
       enabled: enableKeyboardNavigation,
       rtl: direction === "rtl",
-      isRowDragging: () => rowDraggingRef.current,
+      isRowDragging: () => isRowDragMode && rowDraggingRef.current,
       ref: gridRef,
       rowCount: () =>
         table.getTopRows().length +

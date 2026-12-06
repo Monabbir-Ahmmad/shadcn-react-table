@@ -20,6 +20,10 @@ const DRAG_START_PX = 10
 // Longer than the press a touch needs before it starts a drag.
 const TOUCH_HOLD_WAIT_MS = 400
 
+// The height of the row preview. A row this high makes dnd-kit move the
+// preview by its width difference only.
+const PREVIEW_HEIGHT_PX = 38
+
 // Short enough that a table of ten rows scrolls.
 const TABLE_HEIGHT_PX = 260
 
@@ -218,17 +222,30 @@ describe("rows dragged by themselves", () => {
     expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-4")
   })
 
-  it.each<{ name: string; wrap: (table: React.ReactNode) => React.ReactNode }>([
+  it.each<{
+    name: string
+    wrap: (table: React.ReactNode) => React.ReactNode
+    rowHeight?: number
+  }>([
     { name: "a table", wrap: (table) => table },
     {
       name: "a table in a DataTableDndProvider",
       wrap: (table) => <DataTableDndProvider>{table}</DataTableDndProvider>,
     },
+    {
+      name: "a table of rows as high as the preview",
+      wrap: (table) => table,
+      rowHeight: PREVIEW_HEIGHT_PX,
+    },
   ])(
     "starts a drag with Space on a cell and moves it with the arrow keys, not the focus, in $name",
-    async ({ wrap }) => {
+    async ({ wrap, rowHeight }) => {
       const onRowOrderChange = vi.fn()
-      render(wrap(<RowTable onRowOrderChange={onRowOrderChange} />))
+      render(
+        wrap(
+          <RowTable onRowOrderChange={onRowOrderChange} rowHeight={rowHeight} />
+        )
+      )
       await nextFrame()
       const startCell = cellOf("Name 1")
 
@@ -243,6 +260,20 @@ describe("rows dragged by themselves", () => {
       await userEvent.keyboard("[Space]")
       await userEvent.keyboard("[ArrowDown]")
       expect(document.activeElement).toBe(startCell)
+      // The preview moves down onto the next row, not sideways.
+      const preview = () =>
+        document
+          .querySelector('[data-slot="data-table-drag-preview"]')!
+          .getBoundingClientRect()
+      if (rowHeight != null) {
+        await expect.poll(() => preview().height).toBe(rowHeight)
+      }
+      await expect
+        .poll(() => preview().left)
+        .toBeCloseTo(
+          cellOf("Name 2").closest("tr")!.getBoundingClientRect().left,
+          0
+        )
       await userEvent.keyboard("[Space]")
       await nextFrame()
 
@@ -358,6 +389,21 @@ describe("rows dragged by themselves", () => {
       expect(document.activeElement).toBe(cellOf("Name 5"))
     }
   )
+
+  it("gives the keys back to the grid when the row mode is turned off during a drag", async () => {
+    const { rerender } = render(<RowTable />)
+    await nextFrame()
+    const focused = cellOf("Name 4")
+    focused.focus()
+
+    await mouseDrag(cellOf("Name 1"), async () => {
+      rerender(<RowTable rowDragMode="handle" />)
+      await nextFrame()
+    })
+
+    await userEvent.keyboard("[ArrowDown]")
+    expect(document.activeElement).toBe(cellOf("Name 5"))
+  })
 
   it("does not drop a row on a row that is hidden under the sticky header", async () => {
     const onRowOrderChange = vi.fn()

@@ -32,6 +32,7 @@ const POINTER_OPTIONS = { activationConstraint: { distance: DRAG_DISTANCE_PX } }
 // are drop targets of the same context. The keyboard moves the narrow row
 // preview to the nearest one by its corners, which can be a header cell.
 const ROW_TARGET_TYPES = new Set(["row", "zone"])
+const VERTICAL_KEYS = new Set(["ArrowUp", "ArrowDown"])
 
 const rowKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   const { active, droppableContainers } = args.context
@@ -48,10 +49,17 @@ const rowKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
           ROW_TARGET_TYPES.has(container.data.current?.type)
         ),
   } as typeof droppableContainers
-  return sortableKeyboardCoordinates(event, {
+  const next = sortableKeyboardCoordinates(event, {
     ...args,
     context: { ...args.context, droppableContainers: rowTargets },
   })
+  // Up and down keep the preview in its column. The sortable getter aligns
+  // the narrow preview by the width difference when the row is as high as the
+  // preview, which would throw it to the right edge of the row. Left and
+  // right still reach a table placed beside this one.
+  return next && VERTICAL_KEYS.has(event.code)
+    ? { x: args.currentCoordinates.x, y: next.y }
+    : next
 }
 
 const KEYBOARD_OPTIONS = { coordinateGetter: rowKeyboardCoordinates }
