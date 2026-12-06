@@ -62,6 +62,7 @@
   "loadingMore": "Laster mer…",
   "dragStart": "Plukket opp {label}.",
   "dragOver": "{label} er over {over}.",
+  "dragOverRefused": "{label} kan ikke slippes på {over}.",
   "dragEnd": "{label} ble sluppet på {over}.",
   "dragCancel": "Dra-operasjonen ble avbrutt. {label} ble sluppet.",
   "dragInstructions": "For å plukke opp et element, trykk mellomrom eller enter. Mens du drar, bruker du piltastene for å flytte det. Trykk mellomrom eller enter igjen for å slippe det, eller trykk escape for å avbryte.",

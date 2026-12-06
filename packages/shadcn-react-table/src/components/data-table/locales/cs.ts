@@ -175,4 +175,6 @@ export const dataTableLocalizationCs: DataTableLocalization = {
   resetFilters: "Obnovit", // needs review
   dragInstructionsRow:
     "Chcete-li řádek zvednout, zaměřte jednu z jeho buněk a stiskněte mezerník. Při přetahování ho posouvejte šipkami nahoru a dolů. Dalším stisknutím mezerníku ho pustíte, klávesou Escape přetažení zrušíte.", // needs review
+  dragOverRefused: (label, over) =>
+    `Položku ${label} nelze upustit na položku ${over}.`, // needs review
 }

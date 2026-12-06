@@ -62,6 +62,7 @@
   "loadingMore": "További elemek betöltése…",
   "dragStart": "{label} felvéve.",
   "dragOver": "{label} a következő felett van: {over}.",
+  "dragOverRefused": "{label} nem engedhető el ide: {over}.",
   "dragEnd": "{label} elengedve ide: {over}.",
   "dragCancel": "A húzás megszakítva. {label} elengedve.",
   "dragInstructions": "Elem felvételéhez nyomja meg a szóközt vagy az Entert. Húzás közben a nyílbillentyűkkel mozgathatja. A leejtéshez nyomja meg újra a szóközt vagy az Entert, a megszakításhoz pedig az Escape billentyűt.",

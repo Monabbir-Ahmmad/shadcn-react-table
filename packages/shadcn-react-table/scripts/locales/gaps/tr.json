@@ -62,6 +62,7 @@
   "loadingMore": "Daha fazlası yükleniyor…",
   "dragStart": "{label} sürüklemek için tutuldu.",
   "dragOver": "{label}, {over} üzerinde.",
+  "dragOverRefused": "{label}, {over} üzerine bırakılamaz.",
   "dragEnd": "{label}, {over} üzerine bırakıldı.",
   "dragCancel": "Sürükleme iptal edildi. {label} bırakıldı.",
   "dragInstructions": "Bir öğeyi almak için boşluk veya Enter tuşuna basın. Sürüklerken öğeyi taşımak için ok tuşlarını kullanın. Bırakmak için tekrar boşluk veya Enter tuşuna basın ya da iptal etmek için Escape tuşuna basın.",

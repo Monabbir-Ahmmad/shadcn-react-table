@@ -62,6 +62,7 @@
   "loadingMore": "טוען עוד…",
   "dragStart": "הרמת את {label}.",
   "dragOver": "{label} מעל {over}.",
+  "dragOverRefused": "לא ניתן לשחרר את {label} על {over}.",
   "dragEnd": "שחררת את {label} על {over}.",
   "dragCancel": "הגרירה בוטלה. שחררת את {label}.",
   "dragInstructions": "כדי להרים פריט, לחץ על רווח או על Enter. בזמן הגרירה, השתמש במקשי החצים כדי להזיז אותו. לחץ שוב על רווח או על Enter כדי לשחרר, או על Escape כדי לבטל.",

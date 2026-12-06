@@ -172,4 +172,6 @@ export const dataTableLocalizationAz: DataTableLocalization = {
   resetFilters: "Sıfırla", // needs review
   dragInstructionsRow:
     "Sətri götürmək üçün xanalarından birinə fokuslanın və boşluq düyməsini basın. Sürüşdürərkən yuxarı və aşağı ox düymələri ilə hərəkət etdirin. Buraxmaq üçün yenidən boşluq düyməsini, ləğv etmək üçün Escape düyməsini basın.", // needs review
+  dragOverRefused: (label, over) =>
+    `${label}, ${over} üzərinə buraxıla bilməz.`, // needs review
 }

@@ -172,4 +172,6 @@ export const dataTableLocalizationHr: DataTableLocalization = {
   resetFilters: "Poništi", // needs review
   dragInstructionsRow:
     "Za podizanje retka fokusirajte jednu od njegovih ćelija i pritisnite razmaknicu. Tijekom povlačenja pomičite ga strelicama gore i dolje. Ponovno pritisnite razmaknicu za ispuštanje ili Escape za otkazivanje.", // needs review
+  dragOverRefused: (label, over) =>
+    `${label} se ne može ispustiti na: ${over}.`, // needs review
 }

@@ -62,6 +62,7 @@
   "loadingMore": "Caricamento di altri elementi…",
   "dragStart": "Hai preso {label}.",
   "dragOver": "{label} è sopra {over}.",
+  "dragOverRefused": "{label} non può essere rilasciato su {over}.",
   "dragEnd": "Hai rilasciato {label} su {over}.",
   "dragCancel": "Trascinamento annullato. Hai rilasciato {label}.",
   "dragInstructions": "Per prelevare un elemento, premi spazio o invio. Durante il trascinamento, usa i tasti freccia per spostarlo. Premi di nuovo spazio o invio per rilasciarlo, oppure premi esc per annullare.",

@@ -110,6 +110,9 @@ describe("useDragAnnouncements", () => {
     options: Partial<UseDataTableOptions<Person>>
     // The target of the drop that changes nothing.
     over: ReturnType<typeof item>
+    // What a screen reader hears while the row is over it: that the row
+    // cannot be dropped there, or nothing for the table's own drop target.
+    overText: string | undefined
   }>([
     {
       name: "a row that canDropRow refuses",
@@ -119,41 +122,52 @@ describe("useDragAnnouncements", () => {
         canDropRow: (_row, target) => target.id !== "b",
       },
       over: item("b", "row", { rowId: "b", tableKey: "k" }),
+      overText: defaultLocalization.dragOverRefused(
+        defaultLocalization.dragRowLabel(1),
+        defaultLocalization.dragRowLabel(2)
+      ),
     },
     {
       name: "a row of a table that cannot reorder its rows",
       options: { enableRowOrdering: false, enableRowDragging: true },
       over: item("b", "row", { rowId: "b", tableKey: "k" }),
+      overText: defaultLocalization.dragOverRefused(
+        defaultLocalization.dragRowLabel(1),
+        defaultLocalization.dragRowLabel(2)
+      ),
     },
     {
       name: "the drop target of its own table",
       options: { enableRowOrdering: true },
       over: item("k::table", "table", { tableKey: "k" }),
+      overText: undefined,
     },
-  ])("announces a cancel for a row dropped on $name", ({ options, over }) => {
-    const { result } = setup([a, b], options)
-    const { announcements: ann } = result.current
-    const first = defaultLocalization.dragRowLabel(1)
-    const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
+  ])(
+    "announces a cancel for a row dropped on $name",
+    ({ options, over, overText }) => {
+      const { result } = setup([a, b], options)
+      const { announcements: ann } = result.current
+      const first = defaultLocalization.dragRowLabel(1)
+      const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
 
-    expect(ann.onDragEnd!(args(dragged, over))).toBe(
-      defaultLocalization.dragCancel(first)
-    )
-    // The target is not announced as one the row is over.
-    expect(ann.onDragOver!(args(dragged, over))).toBeUndefined()
-    // A drop on the row itself is a drop in place.
-    expect(
-      ann.onDragEnd!(
-        args(dragged, item("a", "row", { rowId: "a", tableKey: "k" }))
+      expect(ann.onDragEnd!(args(dragged, over))).toBe(
+        defaultLocalization.dragCancel(first)
       )
-    ).toBe(defaultLocalization.dragEnd(first, first))
-    // A drop on another table is that table's business, and is still
-    // announced as a drop.
-    const other = item("t2::table", "table", { tableKey: "t2" })
-    expect(ann.onDragEnd!(args(dragged, other))).toBe(
-      defaultLocalization.dragEnd(first, "t2::table")
-    )
-  })
+      expect(ann.onDragOver!(args(dragged, over))).toBe(overText)
+      // A drop on the row itself is a drop in place.
+      expect(
+        ann.onDragEnd!(
+          args(dragged, item("a", "row", { rowId: "a", tableKey: "k" }))
+        )
+      ).toBe(defaultLocalization.dragEnd(first, first))
+      // A drop on another table is that table's business, and is still
+      // announced as a drop.
+      const other = item("t2::table", "table", { tableKey: "t2" })
+      expect(ann.onDragEnd!(args(dragged, other))).toBe(
+        defaultLocalization.dragEnd(first, "t2::table")
+      )
+    }
+  )
 
   it("provides the localized screen-reader instructions", () => {
     const { result } = setup([a, b])

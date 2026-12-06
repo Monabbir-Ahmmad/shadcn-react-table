@@ -172,4 +172,5 @@ export const dataTableLocalizationTr: DataTableLocalization = {
   resetFilters: "Sıfırla", // needs review
   dragInstructionsRow:
     "Bir satırı almak için hücrelerinden birine odaklanın ve boşluk tuşuna basın. Sürüklerken yukarı ve aşağı ok tuşlarıyla taşıyın. Bırakmak için boşluk tuşuna tekrar basın, iptal etmek için Escape tuşuna basın.", // needs review
+  dragOverRefused: (label, over) => `${label}, ${over} üzerine bırakılamaz.`, // needs review
 }

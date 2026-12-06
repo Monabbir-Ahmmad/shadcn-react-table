@@ -172,4 +172,5 @@ export const dataTableLocalizationHe: DataTableLocalization = {
   resetFilters: "איפוס", // needs review
   dragInstructionsRow:
     "כדי להרים שורה, התמקדו באחד התאים שלה ולחצו על רווח. בזמן הגרירה, השתמשו בחצים למעלה ולמטה כדי להזיז אותה. לחצו שוב על רווח כדי להניח אותה, או על Escape כדי לבטל.", // needs review
+  dragOverRefused: (label, over) => `לא ניתן לשחרר את ${label} על ${over}.`, // needs review
 }

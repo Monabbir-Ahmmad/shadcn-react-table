@@ -62,6 +62,7 @@
   "loadingMore": "در حال بارگذاری بیشتر…",
   "dragStart": "{label} برداشته شد.",
   "dragOver": "{label} روی {over} قرار دارد.",
+  "dragOverRefused": "{label} را نمی‌توان روی {over} رها کرد.",
   "dragEnd": "{label} روی {over} رها شد.",
   "dragCancel": "کشیدن لغو شد. {label} رها شد.",
   "dragInstructions": "برای برداشتن یک مورد، کلید فاصله یا Enter را فشار دهید. هنگام کشیدن، با کلیدهای جهتی آن را جابجا کنید. برای رها کردن دوباره کلید فاصله یا Enter را فشار دهید یا برای لغو Escape را بزنید.",

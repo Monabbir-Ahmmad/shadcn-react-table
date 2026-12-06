@@ -174,4 +174,6 @@ export const dataTableLocalizationEl: DataTableLocalization = {
   resetFilters: "Επαναφορά", // needs review
   dragInstructionsRow:
     "Για να πιάσετε μια γραμμή, εστιάστε σε ένα από τα κελιά της και πατήστε το πλήκτρο διαστήματος. Κατά τη μεταφορά, χρησιμοποιήστε τα βέλη πάνω και κάτω για να τη μετακινήσετε. Πατήστε ξανά διάστημα για να την αφήσετε ή Escape για ακύρωση.", // needs review
+  dragOverRefused: (label, over) =>
+    `Το στοιχείο ${label} δεν μπορεί να αφεθεί πάνω στο ${over}.`, // needs review
 }

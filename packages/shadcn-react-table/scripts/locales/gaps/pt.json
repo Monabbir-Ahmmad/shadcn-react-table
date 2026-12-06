@@ -62,6 +62,7 @@
   "loadingMore": "A carregar mais…",
   "dragStart": "Selecionado para arrastar: {label}.",
   "dragOver": "{label} está sobre {over}.",
+  "dragOverRefused": "Não é possível largar {label} em {over}.",
   "dragEnd": "Largado em {over}: {label}.",
   "dragCancel": "Arrasto cancelado. Largado: {label}.",
   "dragInstructions": "Para pegar num item, prima Espaço ou Enter. Ao arrastar, use as teclas de seta para o mover. Prima Espaço ou Enter novamente para o largar, ou prima Escape para cancelar.",

@@ -62,6 +62,7 @@
   "loadingMore": "Läser in mer…",
   "dragStart": "{label} har plockats upp.",
   "dragOver": "{label} är över {over}.",
+  "dragOverRefused": "{label} kan inte släppas på {over}.",
   "dragEnd": "{label} släpptes på {over}.",
   "dragCancel": "Dragningen avbröts. {label} släpptes.",
   "dragInstructions": "Tryck på mellanslag eller Enter för att plocka upp ett objekt. Använd piltangenterna för att flytta det under dragningen. Tryck på mellanslag eller Enter igen för att släppa det, eller tryck på Escape för att avbryta.",

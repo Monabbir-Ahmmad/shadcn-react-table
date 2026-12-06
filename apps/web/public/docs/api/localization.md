@@ -117,6 +117,7 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `loadingMore` | `string` | `Loading more…` |  |
 | `dragStart` | `(label: string) => string` | `(label) => `Picked up ${label}.`` |  |
 | `dragOver` | `(label: string, over: string) => string` | `(label, over) => `${label} is over ${over}.`` |  |
+| `dragOverRefused` | `(label: string, over: string) => string` | `(label, over) => `${label} cannot be dropped on ${over}.`` | A row over a row it cannot be dropped on (see `canDropRow`). |
 | `dragEnd` | `(label: string, over: string) => string` | `(label, over) => `${label} was dropped on ${over}.`` |  |
 | `dragCancel` | `(label: string) => string` | `(label) => `Dragging was cancelled. ${label} was dropped.`` |  |
 | `dragInstructions` | `string` | `To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.` |  |

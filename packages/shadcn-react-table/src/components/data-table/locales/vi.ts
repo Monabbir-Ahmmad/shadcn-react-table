@@ -172,4 +172,5 @@ export const dataTableLocalizationVi: DataTableLocalization = {
   resetFilters: "Đặt lại", // needs review
   dragInstructionsRow:
     "Để nhấc một hàng, hãy đặt tiêu điểm vào một ô của hàng và nhấn phím cách. Khi kéo, dùng phím mũi tên lên và xuống để di chuyển. Nhấn phím cách lần nữa để thả, hoặc nhấn Escape để hủy.", // needs review
+  dragOverRefused: (label, over) => `Không thể thả ${label} vào ${over}.`, // needs review
 }

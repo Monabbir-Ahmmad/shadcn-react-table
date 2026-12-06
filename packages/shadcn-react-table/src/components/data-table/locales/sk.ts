@@ -172,4 +172,5 @@ export const dataTableLocalizationSk: DataTableLocalization = {
   resetFilters: "Obnoviť", // needs review
   dragInstructionsRow:
     "Ak chcete riadok zdvihnúť, zamerajte jednu z jeho buniek a stlačte medzerník. Pri presúvaní ho posúvajte šípkami nahor a nadol. Opätovným stlačením medzerníka ho pustíte, klávesom Escape presun zrušíte.", // needs review
+  dragOverRefused: (label, over) => `${label} nie je možné pustiť na ${over}.`, // needs review
 }

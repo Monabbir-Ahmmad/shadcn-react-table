@@ -1104,12 +1104,15 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
   /** With `rowDragMode: "row"`, whether `row` may be dropped on `target`.
    *  Both rows are as they are in your data, whatever the sorting and the
    *  filters. The row under the pointer is highlighted only when it may take
-   *  the drop. A refused drop does not call `onRowOrderChange`, and a screen
-   *  reader hears it as cancelled. It does not apply to a drop on another
-   *  table or on a drop zone. It runs each time the row under the pointer is
-   *  drawn (for the highlight, so on every render of the table during a
-   *  drag) and when the row is dropped. Keep it quick, without side effects,
-   *  and never throw. */
+   *  the drop. A refused drop does not call `onRowOrderChange`. A screen
+   *  reader hears that the row cannot be dropped there, then that the drag
+   *  was cancelled. It does not apply to a drop on another table or on a drop
+   *  zone, and it is not asked without `enableRowOrdering`, which then
+   *  refuses every drop on a row. It runs when the row under the pointer is
+   *  drawn (on each move or key press of the drag), for the screen reader
+   *  and when the row is dropped. Its answer must not change during a drag:
+   *  the highlight is not drawn again until the next move. Keep it quick,
+   *  without side effects, and never throw. */
   canDropRow?: (
     row: DataTableRow<TData>,
     target: DataTableRow<TData>

@@ -62,6 +62,7 @@
   "loadingMore": "Daha çoxu yüklənir…",
   "dragStart": "{label} götürüldü.",
   "dragOver": "{label}, {over} üzərindədir.",
+  "dragOverRefused": "{label}, {over} üzərinə buraxıla bilməz.",
   "dragEnd": "{label}, {over} üzərinə buraxıldı.",
   "dragCancel": "Sürüşdürmə ləğv edildi. {label} buraxıldı.",
   "dragInstructions": "Elementi götürmək üçün Space və ya Enter düyməsini basın. Sürüşdürərkən onu hərəkət etdirmək üçün ox düymələrindən istifadə edin. Buraxmaq üçün yenidən Space və ya Enter, ləğv etmək üçün Escape basın.",

@@ -62,6 +62,7 @@
   "loadingMore": "Cargando más…",
   "dragStart": "Se recogió {label}.",
   "dragOver": "{label} está sobre {over}.",
+  "dragOverRefused": "{label} no se puede soltar sobre {over}.",
   "dragEnd": "{label} se soltó sobre {over}.",
   "dragCancel": "Se canceló el arrastre. Se soltó {label}.",
   "dragInstructions": "Para recoger un elemento, pulsa la barra espaciadora o Intro. Mientras arrastras, usa las teclas de flecha para moverlo. Pulsa de nuevo la barra espaciadora o Intro para soltarlo, o pulsa Escape para cancelar.",

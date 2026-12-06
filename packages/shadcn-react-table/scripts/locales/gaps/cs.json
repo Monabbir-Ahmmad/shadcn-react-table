@@ -62,6 +62,7 @@
   "loadingMore": "Načítání dalších…",
   "dragStart": "Zvednuta položka {label}.",
   "dragOver": "Položka {label} je nad položkou {over}.",
+  "dragOverRefused": "Položku {label} nelze upustit na položku {over}.",
   "dragEnd": "Položka {label} byla upuštěna na položku {over}.",
   "dragCancel": "Přetahování bylo zrušeno. Položka {label} byla upuštěna.",
   "dragInstructions": "Chcete-li položku zvednout, stiskněte mezerník nebo Enter. Při přetahování ji přesouvejte šipkami. Dalším stisknutím mezerníku nebo Enter ji upustíte, klávesou Escape akci zrušíte.",

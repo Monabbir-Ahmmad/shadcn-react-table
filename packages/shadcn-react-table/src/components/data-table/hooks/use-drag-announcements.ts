@@ -59,30 +59,38 @@ export function useDragAnnouncements<TData extends RowData>(
         ? localization.groupByColumn(name(active))
         : name(over)
     // A row dropped in its own table on another row it may not go on, or on
-    // the table's drop target, ends without a change, like a cancelled drag:
-    // it is not announced as "over" the target, and its drop is a cancel.
-    // A drop on the row itself is a drop in place.
-    const endsWithoutChange = (active: Item, over: Item) => {
+    // the table's drop target, ends without a change, like a cancelled drag.
+    // Over a refused row it is said that the row cannot be dropped there; over
+    // the table's drop target nothing is said. A drop on the row itself is a
+    // drop in place.
+    const dropOutcome = (active: Item, over: Item) => {
       const from = active.data.current as RowDragData | undefined
       const to = (over.data.current ?? {}) as RowDragData
-      if (from?.type !== "row" || from.tableKey !== to.tableKey) return false
-      return (
-        to.type === "table" ||
-        (to.type === "row" &&
-          from.rowId !== to.rowId &&
-          !canDropRowOn(table, from.rowId!, to.rowId!))
-      )
+      if (from?.type !== "row" || from.tableKey !== to.tableKey) return "drop"
+      if (to.type === "table") return "table"
+      return to.type === "row" &&
+        from.rowId !== to.rowId &&
+        !canDropRowOn(table, from.rowId!, to.rowId!)
+        ? "refused"
+        : "drop"
     }
     return {
       announcements: {
         onDragStart: ({ active }) =>
           localization.dragStart(label(active.id, active.data.current)),
-        onDragOver: ({ active, over }) =>
-          over && !endsWithoutChange(active, over)
-            ? localization.dragOver(name(active), target(active, over))
-            : undefined,
+        onDragOver: ({ active, over }) => {
+          if (!over) return undefined
+          switch (dropOutcome(active, over)) {
+            case "refused":
+              return localization.dragOverRefused(name(active), name(over))
+            case "table":
+              return undefined
+            default:
+              return localization.dragOver(name(active), target(active, over))
+          }
+        },
         onDragEnd: ({ active, over }) =>
-          over && !endsWithoutChange(active, over)
+          over && dropOutcome(active, over) === "drop"
             ? localization.dragEnd(name(active), target(active, over))
             : localization.dragCancel(name(active)),
         onDragCancel: ({ active }) =>

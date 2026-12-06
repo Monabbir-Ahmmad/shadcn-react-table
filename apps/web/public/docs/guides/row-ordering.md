@@ -90,7 +90,7 @@ The mouse also cannot select text in a row, because a press there starts a drag.
 
 In this mode the row is dropped _onto_ another row, not moved to its place, so `onRowOrderChange` tells you which row it landed on (for example, to put it under that row).
 
-`canDropRow` can refuse a target: the row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`, and a screen reader hears it as cancelled. Both rows are as they are in your data, whatever the sorting and the filters. The function runs each time the row under the pointer is drawn (for the highlight, so on every render of the table during a drag) and when the row is dropped, so keep it quick and free of side effects. It does not apply to a drop on another table or on a drop zone.
+`canDropRow` can refuse a target: the row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`. A screen reader hears that the row cannot be dropped there, then that the drag was cancelled. Both rows are as they are in your data, whatever the sorting and the filters. The function runs when the row under the pointer is drawn (on each move or key press of the drag), for the screen reader and when the row is dropped, so keep it quick and free of side effects. Its answer must not change during a drag: the highlight is not drawn again until the next move. It does not apply to a drop on another table or on a drop zone, and without `enableRowOrdering` every drop on a row is refused.
 
 ```tsx
 const table = useDataTable({
@@ -150,8 +150,7 @@ const table = useDataTable({
 })
 ```
 
-> **Custom range extractor:** A `rangeExtractor` passed in `rowVirtualizerOptions` still picks the rendered
->   rows; the table adds the dragged row to its result.
+> **Custom range extractor:** A `rangeExtractor` passed in `rowVirtualizerOptions` still picks the rendered rows; the table adds the dragged row to its result.
 
 ## Related
 

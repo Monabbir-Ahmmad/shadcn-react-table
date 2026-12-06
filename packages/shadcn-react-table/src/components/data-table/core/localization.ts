@@ -149,6 +149,8 @@ export interface DataTableLocalization {
   // Drag and drop (screen readers)
   dragStart: (label: string) => string
   dragOver: (label: string, over: string) => string
+  /** A row over a row it cannot be dropped on (see `canDropRow`). */
+  dragOverRefused: (label: string, over: string) => string
   dragEnd: (label: string, over: string) => string
   dragCancel: (label: string) => string
   dragInstructions: string
@@ -323,6 +325,7 @@ export const defaultLocalization: DataTableLocalization = {
 
   dragStart: (label) => `Picked up ${label}.`,
   dragOver: (label, over) => `${label} is over ${over}.`,
+  dragOverRefused: (label, over) => `${label} cannot be dropped on ${over}.`,
   dragEnd: (label, over) => `${label} was dropped on ${over}.`,
   dragCancel: (label) => `Dragging was cancelled. ${label} was dropped.`,
   dragInstructions:

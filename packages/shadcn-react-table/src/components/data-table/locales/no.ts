@@ -172,4 +172,5 @@ export const dataTableLocalizationNo: DataTableLocalization = {
   resetFilters: "Tilbakestill", // needs review
   dragInstructionsRow:
     "For å ta opp en rad, sett fokus på en av cellene og trykk mellomrom. Mens du drar, flytter du den med pil opp og pil ned. Trykk mellomrom igjen for å slippe den, eller Escape for å avbryte.", // needs review
+  dragOverRefused: (label, over) => `${label} kan ikke slippes på ${over}.`, // needs review
 }

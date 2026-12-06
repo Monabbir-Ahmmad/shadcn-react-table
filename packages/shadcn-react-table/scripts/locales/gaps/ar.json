@@ -62,6 +62,7 @@
   "loadingMore": "جارٍ تحميل المزيد…",
   "dragStart": "تم التقاط {label}.",
   "dragOver": "{label} فوق {over}.",
+  "dragOverRefused": "لا يمكن إفلات {label} على {over}.",
   "dragEnd": "تم إفلات {label} على {over}.",
   "dragCancel": "تم إلغاء السحب. تم إفلات {label}.",
   "dragInstructions": "لالتقاط عنصر، اضغط على المسافة أو Enter. أثناء السحب، استخدم مفاتيح الأسهم لتحريكه. اضغط على المسافة أو Enter مرة أخرى لإفلاته، أو اضغط على Escape للإلغاء.",

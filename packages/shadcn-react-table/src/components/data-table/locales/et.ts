@@ -172,4 +172,6 @@ export const dataTableLocalizationEt: DataTableLocalization = {
   resetFilters: "Lähtesta", // needs review
   dragInstructionsRow:
     "Rea üles võtmiseks fokuseerige üks selle lahtritest ja vajutage tühikuklahvi. Lohistamise ajal liigutage seda üles- ja allanooleklahviga. Allapanemiseks vajutage uuesti tühikut, tühistamiseks klahvi Escape.", // needs review
+  dragOverRefused: (label, over) =>
+    `${label} ei saa objekti ${over} peale maha lasta.`, // needs review
 }

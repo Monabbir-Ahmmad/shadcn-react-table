@@ -172,4 +172,6 @@ export const dataTableLocalizationEs: DataTableLocalization = {
   resetFilters: "Restablecer", // needs review
   dragInstructionsRow:
     "Para recoger una fila, enfoque una de sus celdas y pulse la barra espaciadora. Mientras la arrastra, use las flechas hacia arriba y hacia abajo para moverla. Pulse de nuevo la barra espaciadora para soltarla o Escape para cancelar.", // needs review
+  dragOverRefused: (label, over) =>
+    `${label} no se puede soltar sobre ${over}.`, // needs review
 }

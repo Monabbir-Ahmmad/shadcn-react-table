@@ -62,6 +62,7 @@
   "loadingMore": "Weitere werden geladen…",
   "dragStart": "{label} aufgenommen.",
   "dragOver": "{label} befindet sich über {over}.",
+  "dragOverRefused": "{label} kann nicht auf {over} abgelegt werden.",
   "dragEnd": "{label} wurde auf {over} abgelegt.",
   "dragCancel": "Ziehen wurde abgebrochen. {label} wurde abgelegt.",
   "dragInstructions": "Zum Aufnehmen eines Elements die Leertaste oder Eingabetaste drücken. Beim Ziehen mit den Pfeiltasten bewegen. Zum Ablegen erneut Leertaste oder Eingabetaste drücken, zum Abbrechen die Escape-Taste.",

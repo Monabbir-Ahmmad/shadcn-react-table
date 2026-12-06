@@ -62,6 +62,7 @@
   "loadingMore": "正在載入更多…",
   "dragStart": "已拾起 {label}。",
   "dragOver": "{label} 位於 {over} 上方。",
+  "dragOverRefused": "{label} 無法放置到 {over}。",
   "dragEnd": "{label} 已放置到 {over}。",
   "dragCancel": "已取消拖曳。{label} 已放下。",
   "dragInstructions": "若要拾起項目，請按空白鍵或 Enter 鍵。拖曳時，使用方向鍵移動項目。再按一次空白鍵或 Enter 鍵即可放下，或按 Esc 鍵取消。",

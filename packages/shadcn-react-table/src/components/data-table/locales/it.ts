@@ -172,4 +172,6 @@ export const dataTableLocalizationIt: DataTableLocalization = {
   resetFilters: "Reimposta", // needs review
   dragInstructionsRow:
     "Per prendere una riga, porta il focus su una delle sue celle e premi la barra spaziatrice. Durante il trascinamento, usa le frecce su e giù per spostarla. Premi di nuovo la barra spaziatrice per rilasciarla, oppure Esc per annullare.", // needs review
+  dragOverRefused: (label, over) =>
+    `${label} non può essere rilasciato su ${over}.`, // needs review
 }

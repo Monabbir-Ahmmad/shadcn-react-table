@@ -62,6 +62,7 @@
   "loadingMore": "Indlæser mere…",
   "dragStart": "{label} blev samlet op.",
   "dragOver": "{label} er over {over}.",
+  "dragOverRefused": "{label} kan ikke slippes på {over}.",
   "dragEnd": "{label} blev sluppet på {over}.",
   "dragCancel": "Træk blev annulleret. {label} blev sluppet.",
   "dragInstructions": "Tryk på mellemrum eller Enter for at samle et element op. Brug piletasterne til at flytte det under træk. Tryk på mellemrum eller Enter igen for at slippe det, eller tryk på Escape for at annullere.",

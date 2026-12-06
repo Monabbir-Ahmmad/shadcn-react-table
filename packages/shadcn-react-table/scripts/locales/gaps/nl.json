@@ -62,6 +62,7 @@
   "loadingMore": "Meer laden…",
   "dragStart": "{label} opgepakt.",
   "dragOver": "{label} bevindt zich boven {over}.",
+  "dragOverRefused": "{label} kan niet worden neergezet op {over}.",
   "dragEnd": "{label} is neergezet op {over}.",
   "dragCancel": "Slepen geannuleerd. {label} is neergezet.",
   "dragInstructions": "Druk op spatie of enter om een item op te pakken. Gebruik tijdens het slepen de pijltjestoetsen om het te verplaatsen. Druk nogmaals op spatie of enter om het neer te zetten, of druk op escape om te annuleren.",

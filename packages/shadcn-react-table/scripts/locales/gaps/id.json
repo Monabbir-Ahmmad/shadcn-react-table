@@ -62,6 +62,7 @@
   "loadingMore": "Memuat lebih banyak…",
   "dragStart": "{label} diangkat.",
   "dragOver": "{label} berada di atas {over}.",
+  "dragOverRefused": "{label} tidak dapat dijatuhkan di {over}.",
   "dragEnd": "{label} dijatuhkan di {over}.",
   "dragCancel": "Penyeretan dibatalkan. {label} dijatuhkan.",
   "dragInstructions": "Untuk mengangkat item, tekan spasi atau enter. Saat menyeret, gunakan tombol panah untuk memindahkannya. Tekan spasi atau enter lagi untuk menjatuhkannya, atau tekan escape untuk membatalkan.",

@@ -62,6 +62,7 @@
   "loadingMore": "Učitavanje dodatnih stavki…",
   "dragStart": "Podignuto: {label}.",
   "dragOver": "{label} je iznad: {over}.",
+  "dragOverRefused": "{label} se ne može ispustiti na: {over}.",
   "dragEnd": "{label} je ispušten na: {over}.",
   "dragCancel": "Povlačenje je otkazano. {label} je ispušten.",
   "dragInstructions": "Za podizanje stavke pritisnite razmaknicu ili Enter. Tijekom povlačenja koristite tipke sa strelicama za pomicanje. Ponovno pritisnite razmaknicu ili Enter za ispuštanje ili Escape za otkazivanje.",

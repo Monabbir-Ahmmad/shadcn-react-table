@@ -62,6 +62,7 @@
   "loadingMore": "Načítava sa viac…",
   "dragStart": "Zdvihnuté: {label}.",
   "dragOver": "{label} je nad {over}.",
+  "dragOverRefused": "{label} nie je možné pustiť na {over}.",
   "dragEnd": "Pustené na {over}: {label}.",
   "dragCancel": "Presúvanie bolo zrušené. Pustené: {label}.",
   "dragInstructions": "Ak chcete zdvihnúť položku, stlačte medzerník alebo Enter. Počas presúvania ju premiestňujte šípkami. Opätovným stlačením medzerníka alebo Enter ju pustíte, alebo stlačením Escape presúvanie zrušíte.",

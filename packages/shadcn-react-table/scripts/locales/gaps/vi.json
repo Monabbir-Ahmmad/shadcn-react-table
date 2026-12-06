@@ -62,6 +62,7 @@
   "loadingMore": "Đang tải thêm…",
   "dragStart": "Đã nhấc {label}.",
   "dragOver": "{label} đang ở trên {over}.",
+  "dragOverRefused": "Không thể thả {label} vào {over}.",
   "dragEnd": "{label} đã được thả vào {over}.",
   "dragCancel": "Đã huỷ kéo. {label} đã được thả.",
   "dragInstructions": "Để nhấc một mục, nhấn phím cách hoặc Enter. Khi đang kéo, dùng các phím mũi tên để di chuyển mục đó. Nhấn phím cách hoặc Enter lần nữa để thả, hoặc nhấn Escape để huỷ.",

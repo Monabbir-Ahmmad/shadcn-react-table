@@ -172,4 +172,5 @@ export const dataTableLocalizationSrCyrlRS: DataTableLocalization = {
   resetFilters: "Поништи", // needs review
   dragInstructionsRow:
     "Да бисте подигли ред, фокусирајте једну од његових ћелија и притисните размакницу. Током превлачења померајте га стрелицама горе и доле. Поново притисните размакницу да га спустите или Escape да откажете.", // needs review
+  dragOverRefused: (label, over) => `${label} не може да се пусти на ${over}.`, // needs review
 }

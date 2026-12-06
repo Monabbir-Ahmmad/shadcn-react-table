@@ -172,4 +172,5 @@ export const dataTableLocalizationPl: DataTableLocalization = {
   resetFilters: "Resetuj", // needs review
   dragInstructionsRow:
     "Aby podnieść wiersz, ustaw fokus na jednej z jego komórek i naciśnij spację. Podczas przeciągania przesuwaj go strzałkami w górę i w dół. Naciśnij spację ponownie, aby go upuścić, lub Escape, aby anulować.", // needs review
+  dragOverRefused: (label, over) => `Nie można upuścić ${label} na: ${over}.`, // needs review
 }

@@ -172,4 +172,5 @@ export const dataTableLocalizationUk: DataTableLocalization = {
   resetFilters: "Скинути", // needs review
   dragInstructionsRow:
     "Щоб узяти рядок, переведіть фокус на одну з його комірок і натисніть пробіл. Під час перетягування переміщуйте його стрілками вгору та вниз. Натисніть пробіл ще раз, щоб відпустити рядок, або Escape, щоб скасувати.", // needs review
+  dragOverRefused: (label, over) => `${label} не можна відпустити на ${over}.`, // needs review
 }
