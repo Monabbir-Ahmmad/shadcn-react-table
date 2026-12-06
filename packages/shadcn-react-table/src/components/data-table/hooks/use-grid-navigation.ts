@@ -398,7 +398,9 @@ export function useGridNavigation<T extends HTMLElement>({
     // As in a WAI-ARIA treegrid, the arrow keys open and close a tree row
     // from its tree cell: forward opens a closed row, and back closes an open
     // one. Otherwise they move the focus.
-    const toggle = current?.querySelector<HTMLElement>(TREE_TOGGLE)
+    const toggle =
+      current &&
+      controlsOf(root, current).find((control) => control.matches(TREE_TOGGLE))
     if (
       toggle &&
       (event.key === "ArrowRight" || event.key === "ArrowLeft") &&

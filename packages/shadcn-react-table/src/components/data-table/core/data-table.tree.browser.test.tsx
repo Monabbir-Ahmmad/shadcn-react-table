@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
-import { nextFrame } from "../../../../test/browser/pointer"
+import { dragMouse, nextFrame } from "../../../../test/browser/pointer"
 import { DataTable } from "./data-table"
 import type { DataTableColumnDef } from "./table-types"
 import type { DataTableInstance, UseDataTableOptions } from "./types"
@@ -195,6 +195,101 @@ describe("tree with the chevron inside the first column", () => {
     expect(
       narrowestFirstColumn({ positionExpandColumn: "inline" })
     ).toBeGreaterThan(narrowestFirstColumn({ positionExpandColumn: "first" }))
+  })
+
+  it.each<{
+    name: string
+    options: Partial<UseDataTableOptions<Node>>
+    drag: boolean
+    maxSize?: number
+  }>([
+    { name: "dragging its edge", options: {}, drag: true },
+    {
+      name: "a widest width below it",
+      options: {},
+      drag: false,
+      maxSize: 100,
+    },
+    {
+      name: "dragging its edge, resized at the end",
+      options: { columnResizeMode: "onEnd" },
+      drag: true,
+    },
+    {
+      name: "a size stored before it moved to the front",
+      options: { initialState: { columnSizing: { owner: 60 } } },
+      drag: false,
+    },
+  ])(
+    "never makes a column moved to the front narrower than its narrowest width: $name",
+    async ({ options, drag, maxSize }) => {
+      let table: DataTableInstance<Node> | undefined
+      render(
+        <TreeTable
+          columns={[
+            { accessorKey: "name", header: "Name" },
+            { id: "owner", accessorFn: () => "Ann", header: "Owner", maxSize },
+          ]}
+          enableColumnResizing
+          {...options}
+          initialState={{
+            columnOrder: ["owner", "name"],
+            ...options.initialState,
+          }}
+          onTable={(instance) => {
+            table = instance
+          }}
+        />
+      )
+      await nextFrame()
+      const handle = within(
+        screen.getByRole("columnheader", { name: /owner/i })
+      ).getByRole("separator")
+      const narrowest = Number(handle.getAttribute("aria-valuemin"))
+
+      if (drag) await dragMouse(handle, { dx: -400 })
+      await nextFrame()
+
+      // The widest width wins when it is below the narrowest, and is not
+      // stored as a size above it.
+      expect(table!.getColumn("owner")!.getSize()).toBeGreaterThanOrEqual(
+        Math.min(narrowest, maxSize ?? Infinity)
+      )
+      expect(table!.getState().columnSizing.owner ?? 0).toBeLessThanOrEqual(
+        maxSize ?? Infinity
+      )
+    }
+  )
+
+  it("moves across the cells of a table with a tree in one of its cells, without opening the nested rows", async () => {
+    function Outer() {
+      const table = useDataTable<Node>({
+        columns: [
+          { id: "nested", header: "Nested", cell: () => <TreeTable /> },
+          { accessorKey: "name", header: "Name" },
+        ],
+        data: [{ id: "only", name: "Only" }],
+        getRowId: (node) => node.id,
+        enablePagination: false,
+      })
+      return <DataTable table={table} />
+    }
+    render(<Outer />)
+    await nextFrame()
+    const outerCell = (column: number) =>
+      document.querySelector<HTMLElement>(
+        `[data-cell-row="0"][data-cell-col="${column}"]`
+      )!
+
+    outerCell(0).focus()
+    await userEvent.keyboard("[ArrowRight]")
+
+    expect(document.activeElement).toBe(outerCell(1))
+    expect(
+      screen
+        .getAllByRole("button", { name: /toggle row expanded/i })
+        .map((chevron) => chevron.getAttribute("aria-expanded"))
+    ).toEqual(["false", "false"])
   })
 
   it("drops the chevrons when getRowCanExpand stops allowing rows to open", () => {

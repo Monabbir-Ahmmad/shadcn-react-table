@@ -1,7 +1,7 @@
 "use client"
 
 import type { RowData } from "@tanstack/react-table"
-import type * as React from "react"
+import * as React from "react"
 import { flushSync } from "react-dom"
 
 import { cn } from "@workspace/ui/lib/utils"
@@ -20,8 +20,28 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   header: DataTableHeader<TData, TValue>
   table: DataTableInstance<TData>
 }) {
-  if (!header.column.getCanResize()) return null
   const { column } = header
+  const size = column.getSize()
+  const { maxSize } = column.columnDef
+  const min = getColumnMinSize(table, column)
+  const max =
+    typeof maxSize === "number" && maxSize < Number.MAX_SAFE_INTEGER
+      ? maxSize
+      : undefined
+  // TanStack keeps a column no narrower than the `minSize` of its def. The
+  // def of the tree column is sized for the column that is first when the
+  // defs are built, so a column moved to the front later can be dragged, or
+  // can have been sized, narrower than `getColumnMinSize` allows. It is
+  // raised to it before it is drawn.
+  const narrowest = Math.ceil(Math.min(min, max ?? Infinity))
+  const canResize = column.getCanResize()
+  React.useLayoutEffect(() => {
+    if (canResize && size < narrowest) {
+      table.setColumnSizing((prev) => ({ ...prev, [column.id]: narrowest }))
+    }
+  }, [table, column.id, canResize, size, narrowest])
+
+  if (!canResize) return null
   // In grid mode a growing column is wider than its size by its share of the
   // spare width (written on the surface, see `useColumnGrow`). Read when
   // used: the shares change without re-rendering the header.
@@ -32,13 +52,6 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
       Number(surface.style.getPropertyValue(getColumnGrowVar(columnId))) || 0
     )
   }
-  const size = column.getSize()
-  const { maxSize } = column.columnDef
-  const min = getColumnMinSize(table, column)
-  const max =
-    typeof maxSize === "number" && maxSize < Number.MAX_SAFE_INTEGER
-      ? maxSize
-      : undefined
 
   const resizeTo = (next: number) => {
     const clamped = Math.round(Math.min(max ?? Infinity, Math.max(min, next)))
