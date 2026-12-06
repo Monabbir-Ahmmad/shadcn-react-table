@@ -107,6 +107,17 @@ describe("body re-renders", () => {
     expect(renders.count).toBeGreaterThanOrEqual(ROWS * 2)
   })
 
+  it("re-renders no row when a table with a detail panel renders again", () => {
+    const renders = { count: 0 }
+    const renderDetailPanel = () => "detail"
+    const { rerender } = render(
+      <Table renders={renders} renderDetailPanel={renderDetailPanel} />
+    )
+    renders.count = 0
+    rerender(<Table renders={renders} renderDetailPanel={renderDetailPanel} />)
+    expect(renders.count).toBe(0)
+  })
+
   it("calls the latest row click handler from a skipped row", () => {
     const renders = { count: 0 }
     const first = vi.fn()

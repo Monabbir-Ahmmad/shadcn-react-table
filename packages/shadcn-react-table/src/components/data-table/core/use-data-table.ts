@@ -85,6 +85,9 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100]
 const NO_FILTER_FNS = {}
 // An empty visibility state: every column is shown.
 const NO_VISIBILITY: Record<string, boolean> = {}
+// Lets every row of a detail-panel table expand. One function for all renders:
+// the rows redraw when `getRowCanExpand` changes.
+const EVERY_ROW_CAN_EXPAND = () => true
 
 /**
  * Core hook. Wraps `useTable` with MRT-flavoured defaults (row models,
@@ -687,7 +690,7 @@ export function useDataTable<TData extends RowData>(
       // Detail panels expand arbitrary rows; tree data uses getSubRows' own logic.
       getRowCanExpand:
         tableOptions.getRowCanExpand ??
-        (renderDetailPanel ? () => true : undefined),
+        (renderDetailPanel ? EVERY_ROW_CAN_EXPAND : undefined),
     },
     selectState
   )
