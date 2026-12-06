@@ -139,6 +139,8 @@ describe("useDragAnnouncements", () => {
     expect(ann.onDragEnd!(args(dragged, over))).toBe(
       defaultLocalization.dragCancel(first)
     )
+    // The target is not announced as one the row is over.
+    expect(ann.onDragOver!(args(dragged, over))).toBeUndefined()
     // A drop on the row itself is a drop in place.
     expect(
       ann.onDragEnd!(

@@ -442,7 +442,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. Both rows are as they are in your data, whatever the sorting and the filters. The row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`, and a screen reader hears it as cancelled. It does not apply to a drop on another table or on a drop zone. It runs when the row under the pointer is drawn (as the pointer comes onto it, for the highlight) and when the row is dropped. The highlight keeps the answer it got when the pointer came onto the row, so the answer should not change during a drag. Keep it quick, without side effects, and never throw.',
+      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. Both rows are as they are in your data, whatever the sorting and the filters. The row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`, and a screen reader hears it as cancelled. It does not apply to a drop on another table or on a drop zone. It runs each time the row under the pointer is drawn (for the highlight, so on every render of the table during a drag) and when the row is dropped. Keep it quick, without side effects, and never throw.',
   },
   {
     name: "enableGrouping",

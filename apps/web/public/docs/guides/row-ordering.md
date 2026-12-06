@@ -90,7 +90,7 @@ The mouse also cannot select text in a row, because a press there starts a drag.
 
 In this mode the row is dropped _onto_ another row, not moved to its place, so `onRowOrderChange` tells you which row it landed on (for example, to put it under that row).
 
-`canDropRow` can refuse a target: the row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`, and a screen reader hears it as cancelled. Both rows are as they are in your data, whatever the sorting and the filters. The function runs when the row under the pointer is drawn (as the pointer comes onto it, for the highlight) and when the row is dropped, so keep it quick and free of side effects. The highlight keeps the answer it got when the pointer came onto the row, so the answer should not change during a drag. It does not apply to a drop on another table or on a drop zone.
+`canDropRow` can refuse a target: the row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`, and a screen reader hears it as cancelled. Both rows are as they are in your data, whatever the sorting and the filters. The function runs each time the row under the pointer is drawn (for the highlight, so on every render of the table during a drag) and when the row is dropped, so keep it quick and free of side effects. It does not apply to a drop on another table or on a drop zone.
 
 ```tsx
 const table = useDataTable({

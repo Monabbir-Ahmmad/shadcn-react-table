@@ -59,7 +59,8 @@ export function useDragAnnouncements<TData extends RowData>(
         ? localization.groupByColumn(name(active))
         : name(over)
     // A row dropped in its own table on another row it may not go on, or on
-    // the table's drop target, ends without a change, like a cancelled drag.
+    // the table's drop target, ends without a change, like a cancelled drag:
+    // it is not announced as "over" the target, and its drop is a cancel.
     // A drop on the row itself is a drop in place.
     const endsWithoutChange = (active: Item, over: Item) => {
       const from = active.data.current as RowDragData | undefined
@@ -77,7 +78,7 @@ export function useDragAnnouncements<TData extends RowData>(
         onDragStart: ({ active }) =>
           localization.dragStart(label(active.id, active.data.current)),
         onDragOver: ({ active, over }) =>
-          over
+          over && !endsWithoutChange(active, over)
             ? localization.dragOver(name(active), target(active, over))
             : undefined,
         onDragEnd: ({ active, over }) =>
