@@ -555,7 +555,8 @@ export type DataTableMethodKey =
   | "autoSizeAllColumns"
 
 /** Members for the table's own parts only. */
-type DataTableInternalKey = "setDirection" | "columnsWithCustomCell"
+type DataTableInternalKey =
+  "setDirection" | "columnsWithCustomCell" | "isExpanderInline"
 
 /** The table's resolved options and refs: `table.dataTable`. */
 export type DataTableOptionsResolved<TData extends RowData> = Omit<
@@ -650,6 +651,7 @@ export interface DataTableConfig<TData extends RowData> {
   enableRowOrdering: boolean
   /** Whether a row can be dragged, when `enableRowOrdering` is a function. */
   getRowCanDrag?: (row: DataTableRow<TData>) => boolean
+  /** Whether tree rows draw a guide line per depth level. */
   enableTreeGuides: boolean
   /** True when the tree chevron renders inside the first data column. */
   isExpanderInline: boolean
@@ -1065,8 +1067,6 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  decides which rows `enableRowDragging` can drag out. Pass a stable
    *  function: a new one draws every row again. */
   enableRowOrdering?: boolean | ((row: DataTableRow<TData>) => boolean)
-  /** Tree data: draw a vertical guide line per depth level, full row height. */
-  enableTreeGuides?: boolean
   /** Row pinning (top) via a pin toggle in the row-number column. */
   enableRowPinning?: boolean
   /** Adds a leading row-number column. */
@@ -1328,6 +1328,10 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  expand-all button before the title of that column. It applies to tree
    *  data without a detail panel; with a detail panel, the column stays. */
   positionExpandColumn?: "first" | "last" | "inline"
+  /** Tree data: draw a vertical guide line per depth level, full row height.
+   *  With `positionExpandColumn: "inline"` each level is as wide as the
+   *  chevron; without it, a narrower level. */
+  enableTreeGuides?: boolean
   /** Select-all scope for the header checkbox: the current page ("page",
    *  default) or every row ("all"). */
   selectAllMode?: "page" | "all"

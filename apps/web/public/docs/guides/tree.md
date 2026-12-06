@@ -45,7 +45,7 @@ return <DataTable table={table} />
 
 By default a tree has an expand column. Set `positionExpandColumn: "inline"` to put each row's chevron inside the first data column instead, after the indentation, with the expand-all button before the column's title. A row with no children leaves the chevron's place empty, so the names line up. A table with a detail panel keeps its expand column.
 
-Set `enableTreeGuides: true` to draw a vertical guide line for each level of depth.
+Set `enableTreeGuides: true` to draw a vertical guide line for each level of depth. It works with or without the inline chevron.
 
 ```tsx
 const table = useDataTable({
@@ -59,7 +59,9 @@ const table = useDataTable({
 })
 ```
 
-With keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, as in a WAI-ARIA tree grid (the keys swap in right-to-left tables). In every other case the arrows move between cells. The chevron holds `aria-expanded`, in every mode. Enter on a cell that has another control presses that control. It toggles the row only when the chevron is the cell's only control.
+`getRowCanExpand` decides which rows show a chevron. Pass a stable function: a new one draws every row again.
+
+With the chevron inside the first column and keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, as in a WAI-ARIA tree grid (the keys swap in right-to-left tables). In every other case the arrows move between cells. The chevron holds `aria-expanded`, in every mode. Enter on a cell that has another control presses that control. It toggles the row only when the chevron is the cell's only control.
 
 ## From a flat list
 
@@ -183,7 +185,7 @@ function EditingTreeExample() {
 
 ## Expand-all toggle
 
-The expand column's header toggles every row. Hide it with `enableExpandAll: false`.
+The header of the expand column toggles every row; with the chevron inside the first column, the button sits in that column's header. Hide it with `enableExpandAll: false`.
 
 ## Related
 

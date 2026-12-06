@@ -383,14 +383,6 @@ export const useDataTableOptions: ApiMember[] = [
       "Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.",
   },
   {
-    name: "enableTreeGuides",
-    type: "boolean",
-    required: false,
-    default: "false",
-    description:
-      "Tree data: draw a vertical guide line per depth level, full row height.",
-  },
-  {
     name: "enableRowPinning",
     type: "boolean",
     required: false,
@@ -882,6 +874,14 @@ export const useDataTableOptions: ApiMember[] = [
     default: '"first"',
     description:
       'Position of the auto-injected expand column (tree / detail panel). Default "first". "inline" adds no column: the chevron of a tree row renders inside the first data column, after the indentation, and the expand-all button before the title of that column. It applies to tree data without a detail panel; with a detail panel, the column stays.',
+  },
+  {
+    name: "enableTreeGuides",
+    type: "boolean",
+    required: false,
+    default: "false",
+    description:
+      'Tree data: draw a vertical guide line per depth level, full row height. With `positionExpandColumn: "inline"` each level is as wide as the chevron; without it, a narrower level.',
   },
   {
     name: "selectAllMode",
@@ -1399,16 +1399,7 @@ export const dataTableOptions: ApiMember[] = [
     type: "boolean",
     required: true,
     default: null,
-    description:
-      "Tree data: draw a vertical guide line per depth level, full row height.",
-  },
-  {
-    name: "isExpanderInline",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "True when the tree chevron renders inside the first data column.",
+    description: "Whether tree rows draw a guide line per depth level.",
   },
   {
     name: "enableRowPinning",
