@@ -22,6 +22,14 @@ const DRAG_DISTANCE_PX = 5
 const TOUCH_HOLD_MS = 250
 const TOUCH_TOLERANCE_PX = 5
 
+// The sensor options are constants, so the sensors and the listeners they
+// give each row keep their identity from one render to the next.
+const POINTER_OPTIONS = { activationConstraint: { distance: DRAG_DISTANCE_PX } }
+const KEYBOARD_OPTIONS = { coordinateGetter: sortableKeyboardCoordinates }
+const TOUCH_OPTIONS = {
+  activationConstraint: { delay: TOUCH_HOLD_MS, tolerance: TOUCH_TOLERANCE_PX },
+}
+
 const isDragFromRow = (event: React.SyntheticEvent) =>
   event.currentTarget instanceof Element &&
   event.currentTarget.hasAttribute(DRAG_FROM_ROW)
@@ -71,17 +79,11 @@ class NoTouchSensor {
 export function useTableSensors(
   withTouchHold: boolean
 ): SensorDescriptor<object>[] {
-  const pointer = useSensor(TablePointerSensor, {
-    activationConstraint: { distance: DRAG_DISTANCE_PX },
-  })
-  const keyboard = useSensor(KeyboardSensor, {
-    coordinateGetter: sortableKeyboardCoordinates,
-  })
-  const touch = useSensor(withTouchHold ? RowTouchSensor : NoTouchSensor, {
-    activationConstraint: {
-      delay: TOUCH_HOLD_MS,
-      tolerance: TOUCH_TOLERANCE_PX,
-    },
-  })
+  const pointer = useSensor(TablePointerSensor, POINTER_OPTIONS)
+  const keyboard = useSensor(KeyboardSensor, KEYBOARD_OPTIONS)
+  const touch = useSensor(
+    withTouchHold ? RowTouchSensor : NoTouchSensor,
+    TOUCH_OPTIONS
+  )
   return useSensors(pointer, keyboard, touch)
 }

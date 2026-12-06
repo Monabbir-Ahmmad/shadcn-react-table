@@ -57,7 +57,7 @@ export function useTableDnd<TData extends RowData>(
     // others and closestCenter finds the row it is on.
     if (
       activeType === "row" &&
-      dt(table).rowDragMode === "row" &&
+      usesRowDragMode(table) &&
       args.pointerCoordinates
     ) {
       return pointerWithinShownRows({ ...args, droppableContainers: sameType })

@@ -1,16 +1,18 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
+import { createPortal } from "react-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
 import { dragPointer, nextFrame } from "../../../../test/browser/pointer"
 import { DataTable } from "./data-table"
+import { DataTableDndProvider, type RowDropTarget } from "./dnd-scope"
 import type { DataTableColumnDef } from "./table-types"
 import type { UseDataTableOptions } from "./types"
 import { useDataTable } from "./use-data-table"
 
 afterEach(cleanup)
 
-type Row = { id: string; name: string }
+type Row = { id: string; name: string; group?: string }
 
 // More than the distance a pointer must move to start a drag.
 const DRAG_START_PX = 10
@@ -123,6 +125,13 @@ describe("rows dragged by themselves", () => {
     await nextFrame()
     const startCell = cellOf("Name 1")
 
+    // Enter runs the cell's own command: it starts no drag, so the arrow
+    // moves the focus.
+    startCell.focus()
+    await userEvent.keyboard("[Enter]")
+    await userEvent.keyboard("[ArrowDown]")
+    expect(document.activeElement).toBe(cellOf("Name 2"))
+
     startCell.focus()
     await userEvent.keyboard("[Space]")
     await userEvent.keyboard("[ArrowDown]")
@@ -214,6 +223,20 @@ describe("rows dragged by themselves", () => {
       })
     }
     const swipe = async (holdMs: number) => {
+      // A touch screen sends a pointer press before the touch events.
+      cell.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 2,
+          isPrimary: true,
+          pointerType: "touch",
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: y,
+        })
+      )
       cell.dispatchEvent(touchEvent("touchstart", 0))
       await new Promise((resolve) => setTimeout(resolve, holdMs))
       for (let step = 1; step <= 5; step++) {
@@ -262,5 +285,136 @@ describe("rows dragged by themselves", () => {
     })
 
     expect(onRowOrderChange).not.toHaveBeenCalled()
+  })
+
+  it("does not start a drag from a press in a portal of the row", async () => {
+    const onRowOrderChange = vi.fn()
+    // A menu of the row renders in the page's body, but React sends its
+    // events up to the row.
+    const portalColumns: DataTableColumnDef<Row>[] = [
+      columns[0]!,
+      {
+        id: "menu",
+        header: "Menu",
+        size: 60,
+        cell: ({ row }) =>
+          row.id === "row-1" &&
+          createPortal(
+            <span
+              style={{ position: "fixed", top: 0, left: 0, width: 40 }}
+              data-testid="portal"
+            >
+              Menu
+            </span>,
+            document.body
+          ),
+      },
+    ]
+    render(
+      <RowTable columns={portalColumns} onRowOrderChange={onRowOrderChange} />
+    )
+    await nextFrame()
+    const portal = screen.getByTestId("portal").getBoundingClientRect()
+    const target = cellOf("Name 3").getBoundingClientRect()
+
+    await dragPointer(screen.getByTestId("portal"), {
+      dx: target.left + target.width / 2 - (portal.left + portal.width / 2),
+      dy: target.top + target.height / 2 - (portal.top + portal.height / 2),
+    })
+
+    expect(onRowOrderChange).not.toHaveBeenCalled()
+  })
+
+  it.each<{
+    kind: string
+    options: Partial<UseDataTableOptions<Row>>
+    target: string | RegExp
+  }>([
+    {
+      kind: "group row",
+      options: {
+        enableGrouping: true,
+        initialState: { grouping: ["group"], expanded: true },
+      },
+      target: /^Veg/,
+    },
+    {
+      kind: "pinned row",
+      options: {
+        enableRowPinning: true,
+        initialState: { rowPinning: { top: ["row-5"], bottom: [] } },
+      },
+      target: "Name 5",
+    },
+  ])("does not drop a row on a $kind", async ({ options, target }) => {
+    const onRowOrderChange = vi.fn()
+    const data = [1, 2, 3, 4, 5].map((number) => ({
+      id: `row-${number}`,
+      name: `Name ${number}`,
+      group: number < 3 ? "Fruit" : "Veg",
+    }))
+    render(
+      <RowTable
+        data={data}
+        columns={[
+          { accessorKey: "group", header: "Group", size: 120 },
+          ...columns,
+        ]}
+        onRowOrderChange={onRowOrderChange}
+        {...options}
+      />
+    )
+    await nextFrame()
+    const from = cellOf("Name 1").getBoundingClientRect()
+    const to = screen.getAllByText(target)[0]!.closest("tr")!
+    const drop = to.getBoundingClientRect()
+
+    await dragPointer(cellOf("Name 1"), {
+      dx: drop.left + drop.width / 2 - (from.left + from.width / 2),
+      dy: drop.top + drop.height / 2 - (from.top + from.height / 2),
+    })
+
+    expect(onRowOrderChange).not.toHaveBeenCalled()
+  })
+})
+
+describe("rows dragged by themselves in a DataTableDndProvider", () => {
+  it("drops a row on a row of another table, and not below its rows", async () => {
+    const onRowDragEnd = vi.fn()
+    const labelled = (label: string, extra?: object) => (
+      <section aria-label={label}>
+        <RowTable enableRowOrdering={false} enableRowDragging {...extra} />
+      </section>
+    )
+    render(
+      <DataTableDndProvider>
+        {labelled("Left", { onRowDragEnd })}
+        {labelled("Right")}
+      </DataTableDndProvider>
+    )
+    await nextFrame()
+    const left = within(screen.getByRole("region", { name: "Left" }))
+    const right = within(screen.getByRole("region", { name: "Right" }))
+    const from = left.getByText("Name 1").getBoundingClientRect()
+    const over = right.getByText("Name 2").getBoundingClientRect()
+
+    // Dropped below the last row of the other table, it reports nothing.
+    const last = right.getByText("Name 5").getBoundingClientRect()
+    await dragPointer(left.getByText("Name 1"), {
+      dx: over.left + over.width / 2 - (from.left + from.width / 2),
+      dy: last.bottom + last.height * 3 - (from.top + from.height / 2),
+    })
+    expect(onRowDragEnd).not.toHaveBeenCalled()
+
+    await dragPointer(left.getByText("Name 1"), {
+      dx: over.left + over.width / 2 - (from.left + from.width / 2),
+      dy: over.top + over.height / 2 - (from.top + from.height / 2),
+    })
+    expect(onRowDragEnd).toHaveBeenCalledTimes(1)
+    const [{ row, over: target }] = onRowDragEnd.mock.calls[0]! as [
+      { row: { id: string }; over: RowDropTarget },
+    ]
+    expect(row.id).toBe("row-1")
+    expect(target.type).toBe("table")
   })
 })

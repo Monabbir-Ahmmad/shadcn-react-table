@@ -18,6 +18,7 @@ import * as React from "react"
 import { toCallerTable } from "../helpers/stable-instance"
 import { useTableSensors } from "../hooks/use-table-sensors"
 import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
+import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { NON_DATA_COLUMN_IDS } from "./constants"
 import { dt } from "./internal"
 import type { DataTableRow } from "./table-types"
@@ -174,7 +175,7 @@ export function DataTableDndProvider({
     // In row mode, a row hidden under the sticky header or the pinned rows
     // is not a drop target. Handle mode does not check this: its rows slide
     // while they are sorted.
-    const isRowMode = !!entry && dt(entry.table).rowDragMode === "row"
+    const isRowMode = !!entry && usesRowDragMode(entry.table)
     const hits = (isRowMode ? pointerWithinShownRows : pointerWithin)({
       ...args,
       droppableContainers: rowTargets,

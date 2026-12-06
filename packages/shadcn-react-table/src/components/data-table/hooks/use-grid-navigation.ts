@@ -41,8 +41,9 @@ const CONTROL = `${FOCUSABLE}, [${ROVING}]`
 const KEY_DRIVEN =
   '[aria-haspopup="menu"], [aria-haspopup="true"], [aria-haspopup="listbox"], [role="combobox"], [aria-roledescription]'
 
-/** A drag handle that has picked its row or column up. */
-const DRAGGING = '[aria-roledescription][aria-pressed="true"]'
+/** A row or a column picked up by a drag, or the drag handle that picked it
+ *  up. */
+const DRAGGING = '[data-dragging], [aria-roledescription][aria-pressed="true"]'
 
 /** Selects a body cell. */
 const CELL = "[data-cell-row]"
@@ -347,18 +348,15 @@ export function useGridNavigation<T extends HTMLElement>({
     if (!enabled) return
     const root = ref.current
     if (!root) return
-    // While a row or a column is dragged with the keyboard, the keys move it
-    // and not the focus.
-    if (root.querySelector("[data-dragging]")) return
-
     // A control keeps the keys it handled: the down arrow that opens a menu
     // button, the Escape that closes a popup.
     if (event.defaultPrevented) return
 
     const active = document.activeElement as HTMLElement | null
     if (active && EDITABLE.has(active.tagName)) return
-    // A drag handle that picked its row up keeps every key: the keyboard
-    // sensor moves the row with the arrows and listens after the grid.
+    // A row or column picked up by a drag, and its handle, keep every key:
+    // the keyboard sensor moves it with the arrows and listens after the
+    // grid.
     if (active?.closest(DRAGGING)) return
 
     if (!NAV_KEYS.has(event.key)) {

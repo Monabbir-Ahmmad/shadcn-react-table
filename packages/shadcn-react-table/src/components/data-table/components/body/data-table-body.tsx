@@ -152,7 +152,6 @@ export function DataTableBody<TData extends RowData>({
     enableRowVirtualization,
     enableRowOrdering,
     getRowCanDrag,
-    rowDragMode,
     enableRowDragging,
     renderDetailPanel,
     onRowClick,
@@ -573,8 +572,9 @@ export function DataTableBody<TData extends RowData>({
   // Whether rows are dragged by themselves, with no handle column.
   const dragFromRow = usesRowDragMode(table)
   // In row mode the other rows stay in place during a drag.
-  const rowSortingStrategy =
-    rowDragMode === "row" ? keepRowsInPlace : verticalListSortingStrategy
+  const rowSortingStrategy = dragFromRow
+    ? keepRowsInPlace
+    : verticalListSortingStrategy
   const isRowDraggable = (row: DataTableRow<TData>) =>
     rowDnd && !row.getIsPinned() && !row.getIsGrouped()
   // A row that the `enableRowOrdering` function refuses has no handle.

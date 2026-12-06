@@ -41,6 +41,35 @@ const ROW_CONTROL_SELECTOR = [
 ].join(", ")
 
 /**
+ * In row mode, a press anywhere on the row starts the drag, except on a
+ * control of the row (a button, a link, a field) or on content marked
+ * `data-no-row-drag`: those keep their own press. A press inside a portal of
+ * the row, such as an open menu, is ignored too: React sends it up to the
+ * row, but the page does not. From the keyboard, Space on a focused cell
+ * starts the drag. Enter does not, because it runs the cell's own command.
+ */
+function shouldStartRowDrag(event: React.SyntheticEvent<HTMLTableRowElement>) {
+  const target = event.target as Element
+  // Skip a press in a portal of the row, or in a table nested in one of its
+  // cells.
+  if (target.closest("tr") !== event.currentTarget) return false
+  if (event.type === "keydown") {
+    return (
+      target.matches("[data-cell-row]") &&
+      (event.nativeEvent as KeyboardEvent).code === "Space"
+    )
+  }
+  // A control that wraps the whole row is not a control of the row, and the
+  // row itself may be focusable.
+  const control = target.closest(ROW_CONTROL_SELECTOR)
+  return (
+    !control ||
+    control === event.currentTarget ||
+    !event.currentTarget.contains(control)
+  )
+}
+
+/**
  * Body row. `useSortable` is always called (disabled when row ordering is off).
  * Exposes its drag-handle props through {@link RowDragContext} so the drag
  * column's handle can activate it. Applies the selected-row accent.
@@ -92,46 +121,23 @@ export function DataTableBodyRow<TData extends RowData>({
     data: { type: "row", tableKey, rowId: row.id },
   })
 
-  // In row mode, a press anywhere on the row starts the drag, except on a
-  // control of the row (a button, a link, a field) or on content marked
-  // `data-no-row-drag`: those keep their own press. A press inside a portal
-  // of the row, such as an open menu, is ignored too: React sends it up to
-  // the row, but the page does not. From the keyboard, Space on a focused
-  // cell starts the drag. Enter does not, because it runs the cell's own
-  // command. `listeners` is undefined when the row cannot be dragged.
-  const shouldStartDrag = (
-    event: React.SyntheticEvent<HTMLTableRowElement>
-  ) => {
-    const target = event.target as Element
-    // Skip a press in a portal of the row, or in a table nested in one of
-    // its cells.
-    if (target.closest("tr") !== event.currentTarget) return false
-    if (event.type === "keydown") {
-      return (
-        target.matches("[data-cell-row]") &&
-        (event.nativeEvent as KeyboardEvent).code === "Space"
-      )
-    }
-    // A control that wraps the whole row is not a control of the row, and
-    // the row itself may be focusable.
-    const control = target.closest(ROW_CONTROL_SELECTOR)
-    return (
-      !control ||
-      control === event.currentTarget ||
-      !event.currentTarget.contains(control)
-    )
-  }
-  const rowListeners =
-    dragFromRow && listeners
-      ? Object.fromEntries(
-          Object.entries(listeners).map(([name, listener]) => [
-            name,
-            (event: React.SyntheticEvent<HTMLTableRowElement>) => {
-              if (shouldStartDrag(event)) listener(event)
-            },
-          ])
-        )
-      : undefined
+  // In row mode the row gets the drag listeners, each one skipped for a press
+  // that starts no drag. `listeners` is undefined when the row cannot be
+  // dragged.
+  const rowListeners = React.useMemo(
+    () =>
+      dragFromRow && listeners
+        ? Object.fromEntries(
+            Object.entries(listeners).map(([name, listener]) => [
+              name,
+              (event: React.SyntheticEvent<HTMLTableRowElement>) => {
+                if (shouldStartRowDrag(event)) listener(event)
+              },
+            ])
+          )
+        : undefined,
+    [dragFromRow, listeners]
+  )
   // Inside a DataTableDndProvider a floating preview follows the pointer, so
   // the dragged row stays in place, dimmed.
   // A row dragged by itself also stays in place, under its own preview.
