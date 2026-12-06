@@ -139,6 +139,12 @@ describe("useDragAnnouncements", () => {
     expect(ann.onDragEnd!(args(dragged, over))).toBe(
       defaultLocalization.dragCancel(first)
     )
+    // A drop on the row itself is a drop in place.
+    expect(
+      ann.onDragEnd!(
+        args(dragged, item("a", "row", { rowId: "a", tableKey: "k" }))
+      )
+    ).toBe(defaultLocalization.dragEnd(first, first))
     // A drop on another table is that table's business, and is still
     // announced as a drop.
     const other = item("t2::table", "table", { tableKey: "t2" })

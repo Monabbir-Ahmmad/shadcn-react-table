@@ -1107,9 +1107,10 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  the drop. A refused drop does not call `onRowOrderChange`, and a screen
    *  reader hears it as cancelled. It does not apply to a drop on another
    *  table or on a drop zone. It runs when the row under the pointer is
-   *  drawn (as the pointer comes onto it, and again when the table draws
-   *  during the drag), and when the row is dropped: keep it quick, without
-   *  side effects, and never throw. */
+   *  drawn (as the pointer comes onto it, for the highlight) and when the row
+   *  is dropped. The highlight keeps the answer it got when the pointer came
+   *  onto the row, so the answer should not change during a drag. Keep it
+   *  quick, without side effects, and never throw. */
   canDropRow?: (
     row: DataTableRow<TData>,
     target: DataTableRow<TData>

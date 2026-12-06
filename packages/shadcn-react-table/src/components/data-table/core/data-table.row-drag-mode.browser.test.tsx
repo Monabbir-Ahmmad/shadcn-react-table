@@ -460,8 +460,9 @@ describe("rows dragged by themselves", () => {
     })
 
     const onP = asked.filter(({ id }) => id === "p")
-    // The hover and the drop both asked, with one and the same row, the one
-    // of the data and not the displayed copy of it.
+    // The function was asked at least twice (the hover and the drop), always
+    // with one and the same row: the one of the data, not the displayed copy
+    // of it.
     expect(onP.length).toBeGreaterThan(1)
     expect(new Set(onP.map(({ target }) => target)).size).toBe(1)
     expect(onP.every(({ isDataRow }) => isDataRow)).toBe(true)
