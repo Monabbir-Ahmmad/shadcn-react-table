@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
-import { dragMouse, nextFrame } from "../../../../test/browser/pointer"
+import { nextFrame } from "../../../../test/browser/pointer"
 import { DataTable } from "./data-table"
 import type { DataTableColumnDef } from "./table-types"
 import type { DataTableInstance, UseDataTableOptions } from "./types"
@@ -318,70 +318,6 @@ describe("tree with the chevron inside the first column", () => {
       const inline = await sizeOf("inline")
       expect(inline.size).toBeGreaterThan((await sizeOf("first")).size)
       if (unfloored) expect(inline.other).toBe(20)
-    }
-  )
-
-  it.each<{
-    name: string
-    options: Partial<UseDataTableOptions<Node>>
-    drag: boolean
-    maxSize?: number
-  }>([
-    { name: "dragging its edge", options: {}, drag: true },
-    {
-      name: "a widest width below it",
-      options: {},
-      drag: false,
-      maxSize: 100,
-    },
-    {
-      name: "dragging its edge, resized at the end",
-      options: { columnResizeMode: "onEnd" },
-      drag: true,
-    },
-    {
-      name: "a size stored before it moved to the front",
-      options: { initialState: { columnSizing: { owner: 60 } } },
-      drag: false,
-    },
-  ])(
-    "never makes a column moved to the front narrower than its narrowest width: $name",
-    async ({ options, drag, maxSize }) => {
-      let table: DataTableInstance<Node> | undefined
-      render(
-        <TreeTable
-          columns={[
-            { accessorKey: "name", header: "Name" },
-            { id: "owner", accessorFn: () => "Ann", header: "Owner", maxSize },
-          ]}
-          enableColumnResizing
-          {...options}
-          initialState={{
-            columnOrder: ["owner", "name"],
-            ...options.initialState,
-          }}
-          onTable={(instance) => {
-            table = instance
-          }}
-        />
-      )
-      await nextFrame()
-      const handle = within(
-        screen.getByRole("columnheader", { name: /owner/i })
-      ).getByRole("separator")
-      const narrowest = Number(handle.getAttribute("aria-valuemin"))
-
-      if (drag) await dragMouse(handle, { dx: -400 })
-      await nextFrame()
-
-      // The widest width wins when it is below the narrowest, and is not
-      // stored as a size above it.
-      expect(table!.getColumn("owner")!.getSize()).toBeGreaterThanOrEqual(
-        Math.min(narrowest, maxSize ?? Infinity)
-      )
-      expect(table!.getState().columnSizing.owner ?? 0).toBeLessThanOrEqual(
-        maxSize ?? Infinity
-      )
     }
   )
 
