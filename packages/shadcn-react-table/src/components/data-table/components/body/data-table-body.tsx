@@ -22,6 +22,7 @@ import type { DataTableInstance } from "../../core/types"
 import { getPinSide } from "../../helpers/column-pinning"
 import { getHasColumnSpans, getRowColSpans } from "../../helpers/column-spans"
 import { usesRowDragMode } from "../../helpers/uses-row-drag-mode"
+import { canDropRowOn } from "../../helpers/can-drop-row"
 import { getHeaderRowCount } from "../../helpers/grid-rows"
 import { resolveRowHeight } from "../../helpers/resolve-row-height"
 import type {
@@ -89,6 +90,8 @@ const ROW_SCOPED_KEYS = new Set([
   "onRowDoubleClick",
   "onCellClick",
   "onCellDoubleClick",
+  // Read when a row is dragged over another one, not by the rows themselves.
+  "canDropRow",
   "refs",
   // Rows take their padding from a CSS variable on the table root.
   "density",
@@ -579,6 +582,10 @@ export function DataTableBody<TData extends RowData>({
     rowDnd && !row.getIsPinned() && !row.getIsGrouped()
   // A row that the `enableRowOrdering` function refuses has no handle.
   const canDragRow = (row: DataTableRow<TData>) => getRowCanDrag?.(row) ?? true
+  /** Whether a row may be dropped on `target` in row mode, asked when the row
+   *  is dragged over `target`. */
+  const canDropOn = (target: DataTableRow<TData>) => (draggedRowId: string) =>
+    canDropRowOn(table, draggedRowId, target)
 
   const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
     const isGrouped = row.getIsGrouped()
@@ -592,6 +599,7 @@ export function DataTableBody<TData extends RowData>({
           draggable={isRowDraggable(row)}
           canDrag={canDragRow(row)}
           dragFromRow={dragFromRow}
+          canDropOn={dragFromRow ? canDropOn(row) : undefined}
         >
           {renderCells(row, rowIndex)}
         </DataTableBodyRow>
@@ -736,6 +744,9 @@ export function DataTableBody<TData extends RowData>({
                         draggable={isRowDraggable(item.row)}
                         canDrag={canDragRow(item.row)}
                         dragFromRow={dragFromRow}
+                        canDropOn={
+                          dragFromRow ? canDropOn(item.row) : undefined
+                        }
                       >
                         {renderCells(item.row, rowIndex)}
                       </DataTableBodyRow>

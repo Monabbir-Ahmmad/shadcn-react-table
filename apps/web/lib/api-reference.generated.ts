@@ -437,6 +437,14 @@ export const useDataTableOptions: ApiMember[] = [
       'Called on a row drag-and-drop reorder; the consumer reorders its data. With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put it under that row, for instance), not moved to its place.',
   },
   {
+    name: "canDropRow",
+    type: "( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean",
+    required: false,
+    default: null,
+    description:
+      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. The row under the pointer is highlighted only when it may, and a refused drop does not call `onRowOrderChange`. Pass a stable function.',
+  },
+  {
     name: "enableGrouping",
     type: "boolean",
     required: false,
@@ -1401,6 +1409,14 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       "Whether a row can be dragged, when `enableRowOrdering` is a function.",
+  },
+  {
+    name: "canDropRow",
+    type: "( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean",
+    required: false,
+    default: null,
+    description:
+      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. The row under the pointer is highlighted only when it may, and a refused drop does not call `onRowOrderChange`. Pass a stable function.',
   },
   {
     name: "enableRowPinning",

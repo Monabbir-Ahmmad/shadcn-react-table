@@ -651,6 +651,10 @@ export interface DataTableConfig<TData extends RowData> {
   rowDragMode: "handle" | "row"
   /** Whether a row can be dragged, when `enableRowOrdering` is a function. */
   getRowCanDrag?: (row: DataTableRow<TData>) => boolean
+  canDropRow?: (
+    row: DataTableRow<TData>,
+    target: DataTableRow<TData>
+  ) => boolean
   enableRowPinning: boolean
   enableRowNumbers: boolean
   rowNumberMode: "static" | "original"
@@ -1095,6 +1099,13 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put
    *  it under that row, for instance), not moved to its place. */
   onRowOrderChange?: (activeRowId: string, overRowId: string) => void
+  /** With `rowDragMode: "row"`, whether `row` may be dropped on `target`.
+   *  The row under the pointer is highlighted only when it may, and a refused
+   *  drop does not call `onRowOrderChange`. Pass a stable function. */
+  canDropRow?: (
+    row: DataTableRow<TData>,
+    target: DataTableRow<TData>
+  ) => boolean
   /** Row grouping (group-by menu + drop-to-group zone + aggregated group rows). */
   enableGrouping?: boolean
   /** Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping

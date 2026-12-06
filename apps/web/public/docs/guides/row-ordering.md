@@ -90,6 +90,8 @@ The mouse also cannot select text in a row, because a press there starts a drag.
 
 In this mode the row is dropped _onto_ another row, not moved to its place, so `onRowOrderChange` tells you which row it landed on (for example, to put it under that row).
 
+`canDropRow` can refuse a target: the row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`. Pass a stable function.
+
 ```tsx
 const table = useDataTable({
   data,
@@ -97,6 +99,7 @@ const table = useDataTable({
   getRowId: (row) => row.id,
   enableRowOrdering: true,
   rowDragMode: "row",
+  canDropRow: (row, target) => target.original.kind === "folder",
   onRowOrderChange: (activeRowId, overRowId) => {
     // Move the row under `overRowId`.
   },

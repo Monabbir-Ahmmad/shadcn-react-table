@@ -12,6 +12,7 @@ import type { RowData } from "@tanstack/react-table"
 import type { DataTableInstance } from "../core/types"
 import { dt } from "../core/internal"
 import { useTableSensors } from "./use-table-sensors"
+import { canDropRowOn } from "../helpers/can-drop-row"
 import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
 
@@ -78,9 +79,17 @@ export function useTableDnd<TData extends RowData>(
       // Reordering applies with row ordering on (a row may be draggable only
       // to move it out of the table).
       if (!dt(table).enableRowOrdering || to.type !== "row") return
-      if (from.rowId !== to.rowId) {
-        onRowOrderChange?.(from.rowId!, to.rowId!)
+      if (from.rowId === to.rowId) return
+      // A row refused as a target in row mode reports nothing.
+      const target = table.getCoreRowModel().rowsById[to.rowId!]
+      if (
+        dt(table).rowDragMode === "row" &&
+        target &&
+        !canDropRowOn(table, from.rowId!, target)
+      ) {
+        return
       }
+      onRowOrderChange?.(from.rowId!, to.rowId!)
       return
     }
 
