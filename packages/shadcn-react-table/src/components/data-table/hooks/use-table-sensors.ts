@@ -56,7 +56,7 @@ const rowKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   // Up and down keep the preview in its column. The sortable getter aligns
   // the narrow preview by the width difference when the row is as high as the
   // preview, which would throw it to the right edge of the row. Left and
-  // right still reach a table placed beside this one.
+  // right still reach the rows of a table placed beside this one.
   return next && VERTICAL_KEYS.has(event.code)
     ? { x: args.currentCoordinates.x, y: next.y }
     : next
