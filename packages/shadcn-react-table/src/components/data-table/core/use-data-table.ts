@@ -22,6 +22,7 @@ import { getColumnLabel } from "../helpers/column-label"
 import {
   getColumnDefMinWidth,
   getColumnDefPreferredWidth,
+  getColumnMinSize,
   getHeaderControlsWidth,
   getInlineExpandAllWidth,
   isDataColumnDef,
@@ -593,9 +594,10 @@ export function useDataTable<TData extends RowData>(
   const baseColumnSize = tableOptions.defaultColumn?.size ?? 150
   // With the inline chevron, the first visible data column is the tree
   // column, and its header holds the expand-all button. Here it is found from
-  // the order of the column defs and the visibility given up front. The
-  // header and the autosize use the live column, which can be another one
-  // after a later reorder, pin or visibility change.
+  // the order of the column defs and the visibility given up front, for the
+  // default size and the floor of the defs. The header, the autosize and the
+  // narrowest width (`getColumnMinSize`) use the live column, which can be
+  // another one after a reorder, pin or visibility change.
   const visibility =
     tableOptions.state?.columnVisibility ??
     initialState?.columnVisibility ??
@@ -847,9 +849,8 @@ export function useDataTable<TData extends RowData>(
       })
 
       // Respect any per-column size bounds from the column def.
-      const { minSize, maxSize } = column.columnDef
-      let clamped = width
-      if (typeof minSize === "number") clamped = Math.max(clamped, minSize)
+      const { maxSize } = column.columnDef
+      let clamped = Math.max(width, getColumnMinSize(table, column))
       if (typeof maxSize === "number") clamped = Math.min(clamped, maxSize)
 
       table.setColumnSizing((prev) => ({ ...prev, [columnId]: clamped }))

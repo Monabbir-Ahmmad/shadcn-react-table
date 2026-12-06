@@ -166,6 +166,37 @@ describe("tree with the chevron inside the first column", () => {
     )
   })
 
+  it("keeps the room of the expand-all button in the narrowest width of a column moved to the front", () => {
+    const columns = [
+      { accessorKey: "name", header: "Name" },
+      { id: "owner", accessorFn: () => "Ann", header: "Owner" },
+    ]
+    // The narrowest width the resize handle of the first column allows.
+    const narrowestFirstColumn = (
+      options: Partial<UseDataTableOptions<Node>>
+    ) => {
+      const { unmount } = render(
+        <TreeTable
+          columns={columns}
+          enableColumnResizing
+          initialState={{ columnOrder: ["owner", "name"] }}
+          {...options}
+        />
+      )
+      const header = screen.getByRole("columnheader", { name: /owner/i })
+      const width = Number(
+        within(header).getByRole("separator").getAttribute("aria-valuemin")
+      )
+      unmount()
+      return width
+    }
+
+    // Owner comes first only after the column defs were sized.
+    expect(
+      narrowestFirstColumn({ positionExpandColumn: "inline" })
+    ).toBeGreaterThan(narrowestFirstColumn({ positionExpandColumn: "first" }))
+  })
+
   it("drops the chevrons when getRowCanExpand stops allowing rows to open", () => {
     const chevrons = () =>
       screen.queryAllByRole("button", { name: /toggle row expanded/i })

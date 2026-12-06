@@ -10,6 +10,7 @@ import { getColumnGrowVar } from "../../../utils/column-styles"
 import type { DataTableInstance } from "../../../core/types"
 import type { DataTableHeader } from "../../../core/table-types"
 import { dt } from "../../../core/internal"
+import { getColumnMinSize } from "../../../helpers/header-controls"
 
 /** Drag handle to grab the resize edge of a column header. */
 export function ColumnResizeHandle<TData extends RowData, TValue>({
@@ -32,8 +33,8 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
     )
   }
   const size = column.getSize()
-  const { minSize, maxSize } = column.columnDef
-  const min = typeof minSize === "number" ? minSize : 0
+  const { maxSize } = column.columnDef
+  const min = getColumnMinSize(table, column)
   const max =
     typeof maxSize === "number" && maxSize < Number.MAX_SAFE_INTEGER
       ? maxSize

@@ -4,6 +4,7 @@ import { DISPLAY_COLUMN_IDS } from "../core/constants"
 import type { ColumnFilterDisplayMode, DataTableInstance } from "../core/types"
 import type { DataTableColumn, DataTableColumnDef } from "../core/table-types"
 import { getPinSide } from "./column-pinning"
+import { getFirstDataColumnId } from "./first-data-column"
 import { dt } from "../core/internal"
 
 /**
@@ -190,6 +191,27 @@ function getColumnDefControlsWidth<TData extends RowData>(
  *  header's gap. */
 export function getInlineExpandAllWidth(opts: HeaderControlsOptions): number {
   return opts.isExpanderInline ? EXPAND_ALL_WIDTH : 0
+}
+
+/** The narrowest a column may be, from the table as it is now: the floor of
+ *  its def and, for the tree column (the first data column, which holds the
+ *  expand-all button), the floor with that button. The defs count the button
+ *  for the column that is first when they are sized. A column moved or pinned
+ *  to the front later gets it here. */
+export function getColumnMinSize<TData extends RowData, TValue>(
+  table: DataTableInstance<TData>,
+  column: DataTableColumn<TData, TValue>
+): number {
+  const def = column.columnDef as DataTableColumnDef<TData, unknown>
+  const floor = typeof def.minSize === "number" ? def.minSize : 0
+  const opts = headerControlsOptionsFromTable(table)
+  if (!opts.isExpanderInline || column.id !== getFirstDataColumnId(table)) {
+    return floor
+  }
+  return Math.max(
+    floor,
+    getColumnDefMinWidth(def, opts) + getInlineExpandAllWidth(opts)
+  )
 }
 
 /** {@link getHeaderControlsMinWidth} computed from a column def (pre-build). */
