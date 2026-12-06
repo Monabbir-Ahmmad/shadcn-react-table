@@ -41,9 +41,8 @@ const CONTROL = `${FOCUSABLE}, [${ROVING}]`
 const KEY_DRIVEN =
   '[aria-haspopup="menu"], [aria-haspopup="true"], [aria-haspopup="listbox"], [role="combobox"], [aria-roledescription]'
 
-/** A row or a column picked up by a drag, or the drag handle that picked it
- *  up. */
-const DRAGGING = '[data-dragging], [aria-roledescription][aria-pressed="true"]'
+/** A drag handle that has picked its row or column up. */
+const DRAGGING = '[aria-roledescription][aria-pressed="true"]'
 
 /** Selects a body cell. */
 const CELL = "[data-cell-row]"
@@ -72,6 +71,9 @@ export interface UseGridNavigationOptions<T extends HTMLElement> {
   scrollToCell: (cell: GridCell) => void
   /** Right-to-left: ArrowLeft moves to the next column, ArrowRight back. */
   rtl?: boolean
+  /** Whether a row of this grid is being dragged by the row itself. The keys
+   *  then belong to the drag, whatever the focus is on. */
+  isRowDragging?: () => boolean
 }
 
 // A cell that spans columns sits at its first column. `data-cell-span` holds
@@ -138,6 +140,7 @@ export function useGridNavigation<T extends HTMLElement>({
   colCount,
   scrollToCell,
   rtl = false,
+  isRowDragging,
 }: UseGridNavigationOptions<T>) {
   const activeCellRef = React.useRef<GridCell>({ row: 0, col: 0 })
   const pendingFrameRef = React.useRef<number | null>(null)
@@ -354,10 +357,12 @@ export function useGridNavigation<T extends HTMLElement>({
 
     const active = document.activeElement as HTMLElement | null
     if (active && EDITABLE.has(active.tagName)) return
-    // A row or column picked up by a drag, and its handle, keep every key:
-    // the keyboard sensor moves it with the arrows and listens after the
-    // grid.
+    // A drag handle that picked its row up keeps every key: the keyboard
+    // sensor moves the row with the arrows and listens after the grid.
     if (active?.closest(DRAGGING)) return
+    // So does a row dragged by itself, with the keyboard, the mouse or a
+    // touch, while the focus is in the row or on another cell.
+    if (isRowDragging?.()) return
 
     if (!NAV_KEYS.has(event.key)) {
       // Ignore a cell of a nested grid.

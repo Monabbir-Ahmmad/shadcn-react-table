@@ -71,6 +71,105 @@ async function dragRow(from: string, rowCount: number) {
   await dragPointer(cell, { dx: 0, dy: rowHeight * rowCount })
 }
 
+/** A touch press on `cell`, held for `holdMs`, then moved down by `distance`
+ *  and lifted. `whileDragging` runs after the first move. */
+async function touchDrag(
+  cell: Element,
+  {
+    holdMs,
+    distance,
+    whileDragging,
+  }: {
+    holdMs: number
+    distance: number
+    whileDragging?: () => Promise<void>
+  }
+) {
+  const { left, top, height } = cell.getBoundingClientRect()
+  const x = left + 20
+  const y = top + height / 2
+  const touchEvent = (type: string, offsetY: number) => {
+    const touch = new Touch({
+      identifier: 1,
+      target: cell,
+      clientX: x,
+      clientY: y + offsetY,
+    })
+    const touches = type === "touchend" ? [] : [touch]
+    return new TouchEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      touches,
+      targetTouches: touches,
+      changedTouches: [touch],
+    })
+  }
+  // A touch screen sends a pointer press before the touch events.
+  cell.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 2,
+      isPrimary: true,
+      pointerType: "touch",
+      button: 0,
+      buttons: 1,
+      clientX: x,
+      clientY: y,
+    })
+  )
+  cell.dispatchEvent(touchEvent("touchstart", 0))
+  await new Promise((resolve) => setTimeout(resolve, holdMs))
+  const steps = 5
+  for (let step = 1; step <= steps; step++) {
+    cell.dispatchEvent(touchEvent("touchmove", distance * (step / steps)))
+    await nextFrame()
+    if (step === 1) await whileDragging?.()
+  }
+  cell.dispatchEvent(touchEvent("touchend", distance))
+  await nextFrame()
+}
+
+/** A mouse press on `cell`, moved down two rows and released.
+ *  `whileDragging` runs once the drag has started. */
+async function mouseDrag(cell: Element, whileDragging?: () => Promise<void>) {
+  const { left, top, height } = cell.getBoundingClientRect()
+  const x = left + 20
+  const y = top + height / 2
+  const pointer = {
+    bubbles: true,
+    pointerId: 1,
+    isPrimary: true,
+    pointerType: "mouse",
+    button: 0,
+  }
+  cell.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      ...pointer,
+      buttons: 1,
+      clientX: x,
+      clientY: y,
+    })
+  )
+  // The first move starts the drag, the second one moves it.
+  for (const offset of [DRAG_START_PX, height * 2]) {
+    document.dispatchEvent(
+      new PointerEvent("pointermove", {
+        ...pointer,
+        buttons: 1,
+        clientX: x,
+        clientY: y + offset,
+      })
+    )
+    await nextFrame()
+  }
+  await whileDragging?.()
+  document.dispatchEvent(
+    new PointerEvent("pointerup", { ...pointer, buttons: 0 })
+  )
+  await nextFrame()
+}
+
 describe("rows dragged by themselves", () => {
   it("reports the row it is dropped on, only where the pointer is, and draws no handle column", async () => {
     const onRowOrderChange = vi.fn()
@@ -119,28 +218,79 @@ describe("rows dragged by themselves", () => {
     expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-4")
   })
 
-  it("starts a drag with Space on a cell and moves it with the arrow keys, not the focus", async () => {
-    const onRowOrderChange = vi.fn()
-    render(<RowTable onRowOrderChange={onRowOrderChange} />)
+  it.each<{ name: string; wrap: (table: React.ReactNode) => React.ReactNode }>([
+    { name: "a table", wrap: (table) => table },
+    {
+      name: "a table in a DataTableDndProvider",
+      wrap: (table) => <DataTableDndProvider>{table}</DataTableDndProvider>,
+    },
+  ])(
+    "starts a drag with Space on a cell and moves it with the arrow keys, not the focus, in $name",
+    async ({ wrap }) => {
+      const onRowOrderChange = vi.fn()
+      render(wrap(<RowTable onRowOrderChange={onRowOrderChange} />))
+      await nextFrame()
+      const startCell = cellOf("Name 1")
+
+      // Enter runs the cell's own command: it starts no drag, so the arrow
+      // moves the focus.
+      startCell.focus()
+      await userEvent.keyboard("[Enter]")
+      await userEvent.keyboard("[ArrowDown]")
+      expect(document.activeElement).toBe(cellOf("Name 2"))
+
+      startCell.focus()
+      await userEvent.keyboard("[Space]")
+      await userEvent.keyboard("[ArrowDown]")
+      expect(document.activeElement).toBe(startCell)
+      await userEvent.keyboard("[Space]")
+      await nextFrame()
+
+      expect(onRowOrderChange).toHaveBeenCalledTimes(1)
+      expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-2")
+
+      // The keys go from one row to the next, up as well as down, and never
+      // to the column headers above the rows or to a row far away.
+      onRowOrderChange.mockClear()
+      cellOf("Name 4").focus()
+      await userEvent.keyboard("[Space]")
+      await userEvent.keyboard("[ArrowUp]")
+      await userEvent.keyboard("[ArrowUp]")
+      await userEvent.keyboard("[ArrowDown]")
+      await userEvent.keyboard("[Space]")
+      await nextFrame()
+      expect(onRowOrderChange.mock.calls).toEqual([["row-4", "row-3"]])
+
+      // Left and right have no row to go to: the drop is on the row itself.
+      onRowOrderChange.mockClear()
+      cellOf("Name 4").focus()
+      await userEvent.keyboard("[Space]")
+      await userEvent.keyboard("[ArrowRight]")
+      await userEvent.keyboard("[Space]")
+      await nextFrame()
+      expect(onRowOrderChange).not.toHaveBeenCalled()
+    }
+  )
+
+  it("keeps the preview of a keyboard drag in the table, below the group drop zone", async () => {
+    render(<RowTable enableGrouping positionToolbarDropZone="top" />)
     await nextFrame()
-    const startCell = cellOf("Name 1")
+    const first = cellOf("Name 1")
+    first.focus()
 
-    // Enter runs the cell's own command: it starts no drag, so the arrow
-    // moves the focus.
-    startCell.focus()
-    await userEvent.keyboard("[Enter]")
-    await userEvent.keyboard("[ArrowDown]")
-    expect(document.activeElement).toBe(cellOf("Name 2"))
-
-    startCell.focus()
     await userEvent.keyboard("[Space]")
-    await userEvent.keyboard("[ArrowDown]")
-    expect(document.activeElement).toBe(startCell)
-    await userEvent.keyboard("[Space]")
+    // There is no row above the first one: the preview stays on it.
+    await userEvent.keyboard("[ArrowUp]")
     await nextFrame()
 
-    expect(onRowOrderChange).toHaveBeenCalledTimes(1)
-    expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-2")
+    const preview = document.querySelector(
+      '[data-slot="data-table-drag-preview"]'
+    )!
+    expect(preview.getBoundingClientRect().top).toBeCloseTo(
+      first.getBoundingClientRect().top,
+      0
+    )
+    await userEvent.keyboard("[Escape]")
   })
 
   it("shows a preview at the pointer while the rows stay in place", async () => {
@@ -148,52 +298,20 @@ describe("rows dragged by themselves", () => {
     await nextFrame()
     const cell = cellOf("Name 1")
     const rowHeight = cell.closest("tr")!.offsetHeight
-    const { left, top } = cell.getBoundingClientRect()
-    const start = { x: left + 20, y: top + rowHeight / 2 }
-    const pointer = {
-      bubbles: true,
-      pointerId: 1,
-      isPrimary: true,
-      pointerType: "mouse",
-      button: 0,
-    }
+    const { top } = cell.getBoundingClientRect()
 
-    cell.dispatchEvent(
-      new PointerEvent("pointerdown", {
-        ...pointer,
-        buttons: 1,
-        clientX: start.x,
-        clientY: start.y,
-      })
-    )
-    // The first move starts the drag, the second one moves it.
-    for (const distance of [DRAG_START_PX, rowHeight * 2]) {
-      document.dispatchEvent(
-        new PointerEvent("pointermove", {
-          ...pointer,
-          buttons: 1,
-          clientX: start.x,
-          clientY: start.y + distance,
-        })
+    await mouseDrag(cell, async () => {
+      const preview = document.querySelector(
+        '[data-slot="data-table-drag-preview"]'
+      )!
+      expect(preview.textContent).toBe("Name 1")
+      // The preview moved down with the pointer.
+      expect(preview.getBoundingClientRect().top).toBeCloseTo(
+        top + rowHeight * 2,
+        0
       )
-      await nextFrame()
-    }
-
-    const preview = document.querySelector(
-      '[data-slot="data-table-drag-preview"]'
-    )!
-    expect(preview.textContent).toBe("Name 1")
-    // The preview moved down with the pointer.
-    expect(preview.getBoundingClientRect().top).toBeCloseTo(
-      top + rowHeight * 2,
-      0
-    )
-    expect(cellOf("Name 2").closest("tr")!.style.transform).toBe("")
-
-    document.dispatchEvent(
-      new PointerEvent("pointerup", { ...pointer, buttons: 0 })
-    )
-    await nextFrame()
+      expect(cellOf("Name 2").closest("tr")!.style.transform).toBe("")
+    })
   })
 
   it("starts a drag with a press and hold on a touch screen, and not with a quick swipe", async () => {
@@ -201,58 +319,45 @@ describe("rows dragged by themselves", () => {
     render(<RowTable onRowOrderChange={onRowOrderChange} />)
     await nextFrame()
     const cell = cellOf("Name 1")
-    const rowHeight = cell.closest("tr")!.offsetHeight
-    const { left, top } = cell.getBoundingClientRect()
-    const x = left + 20
-    const y = top + rowHeight / 2
+    const distance = cell.closest("tr")!.offsetHeight * 2
 
-    const touchEvent = (type: string, offsetY: number) => {
-      const touch = new Touch({
-        identifier: 1,
-        target: cell,
-        clientX: x,
-        clientY: y + offsetY,
-      })
-      const touches = type === "touchend" ? [] : [touch]
-      return new TouchEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        touches,
-        targetTouches: touches,
-        changedTouches: [touch],
-      })
-    }
-    const swipe = async (holdMs: number) => {
-      // A touch screen sends a pointer press before the touch events.
-      cell.dispatchEvent(
-        new PointerEvent("pointerdown", {
-          bubbles: true,
-          cancelable: true,
-          pointerId: 2,
-          isPrimary: true,
-          pointerType: "touch",
-          button: 0,
-          buttons: 1,
-          clientX: x,
-          clientY: y,
-        })
-      )
-      cell.dispatchEvent(touchEvent("touchstart", 0))
-      await new Promise((resolve) => setTimeout(resolve, holdMs))
-      for (let step = 1; step <= 5; step++) {
-        cell.dispatchEvent(touchEvent("touchmove", rowHeight * 2 * (step / 5)))
-        await nextFrame()
-      }
-      cell.dispatchEvent(touchEvent("touchend", rowHeight * 2))
-      await nextFrame()
-    }
-
-    await swipe(0)
+    await touchDrag(cell, { holdMs: 0, distance })
     expect(onRowOrderChange).not.toHaveBeenCalled()
 
-    await swipe(TOUCH_HOLD_WAIT_MS)
+    await touchDrag(cell, { holdMs: TOUCH_HOLD_WAIT_MS, distance })
     expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-3")
   })
+
+  it.each<{ name: string; drag: typeof mouseDrag }>([
+    { name: "mouse", drag: mouseDrag },
+    {
+      name: "touch",
+      drag: (cell, whileDragging) =>
+        touchDrag(cell, {
+          holdMs: TOUCH_HOLD_WAIT_MS,
+          distance: cell.closest("tr")!.offsetHeight * 2,
+          whileDragging,
+        }),
+    },
+  ])(
+    "keeps the keys off the grid while a row is dragged with the $name",
+    async ({ drag }) => {
+      render(<RowTable />)
+      await nextFrame()
+      const focused = cellOf("Name 4")
+      focused.focus()
+
+      await drag(cellOf("Name 1"), async () => {
+        // The focus is not in the dragged row: the arrow would move it.
+        await userEvent.keyboard("[ArrowDown]")
+        expect(document.activeElement).toBe(focused)
+      })
+
+      // Once the row is dropped, the arrows move the focus again.
+      await userEvent.keyboard("[ArrowDown]")
+      expect(document.activeElement).toBe(cellOf("Name 5"))
+    }
+  )
 
   it("does not drop a row on a row that is hidden under the sticky header", async () => {
     const onRowOrderChange = vi.fn()

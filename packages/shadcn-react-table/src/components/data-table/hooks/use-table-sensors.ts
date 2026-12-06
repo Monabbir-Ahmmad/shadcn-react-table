@@ -6,6 +6,7 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
+  type KeyboardCoordinateGetter,
   type SensorDescriptor,
 } from "@dnd-kit/core"
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable"
@@ -25,7 +26,35 @@ const TOUCH_TOLERANCE_PX = 5
 // The sensor options are constants, so the sensors and the listeners they
 // give each row keep their identity from one render to the next.
 const POINTER_OPTIONS = { activationConstraint: { distance: DRAG_DISTANCE_PX } }
-const KEYBOARD_OPTIONS = { coordinateGetter: sortableKeyboardCoordinates }
+// The drop targets a row picked up with the keyboard can move to: the ones
+// the collision detections return for a row (see `useTableDnd` and
+// `DataTableDndProvider`). The column headers, the group zone and the tables
+// are drop targets of the same context. The keyboard moves the narrow row
+// preview to the nearest one by its corners, which can be a header cell.
+const ROW_TARGET_TYPES = new Set(["row", "zone"])
+
+const rowKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  const { active, droppableContainers } = args.context
+  if (active?.data.current?.type !== "row") {
+    return sortableKeyboardCoordinates(event, args)
+  }
+  // The getter reads the targets with `getEnabled` and `get` only.
+  const rowTargets = {
+    get: (id) => droppableContainers.get(id),
+    getEnabled: () =>
+      droppableContainers
+        .getEnabled()
+        .filter((container) =>
+          ROW_TARGET_TYPES.has(container.data.current?.type)
+        ),
+  } as typeof droppableContainers
+  return sortableKeyboardCoordinates(event, {
+    ...args,
+    context: { ...args.context, droppableContainers: rowTargets },
+  })
+}
+
+const KEYBOARD_OPTIONS = { coordinateGetter: rowKeyboardCoordinates }
 const TOUCH_OPTIONS = {
   activationConstraint: { delay: TOUCH_HOLD_MS, tolerance: TOUCH_TOLERANCE_PX },
 }

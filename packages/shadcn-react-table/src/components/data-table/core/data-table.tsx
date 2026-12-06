@@ -296,6 +296,10 @@ function DataTableRoot<TData extends RowData>({
   // The row being dragged, kept rendered by the row virtualizer while the
   // drag scrolls it out of the window (see DraggedRowTracker).
   const [draggedRowId, setDraggedRowId] = React.useState<string | null>(null)
+  // Whether a row is being dragged by itself: the grid keys then belong to
+  // the drag (see `useGridNavigation`). A ref, as the keys read it when
+  // pressed and nothing is drawn from it.
+  const rowDraggingRef = React.useRef(false)
   const {
     rowVirtualizer,
     columnVirtualizer,
@@ -312,6 +316,7 @@ function DataTableRoot<TData extends RowData>({
     useGridNavigation<HTMLDivElement>({
       enabled: enableKeyboardNavigation,
       rtl: direction === "rtl",
+      isRowDragging: () => rowDraggingRef.current,
       ref: gridRef,
       rowCount: () =>
         table.getTopRows().length +
@@ -407,6 +412,14 @@ function DataTableRoot<TData extends RowData>({
         <DraggedRowTracker
           tableKey={dndScope ? dndKey : null}
           onChange={setDraggedRowId}
+        />
+      )}
+      {isRowDragMode && (
+        <DraggedRowTracker
+          tableKey={dndScope ? dndKey : null}
+          onChange={(rowId) => {
+            rowDraggingRef.current = rowId != null
+          }}
         />
       )}
       {zoneTop.present && (
