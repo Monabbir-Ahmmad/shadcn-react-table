@@ -378,12 +378,14 @@ describe("rows dragged by themselves", () => {
     await drag.drop()
   })
 
-  it("marks the row under the pointer as a drop target the function allows or refuses, and reports no refused drop", async () => {
+  it("marks the row under the pointer as a drop target the function allows or refuses, and reports a refused drop apart", async () => {
     const onRowOrderChange = vi.fn()
+    const onRowDropRefused = vi.fn()
     render(
       <RowTable
         canDropRow={(_row, target) => target.id !== "row-3"}
         onRowOrderChange={onRowOrderChange}
+        onRowDropRefused={onRowDropRefused}
       />
     )
     await nextFrame()
@@ -411,6 +413,7 @@ describe("rows dragged by themselves", () => {
 
     expect(dropTargetOf("Name 3")).toBeNull()
     expect(onRowOrderChange).not.toHaveBeenCalled()
+    expect(onRowDropRefused).toHaveBeenCalledExactlyOnceWith("row-1", "row-3")
 
     // A drop on a row the function allows is reported.
     const second = await pickUpRow(cell)
@@ -418,6 +421,7 @@ describe("rows dragged by themselves", () => {
     await expect.poll(() => dropTargetOf("Name 2")).toBe("allowed")
     await second.drop()
     expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-2")
+    expect(onRowDropRefused).toHaveBeenCalledTimes(1)
   })
 
   it("asks canDropRow for the same rows when the row is hovered and when it is dropped", async () => {
@@ -476,7 +480,14 @@ describe("rows dragged by themselves", () => {
   })
 
   it("marks every row as refused when dropping a row reorders nothing", async () => {
-    render(<RowTable enableRowOrdering={false} enableRowDragging />)
+    const onRowDropRefused = vi.fn()
+    render(
+      <RowTable
+        enableRowOrdering={false}
+        enableRowDragging
+        onRowDropRefused={onRowDropRefused}
+      />
+    )
     await nextFrame()
     const cell = cellOf("Name 1")
     const rowHeight = cell.closest("tr")!.offsetHeight
@@ -491,6 +502,7 @@ describe("rows dragged by themselves", () => {
       .toBe("refused")
 
     await drag.drop()
+    expect(onRowDropRefused).toHaveBeenCalledExactlyOnceWith("row-1", "row-2")
   })
 
   it("starts a drag with a press and hold on a touch screen, and not with a quick swipe", async () => {

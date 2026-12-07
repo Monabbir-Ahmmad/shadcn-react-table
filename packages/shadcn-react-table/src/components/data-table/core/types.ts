@@ -662,6 +662,9 @@ export interface DataTableConfig<TData extends RowData> {
   rowNumberMode: "static" | "original"
   /** Called on a row drag-and-drop reorder; the consumer reorders its data. */
   onRowOrderChange?: (activeRowId: string, overRowId: string) => void
+  /** Called when a row is dropped on a row of its own table that `canDropRow`
+   *  or `enableRowOrdering` refuses. */
+  onRowDropRefused?: (activeRowId: string, overRowId: string) => void
   enableGrouping: boolean
   enableExpanding: boolean
   enableStickyFooter: boolean
@@ -1104,7 +1107,8 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
   /** With `rowDragMode: "row"`, whether `row` may be dropped on `target`.
    *  Both rows are as they are in your data, whatever the sorting and the
    *  filters. The row under the pointer is highlighted only when it may take
-   *  the drop. A refused drop does not call `onRowOrderChange`. A screen
+   *  the drop. A refused drop does not call `onRowOrderChange`; it calls
+   *  `onRowDropRefused`, to tell the user why nothing moved. A screen
    *  reader hears that the row cannot be dropped there, then that the drag
    *  was cancelled. It does not apply to a drop on another table or on a drop
    *  zone, and it is not asked without `enableRowOrdering`, which then
@@ -1117,6 +1121,12 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
     row: DataTableRow<TData>,
     target: DataTableRow<TData>
   ) => boolean
+  /** Called when a row is dropped on another row of its own table that it may
+   *  not go on: `canDropRow` refuses it, or `enableRowOrdering` is off. The
+   *  drop moves nothing and does not call `onRowOrderChange`. Both are row
+   *  ids, as for `onRowOrderChange`. Not called for a drop on the row itself,
+   *  on another table or on a drop zone. */
+  onRowDropRefused?: (activeRowId: string, overRowId: string) => void
   /** Row grouping (group-by menu + drop-to-group zone + aggregated group rows). */
   enableGrouping?: boolean
   /** Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping

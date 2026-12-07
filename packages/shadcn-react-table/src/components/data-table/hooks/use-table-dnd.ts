@@ -66,7 +66,7 @@ export function useTableDnd<TData extends RowData>(
     return closestCenter({ ...args, droppableContainers: sameType })
   }
 
-  const onRowOrderChange = dt(table).onRowOrderChange
+  const { onRowOrderChange, onRowDropRefused } = dt(table)
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
@@ -77,10 +77,13 @@ export function useTableDnd<TData extends RowData>(
 
     if (from.type === "row") {
       // Reordering applies with row ordering on (a row may be draggable only
-      // to move it out of the table), and reports nothing for a drop that
-      // `canDropRow` refuses.
+      // to move it out of the table). A drop that `canDropRow` refuses is
+      // reported apart, and moves nothing.
       if (to.type !== "row" || from.rowId === to.rowId) return
-      if (!canDropRowOn(table, from.rowId!, to.rowId!)) return
+      if (!canDropRowOn(table, from.rowId!, to.rowId!)) {
+        onRowDropRefused?.(from.rowId!, to.rowId!)
+        return
+      }
       onRowOrderChange?.(from.rowId!, to.rowId!)
       return
     }
