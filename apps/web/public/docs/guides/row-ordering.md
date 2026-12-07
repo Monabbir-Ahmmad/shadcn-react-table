@@ -71,6 +71,11 @@ With `rowDragMode: "row"` there is no handle column: the row itself is dragged. 
 - **Touch (experimental):** press and hold the row, then drag. This is tested with synthetic touch events only, not yet on real devices, where a long press can also start a text selection.
 - **Keyboard:** Space on a cell picks the row up, but only when `enableKeyboardNavigation` is on. Without it, a table in row mode has no keyboard way to move a row.
 
+Known limits:
+
+- The screen-reader instructions are set on the row, not on each cell. Whether a screen reader reads them while a cell has the focus is not tested yet.
+- Do not change `rowDragMode` while a row is being dragged. The drag goes on, but the arrow keys then also move the grid focus.
+
 The mouse also cannot select text in a row, because a press there starts a drag. Mark the content that must stay selectable with `data-no-row-drag`:
 
 ```tsx

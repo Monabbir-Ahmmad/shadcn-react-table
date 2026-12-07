@@ -1070,7 +1070,8 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  `onRowOrderChange`), the other rows stay in place and a preview follows
    *  the pointer. It starts with the mouse (outside the row's controls and
    *  `data-no-row-drag` content), a press and hold on a touch screen, or
-   *  Space on a cell (keyboard navigation on). */
+   *  Space on a cell (keyboard navigation on). Do not change it while a row
+   *  is being dragged. */
   rowDragMode?: "handle" | "row"
   /** Row pinning (top) via a pin toggle in the row-number column. */
   enableRowPinning?: boolean

@@ -388,7 +388,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: '"handle"',
     description:
-      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on).',
+      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged.',
   },
   {
     name: "enableRowPinning",
@@ -1392,7 +1392,7 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description:
-      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on).',
+      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged.',
   },
   {
     name: "getRowCanDrag",
