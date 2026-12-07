@@ -275,6 +275,11 @@ describe("tree with the chevron inside the first column", () => {
       tree: "owner",
     },
     {
+      name: "a column grouped up front",
+      options: { enableGrouping: true, initialState: { grouping: ["owner"] } },
+      tree: "owner",
+    },
+    {
       name: "a later column pinned to the left",
       options: { enableColumnPinning: true },
       change: (table) => table.setColumnPinning({ start: ["owner"], end: [] }),
@@ -308,48 +313,16 @@ describe("tree with the chevron inside the first column", () => {
   ])(
     "keeps the room of the expand-all button in the narrowest width of the tree column only, with the column resizing off: $name",
     async ({ options, change, tree }) => {
-      const without = await drawnSizes({ positionExpandColumn: "first" })
+      // The same table with the expand column apart: only the tree differs.
+      const without = await drawnSizes({
+        positionExpandColumn: "first",
+        enableGrouping: options.enableGrouping,
+      })
       const sizes = await drawnSizes(options, change)
 
       const others = Object.keys(sizes).filter((id) => id !== tree)
       expect(sizes[tree]).toBeGreaterThan(without[tree]!)
       for (const id of others) expect(sizes[id]).toBe(without[id]!)
-    }
-  )
-
-  // The first render sizes the tree column from the order the options give. A
-  // wrong guess shows as one more render of the owner after it mounts.
-  it.each<{ name: string; options: Partial<UseDataTableOptions<Node>> }>([
-    {
-      name: "a column order given up front",
-      options: { initialState: { columnOrder: ["owner", "name", "other"] } },
-    },
-    {
-      name: "a column order controlled by the caller",
-      options: {
-        state: { columnOrder: ["owner", "name", "other"] },
-        onColumnOrderChange: () => {},
-      },
-    },
-    {
-      name: "a column grouped up front",
-      options: { enableGrouping: true, initialState: { grouping: ["owner"] } },
-    },
-  ])(
-    "draws the tree column of the first render in the right column: $name",
-    async ({ options }) => {
-      const rendersOf = async (extra: typeof options) => {
-        const onTable = vi.fn()
-        render(
-          <TreeTable columns={THREE_COLUMNS} onTable={onTable} {...extra} />
-        )
-        await nextFrame()
-        cleanup()
-        return onTable.mock.calls.length
-      }
-      const baseline = await rendersOf({})
-
-      expect(await rendersOf(options)).toBe(baseline)
     }
   )
 

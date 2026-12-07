@@ -154,7 +154,14 @@ describe("body re-renders", () => {
     ).toBe("true")
   })
 
-  it("re-renders the holder for the state it selects", () => {
+  // The first column matters to a tree that draws its chevron in it only.
+  it.each<{ name: string; options: Partial<UseDataTableOptions<Row>> }>([
+    { name: "a table without a tree", options: {} },
+    {
+      name: "a tree with a column of its own for the chevron",
+      options: { getSubRows: () => undefined, positionExpandColumn: "first" },
+    },
+  ])("re-renders the holder for the state it selects: $name", ({ options }) => {
     const renders = { count: 0 }
     const onRender = vi.fn()
     let table!: DataTableInstance<Row>
@@ -166,6 +173,7 @@ describe("body re-renders", () => {
         getRowId: (row) => row.id,
         enableRowSelection: true,
         stateSelector: (state) => state.rowSelection,
+        ...options,
       })
       onRender(Object.keys(instance.getState().rowSelection).join())
       onTable(instance)
@@ -175,7 +183,6 @@ describe("body re-renders", () => {
     const before = onRender.mock.calls.length
     fireEvent.click(screen.getByRole("button", { name: "Name" }))
     expect(onRender).toHaveBeenCalledTimes(before)
-    // The first column is the one a tree would use, but this table has none.
     act(() => table.getColumn("name")!.toggleVisibility(false))
     expect(screen.queryByText("name-1")).toBeNull()
     expect(onRender).toHaveBeenCalledTimes(before)

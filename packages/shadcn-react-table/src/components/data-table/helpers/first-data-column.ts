@@ -19,25 +19,6 @@ export function getColumnDefId(def: {
   return typeof def.header === "string" ? def.header : undefined
 }
 
-/** The column ids in the order the table draws them before pinning: the ids
- *  of `columnOrder` that exist come first, then the others as they are; the
- *  grouped columns then move to the front, or leave, as TanStack does. The
- *  column defs give the ids before the table that orders them exists. */
-export function orderColumnIds(
-  ids: string[],
-  columnOrder: string[] = [],
-  grouping: string[] = [],
-  groupedColumnMode: "reorder" | "remove" | false = "reorder"
-): string[] {
-  const known = new Set(ids)
-  const first = columnOrder.filter((id) => known.has(id))
-  const ordered = [...new Set([...first, ...ids])]
-  if (!groupedColumnMode) return ordered
-  const grouped = grouping.filter((id) => known.has(id))
-  const others = ordered.filter((id) => !grouping.includes(id))
-  return groupedColumnMode === "remove" ? others : [...grouped, ...others]
-}
-
 /** The first of these column ids that is not one the table adds (selection,
  *  expand, drag handle...): the column that holds the tree of tree data.
  *  The table and the sizing of its column defs both use it, so they agree. */
