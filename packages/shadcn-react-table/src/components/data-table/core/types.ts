@@ -1108,9 +1108,9 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  reader hears that the row cannot be dropped there, then that the drag
    *  was cancelled. It does not apply to a drop on another table or on a drop
    *  zone, and it is not asked without `enableRowOrdering`, which then
-   *  refuses every drop on a row of the same table. It runs when the row
-   *  under the pointer changes (to draw its highlight), for the screen reader
-   *  and when the row is dropped. Its answer must not change during a drag:
+   *  refuses every drop on a row of the same table. It runs while a row
+   *  is dragged (at least when the row under the pointer changes, to draw its
+   *  highlight), for the screen reader and when the row is dropped. Its answer must not change during a drag:
    *  the highlight is not drawn again until the pointer moves onto another
    *  row. Keep it quick, without side effects, and never throw. */
   canDropRow?: (

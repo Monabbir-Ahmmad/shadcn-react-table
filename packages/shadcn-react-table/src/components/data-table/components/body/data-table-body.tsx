@@ -90,7 +90,8 @@ const ROW_SCOPED_KEYS = new Set([
   "onRowDoubleClick",
   "onCellClick",
   "onCellDoubleClick",
-  // Read when a row is dragged over another one, not by the rows themselves.
+  // Read live while a row is dragged, so a new function does not draw the
+  // rows again.
   "canDropRow",
   "refs",
   // Rows take their padding from a CSS variable on the table root.
