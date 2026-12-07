@@ -33,6 +33,7 @@ import {
   findFirstDataColumnId,
   getColumnDefId,
   getFirstDataColumnId,
+  orderColumnIds,
   rowHasInlineExpander,
 } from "../helpers/first-data-column"
 import { getTreeCellInsetRem } from "../helpers/tree-inset"
@@ -457,7 +458,6 @@ export function useDataTable<TData extends RowData>(
   // mutable TanStack instance. Expected (TanStack v8's `useReactTable` was a
   // known-incompatible library and bailed the same way); the memos are for
   // TanStack, not the compiler.
-  /* eslint-disable react-hooks/preserve-manual-memoization */
   const {
     initialState,
     state: stateProp,
@@ -599,8 +599,9 @@ export function useDataTable<TData extends RowData>(
   // its default `size`. It follows the table when the order, the visibility
   // or the grouping make another column the first one. The table is built
   // from these defs, so its first render starts from the first column of the
-  // defs that is not hidden, and React checks the table's own answer once it
-  // is committed and whenever the table changes.
+  // defs in the order, visibility and grouping the options give, and React
+  // checks the table's own answer once it is committed and whenever the table
+  // changes. A table without the inline chevron has no use for it.
   // Pinning does not move it: a pinned column is drawn first, but the tree
   // stays in the column that is first in the order.
   const visibility =
@@ -609,13 +610,23 @@ export function useDataTable<TData extends RowData>(
     NO_VISIBILITY
   const [firstRenderTreeColumnId] = React.useState(() =>
     findFirstDataColumnId(
-      flattenLeafColumns(resolvedColumns)
-        .map(getColumnDefId)
-        .filter((id): id is string => id != null && visibility[id] !== false)
+      orderColumnIds(
+        flattenLeafColumns(resolvedColumns)
+          .map(getColumnDefId)
+          .filter((id): id is string => id != null && visibility[id] !== false),
+        tableOptions.state?.columnOrder ?? initialState?.columnOrder,
+        enableGrouping
+          ? (tableOptions.state?.grouping ?? initialState?.grouping)
+          : undefined,
+        tableOptions.groupedColumnMode
+      )
     )
   )
-  const liveTreeColumnId = useTreeColumnId(tableRef, firstRenderTreeColumnId)
-  const treeColumnId = isExpanderInline ? liveTreeColumnId : undefined
+  const treeColumnId = useTreeColumnId(
+    tableRef,
+    isExpanderInline,
+    firstRenderTreeColumnId
+  )
   const sizedColumns = React.useMemo(() => {
     // Inside a header group only the tree column is sized: the other columns
     // of a group have no floor of their own.
@@ -663,8 +674,6 @@ export function useDataTable<TData extends RowData>(
     baseMinSize,
     treeColumnId,
   ])
-
-  /* eslint-enable react-hooks/preserve-manual-memoization */
 
   // Subscribes the calling component to nothing by default (DataTable
   // subscribes to what it shows), or to what `stateSelector` picks.
@@ -769,9 +778,6 @@ export function useDataTable<TData extends RowData>(
     showSkeletons,
   })
 
-  // The callbacks below end up on the instance config, which gets live UI
-  // getters attached (see `withLiveUiState`); the compiler cannot keep them
-  // memoized across that, and skips this hook as noted above.
   // The callbacks below end up on the instance config, which gets live UI
   // getters attached (see `withLiveUiState`); the compiler cannot keep them
   // memoized across that, and skips this hook as noted above.

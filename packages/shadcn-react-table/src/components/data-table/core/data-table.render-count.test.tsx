@@ -157,20 +157,27 @@ describe("body re-renders", () => {
   it("re-renders the holder for the state it selects", () => {
     const renders = { count: 0 }
     const onRender = vi.fn()
+    let table!: DataTableInstance<Row>
+    const onTable = (instance: DataTableInstance<Row>) => (table = instance)
     function Caller({ onRender }: { onRender: (selected: string) => void }) {
-      const table = useDataTable<Row>({
+      const instance = useDataTable<Row>({
         columns: makeColumns(renders),
         data,
         getRowId: (row) => row.id,
         enableRowSelection: true,
         stateSelector: (state) => state.rowSelection,
       })
-      onRender(Object.keys(table.getState().rowSelection).join())
-      return <DataTable table={table} />
+      onRender(Object.keys(instance.getState().rowSelection).join())
+      onTable(instance)
+      return <DataTable table={instance} />
     }
     render(<Caller onRender={onRender} />)
     const before = onRender.mock.calls.length
     fireEvent.click(screen.getByRole("button", { name: "Name" }))
+    expect(onRender).toHaveBeenCalledTimes(before)
+    // The first column is the one a tree would use, but this table has none.
+    act(() => table.getColumn("name")!.toggleVisibility(false))
+    expect(screen.queryByText("name-1")).toBeNull()
     expect(onRender).toHaveBeenCalledTimes(before)
     fireEvent.click(
       screen.getAllByRole("checkbox", { name: /select row/i })[1]!
