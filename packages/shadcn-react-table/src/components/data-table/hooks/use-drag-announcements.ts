@@ -23,6 +23,9 @@ export function useDragAnnouncements<TData extends RowData>(
 } {
   const { localization } = dt(table)
   const isRowDragMode = usesRowDragMode(table)
+  const lastOver = React.useRef<{ id: string | number; outcome: string }>(
+    undefined
+  )
   return React.useMemo(() => {
     const label = (
       id: string | number,
@@ -74,13 +77,23 @@ export function useDragAnnouncements<TData extends RowData>(
         ? "refused"
         : "drop"
     }
+    // dnd-kit builds the end text after the drop handler has run, when
+    // `canDropRow` may answer differently (the row is already moved). The end
+    // text reuses the answer given while the row was over its target.
+    const outcomeOver = (active: Item, over: Item) => {
+      const outcome = dropOutcome(active, over)
+      lastOver.current = { id: over.id, outcome }
+      return outcome
+    }
     return {
       announcements: {
-        onDragStart: ({ active }) =>
-          localization.dragStart(label(active.id, active.data.current)),
+        onDragStart: ({ active }) => {
+          lastOver.current = undefined
+          return localization.dragStart(label(active.id, active.data.current))
+        },
         onDragOver: ({ active, over }) => {
           if (!over) return undefined
-          switch (dropOutcome(active, over)) {
+          switch (outcomeOver(active, over)) {
             case "refused":
               return localization.dragOverRefused(name(active), name(over))
             case "table":
@@ -90,7 +103,10 @@ export function useDragAnnouncements<TData extends RowData>(
           }
         },
         onDragEnd: ({ active, over }) =>
-          over && dropOutcome(active, over) === "drop"
+          over &&
+          (lastOver.current?.id === over.id
+            ? lastOver.current.outcome
+            : dropOutcome(active, over)) === "drop"
             ? localization.dragEnd(name(active), target(active, over))
             : localization.dragCancel(name(active)),
         onDragCancel: ({ active }) =>

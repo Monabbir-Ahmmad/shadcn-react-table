@@ -169,6 +169,34 @@ describe("useDragAnnouncements", () => {
     }
   )
 
+  it("announces a drop as made when the drop itself changes what canDropRow answers", () => {
+    // dnd-kit builds the end text after the drop handler has run.
+    let moved = false
+    const { result } = setup([a, b], {
+      enableRowOrdering: true,
+      rowDragMode: "row",
+      canDropRow: () => !moved,
+    })
+    const { announcements: ann } = result.current
+    const first = defaultLocalization.dragRowLabel(1)
+    const second = defaultLocalization.dragRowLabel(2)
+    const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
+    const over = item("b", "row", { rowId: "b", tableKey: "k" })
+
+    expect(ann.onDragOver!(args(dragged, over))).toBe(
+      defaultLocalization.dragOver(first, second)
+    )
+    moved = true
+    expect(ann.onDragEnd!(args(dragged, over))).toBe(
+      defaultLocalization.dragEnd(first, second)
+    )
+    // The answer belongs to that drag only: the next one is asked again.
+    ann.onDragStart!(args(dragged))
+    expect(ann.onDragEnd!(args(dragged, over))).toBe(
+      defaultLocalization.dragCancel(first)
+    )
+  })
+
   it("provides the localized screen-reader instructions", () => {
     const { result } = setup([a, b])
     expect(result.current.screenReaderInstructions.draggable).toBe(
