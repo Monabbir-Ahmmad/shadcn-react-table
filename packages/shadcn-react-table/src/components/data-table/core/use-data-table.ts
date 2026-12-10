@@ -23,11 +23,19 @@ import {
   getColumnDefMinWidth,
   getColumnDefPreferredWidth,
   getHeaderControlsWidth,
+  getInlineExpandAllWidth,
   isDataColumnDef,
   type HeaderControlsOptions,
 } from "../helpers/header-controls"
 import { measureColumnWidth } from "../helpers/measure-column-width"
 import { getHasColumnSpans, getRowColSpans } from "../helpers/column-spans"
+import {
+  findFirstDataColumnId,
+  getColumnDefId,
+  getFirstDataColumnId,
+  rowHasInlineExpander,
+} from "../helpers/first-data-column"
+import { getTreeCellInsetRem } from "../helpers/tree-inset"
 import { toCallerHandle } from "../helpers/stable-instance"
 import { toDataTableState } from "../helpers/table-state"
 import { useAdvancedFilter } from "../hooks/use-advanced-filter"
@@ -37,6 +45,7 @@ import { createEditingActions } from "../hooks/use-editing-state"
 import { useGlobalFilterMode } from "../hooks/use-global-filter-mode"
 import { usePageIndexClamp } from "../hooks/use-page-index-clamp"
 import { useTableStateListener } from "../hooks/use-table-state"
+import { useTreeColumnId } from "../hooks/use-tree-column-id"
 import { usePageResetOnFilterChange } from "../hooks/use-page-reset-on-filter-change"
 import { useResolvedColumns } from "../hooks/use-resolved-columns"
 import { useDataTableConfigContext } from "./config-context"
@@ -64,7 +73,7 @@ import type {
   DataTableInstance,
   UseDataTableOptions,
 } from "./types"
-import type { DataTableRow } from "./table-types"
+import type { DataTableColumnDef, DataTableRow } from "./table-types"
 
 type CoreTableState = Partial<TableState<DataTableFeatures>>
 type CoreStoreState = TableState<DataTableFeatures>
@@ -75,6 +84,11 @@ const selectNothing = () => null
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100]
 const NO_FILTER_FNS = {}
+// An empty visibility state: every column is shown.
+const NO_VISIBILITY: Record<string, boolean> = {}
+// Lets every row of a detail-panel table expand. One function for all renders:
+// the rows redraw when `getRowCanExpand` changes.
+const EVERY_ROW_CAN_EXPAND = () => true
 
 /**
  * Core hook. Wraps `useTable` with MRT-flavoured defaults (row models,
@@ -165,6 +179,7 @@ export function useDataTable<TData extends RowData>(
     layoutMode = "semantic",
     enableColumnAutosize: enableColumnAutosizeProp,
     enableRowOrdering: enableRowOrderingOption = false,
+    enableTreeGuides = false,
     enableRowPinning = false,
     enableRowNumbers = false,
     rowNumberMode = "static",
@@ -288,7 +303,14 @@ export function useDataTable<TData extends RowData>(
     (!!renderDetailPanel || !!tableOptions.getSubRows || enableGrouping)
   // An expand column is needed for tree sub-rows or detail panels (grouped
   // rows carry their own chevron in the grouping cell).
-  const needsExpandColumn = !!renderDetailPanel || !!tableOptions.getSubRows
+  // "inline" puts the chevron of a tree row in the first data column instead
+  // of a column of its own. A table with a detail panel keeps its column.
+  const isExpanderInline =
+    positionExpandColumn === "inline" &&
+    !!tableOptions.getSubRows &&
+    !renderDetailPanel
+  const needsExpandColumn =
+    (!!renderDetailPanel || !!tableOptions.getSubRows) && !isExpanderInline
 
   // Loading affordances: each can be forced on/off, else derived from the
   // loading/saving flags (progress bar for either; skeletons + overlay only
@@ -544,8 +566,11 @@ export function useDataTable<TData extends RowData>(
       enableColumnPinning,
       enableColumnVirtualization,
       columnFilterDisplayMode,
+      // Makes room for the expand-all button in the tree column's header.
+      isExpanderInline,
     }),
     [
+      isExpanderInline,
       enableColumnActions,
       enableColumnOrdering,
       enableGrouping,
@@ -567,25 +592,82 @@ export function useDataTable<TData extends RowData>(
   // keeps it and the SSR and client size vars match — a mutation in a memo/effect
   // is dead-code-eliminated on the client and desyncs hydration.
   const baseColumnSize = tableOptions.defaultColumn?.size ?? 150
-  const sizedColumns = React.useMemo(
-    () =>
-      resolvedColumns.map((def) => {
-        if (!isDataColumnDef(def)) return def
-        const minSize = Math.max(
-          def.minSize ?? 0,
-          getColumnDefMinWidth(def, headerControlsOptions)
-        )
-        const size =
-          def.size != null
-            ? def.size
-            : Math.max(
-                baseColumnSize,
-                getColumnDefPreferredWidth(def, headerControlsOptions)
-              )
-        return { ...def, minSize, size }
-      }),
-    [resolvedColumns, headerControlsOptions, baseColumnSize]
+  const baseMinSize = tableOptions.defaultColumn?.minSize ?? 0
+  // With the inline chevron, the tree column is the first visible data column
+  // of the column order, and its header holds the expand-all button. The defs
+  // below give that one column the room of the button, in its `minSize` and
+  // its default `size`. It follows the table when the order, the visibility
+  // or the grouping make another column the first one. The table is built
+  // from these defs, so its first render starts from the first column of the
+  // defs that is not hidden, and React checks the table's own answer once it
+  // is committed and whenever the table changes (a column order or a grouping
+  // that moves another column first is found then). A table without the inline
+  // chevron has no use for it.
+  // Pinning does not move it: a pinned column is drawn first, but the tree
+  // stays in the column that is first in the order.
+  const visibility =
+    tableOptions.state?.columnVisibility ??
+    initialState?.columnVisibility ??
+    NO_VISIBILITY
+  const [firstRenderTreeColumnId] = React.useState(() =>
+    findFirstDataColumnId(
+      flattenLeafColumns(resolvedColumns)
+        .map(getColumnDefId)
+        .filter((id): id is string => id != null && visibility[id] !== false)
+    )
   )
+  const treeColumnId = useTreeColumnId(
+    tableRef,
+    isExpanderInline,
+    firstRenderTreeColumnId
+  )
+  const sizedColumns = React.useMemo(() => {
+    // Inside a header group only the tree column is sized: the other columns
+    // of a group have no floor of their own.
+    const sizeDef = (
+      def: DataTableColumnDef<TData, unknown>,
+      isGrouped = false
+    ): DataTableColumnDef<TData, unknown> => {
+      const group = (def as { columns?: DataTableColumnDef<TData, unknown>[] })
+        .columns
+      if (Array.isArray(group)) {
+        // A header group keeps its def unless the tree column is inside it.
+        const children = group.map((child) => sizeDef(child, true))
+        return children.some((child, i) => child !== group[i])
+          ? { ...def, columns: children }
+          : def
+      }
+      const isTreeColumn =
+        treeColumnId !== undefined && getColumnDefId(def) === treeColumnId
+      if (!isTreeColumn && (isGrouped || !isDataColumnDef(def))) return def
+      const expandAll = isTreeColumn
+        ? getInlineExpandAllWidth(headerControlsOptions)
+        : 0
+      // The own `minSize` of a def wins over the one of `defaultColumn`, so
+      // the tree column, which always gets one, reads that one itself.
+      const minSize = Math.max(
+        def.minSize ?? (isTreeColumn ? baseMinSize : 0),
+        getColumnDefMinWidth(def, headerControlsOptions) + expandAll
+      )
+      // A column with no data accessor keeps its own default size.
+      if (!isDataColumnDef(def)) return { ...def, minSize }
+      const size =
+        def.size != null
+          ? def.size
+          : Math.max(
+              baseColumnSize,
+              getColumnDefPreferredWidth(def, headerControlsOptions) + expandAll
+            )
+      return { ...def, minSize, size }
+    }
+    return resolvedColumns.map((def) => sizeDef(def))
+  }, [
+    resolvedColumns,
+    headerControlsOptions,
+    baseColumnSize,
+    baseMinSize,
+    treeColumnId,
+  ])
 
   /* eslint-enable react-hooks/preserve-manual-memoization */
 
@@ -645,7 +727,7 @@ export function useDataTable<TData extends RowData>(
       // Detail panels expand arbitrary rows; tree data uses getSubRows' own logic.
       getRowCanExpand:
         tableOptions.getRowCanExpand ??
-        (renderDetailPanel ? () => true : undefined),
+        (renderDetailPanel ? EVERY_ROW_CAN_EXPAND : undefined),
     },
     selectState
   )
@@ -771,23 +853,39 @@ export function useDataTable<TData extends RowData>(
         return value == null ? "" : String(value)
       })
       const headerText = getColumnLabel(column)
+      // The tree column holds the indentation of each row (and its inline
+      // chevron) and the expand-all button.
+      const isTreeColumn =
+        !!table.options.getSubRows && columnId === getFirstDataColumnId(table)
+      const remPx = isTreeColumn
+        ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+        : 0
+      const valueInsets = isTreeColumn
+        ? rows.map(
+            (row) =>
+              getTreeCellInsetRem(row.depth, rowHasInlineExpander(table, row)) *
+              remPx
+          )
+        : undefined
 
       // Reserve room beside the label for the header affordances that actually
       // render (sort indicator, drag grip, column-actions trigger, popover
       // filter button). Shared with the per-column minSize floor below so
       // measurement and the floor can never disagree — see helpers/header-controls.
-      const extraWidth = getHeaderControlsWidth(column, headerControlsOptions)
+      const extraWidth =
+        getHeaderControlsWidth(column, headerControlsOptions) +
+        (isTreeColumn ? getInlineExpandAllWidth(headerControlsOptions) : 0)
 
       const width = measureColumnWidth(values, headerText, {
         font,
         padding,
         extraWidth,
+        valueInsets,
       })
 
       // Respect any per-column size bounds from the column def.
-      const { minSize, maxSize } = column.columnDef
-      let clamped = width
-      if (typeof minSize === "number") clamped = Math.max(clamped, minSize)
+      const { maxSize } = column.columnDef
+      let clamped = Math.max(width, column.columnDef.minSize ?? 0)
       if (typeof maxSize === "number") clamped = Math.min(clamped, maxSize)
 
       table.setColumnSizing((prev) => ({ ...prev, [columnId]: clamped }))
@@ -875,6 +973,8 @@ export function useDataTable<TData extends RowData>(
     autoSizeAllColumns,
     enableRowOrdering,
     getRowCanDrag,
+    enableTreeGuides,
+    isExpanderInline,
     enableRowPinning,
     enableRowNumbers,
     rowNumberMode,

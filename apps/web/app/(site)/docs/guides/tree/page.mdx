@@ -29,6 +29,28 @@ return <DataTable table={table} />
 Use `row.depth` inside a cell renderer to indent child rows so the hierarchy reads clearly.
 </Callout>
 
+## Chevron inside the first column
+
+By default a tree has an expand column. Set `positionExpandColumn: "inline"` to put each row's chevron inside the first data column instead, after the indentation, with the expand-all button before the column's title. A row with no children leaves the chevron's place empty, so the names line up. A table with a detail panel keeps its expand column. The first data column is the first one that is visible in the column order, so it can change with a column order, the visibility or the grouping; the expand-all button and the room it needs move with it. A pinned column is drawn first, but the tree stays in the column that is first in the order.
+
+Set `enableTreeGuides: true` to draw a vertical guide line for each level of depth. It works with or without the inline chevron.
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  getSubRows: (row) => row.subRows,
+  positionExpandColumn: "inline",
+  enableTreeGuides: true,
+  enablePagination: false,
+})
+```
+
+`getRowCanExpand` decides which rows show a chevron. Pass a stable function: a new one draws every row again.
+
+With the chevron inside the first column and keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, like a WAI-ARIA tree grid, except that Left on a closed row or a leaf moves to the previous cell, not to the parent row. The keys swap in right-to-left tables. In every other case the arrows move between cells. The chevron holds `aria-expanded`, in every mode. Enter or F2 on a cell that has one other control presses that control, except a field or a control that acts on a key (a menu button, a drag handle), which gets the focus instead; with several controls the focus moves to the first. They toggle the row only when the chevron is the cell's only control.
+
 ## From a flat list
 
 APIs often return trees as a flat list with parent ids. Build `subRows` once with `useMemo` and pass `getSubRows` as usual.
@@ -49,7 +71,7 @@ Editing works at any depth: `onEditingRowSave` gets the row, and you update the 
 
 ## Expand-all toggle
 
-The expand column's header toggles every row. Hide it with `enableExpandAll: false`.
+The header of the expand column toggles every row; with the chevron inside the first column, the button sits in that column's header. Hide it with `enableExpandAll: false`.
 
 ## Related
 

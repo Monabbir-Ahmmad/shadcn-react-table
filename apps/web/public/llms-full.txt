@@ -3142,6 +3142,28 @@ return <DataTable table={table} />
 
 > **Indentation:** Use `row.depth` inside a cell renderer to indent child rows so the hierarchy reads clearly.
 
+## Chevron inside the first column
+
+By default a tree has an expand column. Set `positionExpandColumn: "inline"` to put each row's chevron inside the first data column instead, after the indentation, with the expand-all button before the column's title. A row with no children leaves the chevron's place empty, so the names line up. A table with a detail panel keeps its expand column. The first data column is the first one that is visible in the column order, so it can change with a column order, the visibility or the grouping; the expand-all button and the room it needs move with it. A pinned column is drawn first, but the tree stays in the column that is first in the order.
+
+Set `enableTreeGuides: true` to draw a vertical guide line for each level of depth. It works with or without the inline chevron.
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  getSubRows: (row) => row.subRows,
+  positionExpandColumn: "inline",
+  enableTreeGuides: true,
+  enablePagination: false,
+})
+```
+
+`getRowCanExpand` decides which rows show a chevron. Pass a stable function: a new one draws every row again.
+
+With the chevron inside the first column and keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, like a WAI-ARIA tree grid, except that Left on a closed row or a leaf moves to the previous cell, not to the parent row. The keys swap in right-to-left tables. In every other case the arrows move between cells. The chevron holds `aria-expanded`, in every mode. Enter or F2 on a cell that has one other control presses that control, except a field or a control that acts on a key (a menu button, a drag handle), which gets the focus instead; with several controls the focus moves to the first. They toggle the row only when the chevron is the cell's only control.
+
 ## From a flat list
 
 APIs often return trees as a flat list with parent ids. Build `subRows` once with `useMemo` and pass `getSubRows` as usual.
@@ -3195,8 +3217,7 @@ function LazySubRowsExample() {
     columns: [{ accessorKey: "name", header: "Folder" }],
     getRowId: (row) => row.id,
     getSubRows: (row) => row.subRows,
-    // Rows can expand before their children are loaded.
-    getRowCanExpand: (row) => row.original.hasChildren,
+    getRowCanExpand: folderCanExpand,
     enablePagination: false,
     state: { expanded },
     onExpandedChange: (updater) => {
@@ -3264,7 +3285,7 @@ function EditingTreeExample() {
 
 ## Expand-all toggle
 
-The expand column's header toggles every row. Hide it with `enableExpandAll: false`.
+The header of the expand column toggles every row; with the chevron inside the first column, the button sits in that column's header. Hide it with `enableExpandAll: false`.
 
 ## Related
 
@@ -7103,6 +7124,7 @@ With `enableKeyboardNavigation` (on by default) the table is an ARIA grid: one T
 | Keys | What they do |
 | --- | --- |
 | Arrow keys | Move between cells (left and right are mirrored in right-to-left tables) |
+| Right / Left arrow (on the tree cell of an inline tree) | Open a closed row, or close an open one, when the key can do so; otherwise they move the focus (mirrored in right-to-left tables) |
 | Home / End | First / last cell in the row |
 | Ctrl + Home / Ctrl + End | First / last cell in the table |
 | Page Up / Page Down | Up / down a screenful of rows |
@@ -7266,7 +7288,8 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `positionToolbarAlertBanner` | `"top" \| "bottom" \| "head-overlay" \| "none"` | `"top"` | Where the row-selection alert banner renders: above the table (`"top"`, default), below it (`"bottom"`), over the header row (`"head-overlay"`, with the select-all checkbox, so selecting rows does not move the table; needs the table head), or nowhere (`"none"`). |
 | `positionToolbarDropZone` | `"top" \| "bottom" \| "both" \| "none"` | `"top"` | Where the group-by drop zone renders (grouping only). Default "top". |
 | `positionActionsColumn` | `"first" \| "last"` | `"last"` | Position of the auto-injected row-actions column. Default "last". |
-| `positionExpandColumn` | `"first" \| "last"` | `"first"` | Position of the auto-injected expand column (tree / detail panel). Default "first". |
+| `positionExpandColumn` | `"first" \| "last" \| "inline"` | `"first"` | Position of the auto-injected expand column (tree / detail panel). Default "first". "inline" adds no column: the chevron of a tree row renders inside the first data column, after the indentation, and the expand-all button before the title of that column. It applies to tree data without a detail panel; with a detail panel, the column stays. |
+| `enableTreeGuides` | `boolean` | `false` | Tree data: draw a vertical guide line per depth level, full row height. With `positionExpandColumn: "inline"` each level is as wide as the chevron slot and its gap; without it, a narrower level. |
 | `selectAllMode` | `"page" \| "all"` | `"page"` | Select-all scope for the header checkbox: the current page ("page", default) or every row ("all"). |
 | `enableSelectAll` | `boolean` | `true` | Show the select-all checkbox in the selection column header. Default true. |
 | `enableTopToolbar` | `boolean` | `true` | Shows the toolbar above the table (title, search, filters, view options). Default `true`. |
@@ -7423,6 +7446,7 @@ table.dataTable.refs.searchInputRef.current?.focus()
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
 | `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
 | `getRowCanDrag` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be dragged, when `enableRowOrdering` is a function. |
+| `enableTreeGuides` | `boolean` |  | Whether tree rows draw a guide line per depth level. |
 | `enableRowPinning` | `boolean` |  | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` |  | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` |  | "static" tracks the current view (page-aware); "original" uses source index. |

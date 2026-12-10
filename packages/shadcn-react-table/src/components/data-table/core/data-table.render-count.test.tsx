@@ -107,6 +107,17 @@ describe("body re-renders", () => {
     expect(renders.count).toBeGreaterThanOrEqual(ROWS * 2)
   })
 
+  it("re-renders no row when a table with a detail panel renders again", () => {
+    const renders = { count: 0 }
+    const renderDetailPanel = () => "detail"
+    const { rerender } = render(
+      <Table renders={renders} renderDetailPanel={renderDetailPanel} />
+    )
+    renders.count = 0
+    rerender(<Table renders={renders} renderDetailPanel={renderDetailPanel} />)
+    expect(renders.count).toBe(0)
+  })
+
   it("calls the latest row click handler from a skipped row", () => {
     const renders = { count: 0 }
     const first = vi.fn()
@@ -143,23 +154,37 @@ describe("body re-renders", () => {
     ).toBe("true")
   })
 
-  it("re-renders the holder for the state it selects", () => {
+  // The first column matters to a tree that draws its chevron in it only.
+  it.each<{ name: string; options: Partial<UseDataTableOptions<Row>> }>([
+    { name: "a table without a tree", options: {} },
+    {
+      name: "a tree with a column of its own for the chevron",
+      options: { getSubRows: () => undefined, positionExpandColumn: "first" },
+    },
+  ])("re-renders the holder for the state it selects: $name", ({ options }) => {
     const renders = { count: 0 }
     const onRender = vi.fn()
+    let table!: DataTableInstance<Row>
+    const onTable = (instance: DataTableInstance<Row>) => (table = instance)
     function Caller({ onRender }: { onRender: (selected: string) => void }) {
-      const table = useDataTable<Row>({
+      const instance = useDataTable<Row>({
         columns: makeColumns(renders),
         data,
         getRowId: (row) => row.id,
         enableRowSelection: true,
         stateSelector: (state) => state.rowSelection,
+        ...options,
       })
-      onRender(Object.keys(table.getState().rowSelection).join())
-      return <DataTable table={table} />
+      onRender(Object.keys(instance.getState().rowSelection).join())
+      onTable(instance)
+      return <DataTable table={instance} />
     }
     render(<Caller onRender={onRender} />)
     const before = onRender.mock.calls.length
     fireEvent.click(screen.getByRole("button", { name: "Name" }))
+    expect(onRender).toHaveBeenCalledTimes(before)
+    act(() => table.getColumn("name")!.toggleVisibility(false))
+    expect(screen.queryByText("name-1")).toBeNull()
     expect(onRender).toHaveBeenCalledTimes(before)
     fireEvent.click(
       screen.getAllByRole("checkbox", { name: /select row/i })[1]!

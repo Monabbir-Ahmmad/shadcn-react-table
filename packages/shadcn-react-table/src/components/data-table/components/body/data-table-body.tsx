@@ -12,11 +12,11 @@ import {
   ALIGN_CELL,
   BODY_CELL_CLASS,
   CELL_PADDING_Y,
-  NON_DATA_COLUMN_IDS,
 } from "../../core/constants"
 import type { DataTableInstance } from "../../core/types"
 import { getPinSide } from "../../helpers/column-pinning"
 import { getHasColumnSpans, getRowColSpans } from "../../helpers/column-spans"
+import { getFirstDataColumnId } from "../../helpers/first-data-column"
 import { getHeaderRowCount } from "../../helpers/grid-rows"
 import { resolveRowHeight } from "../../helpers/resolve-row-height"
 import type {
@@ -40,6 +40,7 @@ import { RowStateHubContext, useRowStateHub } from "./row-state-hub"
 import { getUiState } from "../../core/ui-state"
 import { getCellRenderState, renderBodyCell } from "./render-body-cell"
 import { SkeletonBar, SkeletonRows } from "./skeleton-rows"
+import { TreeCellContent } from "./tree-cell-content"
 import type {
   DataTableCell,
   DataTableColumn,
@@ -191,6 +192,8 @@ export function DataTableBody<TData extends RowData>({
     table.options.enableCellSpanning,
     table.options.groupedColumnMode,
     table.options.keepPinnedRows,
+    // Decides which rows show a chevron.
+    table.options.getRowCanExpand,
     headerRowCount,
     virtualColumns.map((vc) => vc.index).join(),
   ]
@@ -222,9 +225,9 @@ export function DataTableBody<TData extends RowData>({
   // Tree data (getSubRows) indents the first real data column by row depth so
   // the hierarchy is visible (grouped rows self-indent via the group cell).
   const isTreeData = table.options.getSubRows != null
-  const firstDataColumnId = table
-    .getVisibleLeafColumns()
-    .find((c) => !NON_DATA_COLUMN_IDS.has(c.id))?.id
+  // The header uses the same helper to place the expand-all button of the
+  // inline chevron.
+  const firstDataColumnId = getFirstDataColumnId(table)
 
   // Width, pinning and the column-drag offset (see `getColumnDragStyle`);
   // the drag style only applies while column ordering is on.
@@ -270,13 +273,6 @@ export function DataTableBody<TData extends RowData>({
     const align = cell.column.columnDef.meta?.align ?? "left"
     const isAutoHeight = rowHeightValue === "auto"
     const isFixedHeight = typeof rowHeightValue === "number"
-    const treeIndent =
-      isTreeData &&
-      cell.column.id === firstDataColumnId &&
-      !cell.getIsGrouped() &&
-      row.depth > 0
-        ? row.depth
-        : 0
     // `showSkeletons: true` covers existing rows too (e.g. while refetching).
     const content =
       showSkeletons && showSkeletonsOverRows ? (
@@ -291,17 +287,16 @@ export function DataTableBody<TData extends RowData>({
           cellRenderState
         )
       )
-    const indented =
-      treeIndent > 0 ? (
-        <span
-          className="flex items-center"
-          style={{ paddingInlineStart: `${treeIndent}rem` }}
-        >
-          {content}
-        </span>
-      ) : (
-        content
-      )
+    // The tree cell adds the indentation, the guides and the inline chevron.
+    const isTreeCell =
+      isTreeData && cell.column.id === firstDataColumnId && !cell.getIsGrouped()
+    const indented = isTreeCell ? (
+      <TreeCellContent row={row} table={table}>
+        {content}
+      </TreeCellContent>
+    ) : (
+      content
+    )
     // A pinned cell that spans columns sticks by its column on the pinned
     // edge. It draws the pinned divider when its other end is the last column
     // of the pinned group. TanStack keeps a span inside one pinned group.

@@ -5,9 +5,13 @@ export interface MeasureColumnWidthOptions {
   padding: number
   /** Extra space for header affordances (sort icon, actions trigger). Default 0. */
   extraWidth?: number
+  /** Extra space before each value, in px, in the order of `values` (such
+   *  as the indentation of a tree row). */
+  valueInsets?: number[]
   /** Lower bound for the result. Default 0. */
   minWidth?: number
-  /** Upper bound, to stop one long value producing an absurd column. Default 400. */
+  /** Upper bound, to stop one long value producing an absurd column. Default
+   *  400. The deepest inset comes on top of it. */
   maxWidth?: number
 }
 
@@ -43,6 +47,7 @@ export function measureColumnWidth(
     font,
     padding,
     extraWidth = 0,
+    valueInsets,
     minWidth = 0,
     maxWidth = 400,
   } = options
@@ -52,19 +57,22 @@ export function measureColumnWidth(
   if (ctx) {
     ctx.font = font
     contentWidth = ctx.measureText(headerText).width
-    for (const value of values) {
-      const width = ctx.measureText(value).width
+    // Each value takes its inset in addition to its text.
+    values.forEach((value, index) => {
+      const width = ctx.measureText(value).width + (valueInsets?.[index] ?? 0)
       if (width > contentWidth) contentWidth = width
-    }
+    })
   } else {
     // ~8px per character is a coarse fallback for non-browser environments.
-    const longest = values.reduce(
-      (max, v) => (v.length > max ? v.length : max),
-      headerText.length
+    // Each value takes its inset in addition to its text.
+    contentWidth = values.reduce(
+      (max, v, index) =>
+        Math.max(max, v.length * 8 + (valueInsets?.[index] ?? 0)),
+      headerText.length * 8
     )
-    contentWidth = longest * 8
   }
 
   const total = Math.ceil(contentWidth + padding + extraWidth)
-  return Math.max(minWidth, Math.min(maxWidth, total))
+  const deepestInset = valueInsets?.reduce((a, b) => Math.max(a, b), 0) ?? 0
+  return Math.max(minWidth, Math.min(maxWidth + deepestInset, total))
 }

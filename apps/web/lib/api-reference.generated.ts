@@ -869,11 +869,19 @@ export const useDataTableOptions: ApiMember[] = [
   },
   {
     name: "positionExpandColumn",
-    type: '"first" | "last"',
+    type: '"first" | "last" | "inline"',
     required: false,
     default: '"first"',
     description:
-      'Position of the auto-injected expand column (tree / detail panel). Default "first".',
+      'Position of the auto-injected expand column (tree / detail panel). Default "first". "inline" adds no column: the chevron of a tree row renders inside the first data column, after the indentation, and the expand-all button before the title of that column. It applies to tree data without a detail panel; with a detail panel, the column stays.',
+  },
+  {
+    name: "enableTreeGuides",
+    type: "boolean",
+    required: false,
+    default: "false",
+    description:
+      'Tree data: draw a vertical guide line per depth level, full row height. With `positionExpandColumn: "inline"` each level is as wide as the chevron slot and its gap; without it, a narrower level.',
   },
   {
     name: "selectAllMode",
@@ -1385,6 +1393,13 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       "Whether a row can be dragged, when `enableRowOrdering` is a function.",
+  },
+  {
+    name: "enableTreeGuides",
+    type: "boolean",
+    required: true,
+    default: null,
+    description: "Whether tree rows draw a guide line per depth level.",
   },
   {
     name: "enableRowPinning",
