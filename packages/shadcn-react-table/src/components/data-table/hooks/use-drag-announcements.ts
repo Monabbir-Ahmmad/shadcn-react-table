@@ -5,10 +5,9 @@ import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
 
 import type { DataTableInstance } from "../core/types"
-import { canDropRowOn } from "../helpers/can-drop-row"
+import { canDropRowOn, takeRowDrop } from "../helpers/can-drop-row"
 import { getColumnLabel } from "../helpers/column-label"
 import { dt } from "../core/internal"
-import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 
 type RowDragData = { type?: string; tableKey?: string | null; rowId?: string }
 
@@ -22,7 +21,6 @@ export function useDragAnnouncements<TData extends RowData>(
   screenReaderInstructions: ScreenReaderInstructions
 } {
   const { localization } = dt(table)
-  const isRowDragMode = usesRowDragMode(table)
   const lastOver = React.useRef<{ id: string | number; outcome: string }>(
     undefined
   )
@@ -79,7 +77,8 @@ export function useDragAnnouncements<TData extends RowData>(
     }
     // dnd-kit builds the end text after the drop handler has run, when
     // `canDropRow` may answer differently (the row is already moved). The end
-    // text reuses the answer given while the row was over its target.
+    // text says what the drop handler did; when it recorded nothing, it
+    // reuses the answer given while the row was over its target.
     const outcomeOver = (active: Item, over: Item) => {
       const outcome = dropOutcome(active, over)
       lastOver.current = { id: over.id, outcome }
@@ -102,21 +101,34 @@ export function useDragAnnouncements<TData extends RowData>(
               return localization.dragOver(name(active), target(active, over))
           }
         },
-        onDragEnd: ({ active, over }) =>
-          over &&
-          (lastOver.current?.id === over.id
-            ? lastOver.current.outcome
-            : dropOutcome(active, over)) === "drop"
+        onDragEnd: ({ active, over }) => {
+          if (!over) return localization.dragCancel(name(active))
+          const from = active.data.current as RowDragData | undefined
+          const to = (over.data.current ?? {}) as RowDragData
+          const recorded =
+            from?.type === "row" && to.type === "row"
+              ? takeRowDrop(table, from.rowId!, to.rowId!)
+              : undefined
+          const outcome =
+            recorded !== undefined
+              ? recorded
+                ? "drop"
+                : "refused"
+              : lastOver.current?.id === over.id
+                ? lastOver.current.outcome
+                : dropOutcome(active, over)
+          return outcome === "drop"
             ? localization.dragEnd(name(active), target(active, over))
-            : localization.dragCancel(name(active)),
+            : localization.dragCancel(name(active))
+        },
         onDragCancel: ({ active }) =>
           localization.dragCancel(label(active.id, active.data.current)),
       },
+      // The drag context's shared instructions describe the handles. Rows
+      // dragged by themselves carry their own (see RowDragDescription).
       screenReaderInstructions: {
-        draggable: isRowDragMode
-          ? localization.dragInstructionsRow
-          : localization.dragInstructions,
+        draggable: localization.dragInstructions,
       },
     }
-  }, [table, localization, isRowDragMode])
+  }, [table, localization])
 }

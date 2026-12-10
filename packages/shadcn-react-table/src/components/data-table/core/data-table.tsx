@@ -19,6 +19,8 @@ import { DataTableRowMotion } from "../components/body/row-motion"
 import {
   DraggedRowTracker,
   RowDragPreview,
+  RowDragDescription,
+  RowDragDescriptionContext,
   RowDraggingFlag,
 } from "../components/body/dnd"
 import {
@@ -259,6 +261,8 @@ function DataTableRoot<TData extends RowData>({
   // context (rows can then move between tables) instead of having its own.
   const dndScope = useDndScope()
   const dndKey = React.useId()
+  // The screen-reader instructions of rows dragged by themselves.
+  const rowDragDescriptionId = React.useId()
   const isDropTarget = useIsDropTarget(dndScope ? dndKey : null)
   const dndEntry = {
     table: table as unknown as DataTableInstance<never>,
@@ -422,6 +426,12 @@ function DataTableRoot<TData extends RowData>({
         <RowDraggingFlag
           tableKey={dndScope ? dndKey : null}
           flagRef={rowDraggingRef}
+        />
+      )}
+      {isRowDragMode && (
+        <RowDragDescription
+          id={rowDragDescriptionId}
+          text={localization.dragInstructionsRow}
         />
       )}
       {zoneTop.present && (
@@ -715,21 +725,25 @@ function DataTableRoot<TData extends RowData>({
             <PaginationRegion table={table} config={dt(table)} />
           )}
 
-        <DndKeyContext.Provider value={dndScope ? dndKey : null}>
-          {dndScope ? (
-            dndContent
-          ) : (
-            <DndContext
-              sensors={sensors}
-              accessibility={accessibility}
-              collisionDetection={collisionDetection}
-              onDragEnd={handleDragEnd}
-            >
-              {dndContent}
-              {isRowDragMode && <RowDragPreview table={table} />}
-            </DndContext>
-          )}
-        </DndKeyContext.Provider>
+        <RowDragDescriptionContext.Provider
+          value={isRowDragMode ? rowDragDescriptionId : null}
+        >
+          <DndKeyContext.Provider value={dndScope ? dndKey : null}>
+            {dndScope ? (
+              dndContent
+            ) : (
+              <DndContext
+                sensors={sensors}
+                accessibility={accessibility}
+                collisionDetection={collisionDetection}
+                onDragEnd={handleDragEnd}
+              >
+                {dndContent}
+                {isRowDragMode && <RowDragPreview table={table} />}
+              </DndContext>
+            )}
+          </DndKeyContext.Provider>
+        </RowDragDescriptionContext.Provider>
 
         {positionToolbarAlertBanner === "bottom" && (
           <AlertBannerRegion table={table} config={dt(table)} />

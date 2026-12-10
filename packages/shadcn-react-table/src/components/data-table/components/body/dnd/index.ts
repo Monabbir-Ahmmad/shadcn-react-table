@@ -8,3 +8,7 @@ export { DataTableBodyRow } from "./body-row"
 export { DraggedRowTracker } from "./dragged-row-tracker"
 export { RowDraggingFlag } from "./row-dragging-flag"
 export { RowDragPreview } from "./row-drag-preview"
+export {
+  RowDragDescription,
+  RowDragDescriptionContext,
+} from "./row-drag-description"

@@ -11,7 +11,7 @@ export interface MeasureColumnWidthOptions {
   /** Lower bound for the result. Default 0. */
   minWidth?: number
   /** Upper bound, to stop one long value producing an absurd column. Default
-   *  400. The deepest inset comes on top of it. */
+   *  400. Each value's inset comes on top of it. */
   maxWidth?: number
 }
 
@@ -52,27 +52,20 @@ export function measureColumnWidth(
     maxWidth = 400,
   } = options
   const ctx = getContext()
+  const measure = ctx
+    ? (text: string) => ctx.measureText(text).width
+    : // ~8px per character is a coarse fallback for non-browser environments.
+      (text: string) => text.length * 8
+  if (ctx) ctx.font = font
 
-  let contentWidth: number
-  if (ctx) {
-    ctx.font = font
-    contentWidth = ctx.measureText(headerText).width
-    // Each value takes its inset in addition to its text.
-    values.forEach((value, index) => {
-      const width = ctx.measureText(value).width + (valueInsets?.[index] ?? 0)
-      if (width > contentWidth) contentWidth = width
-    })
-  } else {
-    // ~8px per character is a coarse fallback for non-browser environments.
-    // Each value takes its inset in addition to its text.
-    contentWidth = values.reduce(
-      (max, v, index) =>
-        Math.max(max, v.length * 8 + (valueInsets?.[index] ?? 0)),
-      headerText.length * 8
-    )
-  }
-
-  const total = Math.ceil(contentWidth + padding + extraWidth)
-  const deepestInset = valueInsets?.reduce((a, b) => Math.max(a, b), 0) ?? 0
-  return Math.max(minWidth, Math.min(maxWidth + deepestInset, total))
+  // The cap applies to each value's own width; its inset (a tree row's
+  // indentation) comes on top, so a deep row with a short name does not
+  // lift the cap for a long name at the top level.
+  const capped = (text: string) =>
+    Math.min(maxWidth, measure(text) + padding + extraWidth)
+  let width = capped(headerText)
+  values.forEach((value, index) => {
+    width = Math.max(width, capped(value) + (valueInsets?.[index] ?? 0))
+  })
+  return Math.max(minWidth, Math.ceil(width))
 }

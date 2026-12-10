@@ -402,9 +402,11 @@ export function useGridNavigation<T extends HTMLElement>({
     const maxCol = colCount() - 1
     if (maxRow < 0 || maxCol < 0) return
 
-    // Like the keys of a WAI-ARIA treegrid, the arrow keys open and close a tree row
-    // from its tree cell: forward opens a closed row, and back closes an open
-    // one. Otherwise they move the focus.
+    // Like the keys of a WAI-ARIA treegrid, the arrow keys open and close a
+    // tree row from its tree cell: forward opens a closed row, and back closes
+    // an open one. Otherwise they move the focus. Only from the cell itself
+    // or its chevron: from another control of the cell (a link of a custom
+    // `cell`) the arrows move the focus, as from any other cell.
     const sideways = event.key === "ArrowRight" || event.key === "ArrowLeft"
     const hasModifier =
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
@@ -412,6 +414,7 @@ export function useGridNavigation<T extends HTMLElement>({
       sideways &&
       !hasModifier &&
       current &&
+      (active === current || active?.matches(TREE_TOGGLE)) &&
       controlsOf(root, current).find((control) => control.matches(TREE_TOGGLE))
     if (toggle) {
       const forward = (event.key === "ArrowRight") !== rtl

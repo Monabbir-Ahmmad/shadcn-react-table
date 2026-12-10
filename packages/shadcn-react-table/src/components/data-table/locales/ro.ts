@@ -173,5 +173,5 @@ export const dataTableLocalizationRo: DataTableLocalization = {
   resetFilters: "Resetează", // needs review
   dragInstructionsRow:
     "Pentru a ridica un rând, focalizați una dintre celulele sale și apăsați bara de spațiu. În timpul tragerii, folosiți săgețile sus și jos pentru a-l muta. Apăsați din nou bara de spațiu pentru a-l lăsa sau Escape pentru a anula.", // needs review
-  dragOverRefused: (label, over) => `${label} nu poate fi plasat pe ${over}.`, // needs review
+  dragOverRefused: (label, over) => `${label} nu poate fi plasată pe ${over}.`, // needs review
 }

@@ -12,7 +12,7 @@ import type { RowData } from "@tanstack/react-table"
 import type { DataTableInstance } from "../core/types"
 import { dt } from "../core/internal"
 import { useTableSensors } from "./use-table-sensors"
-import { canDropRowOn } from "../helpers/can-drop-row"
+import { canDropRowOn, recordRowDrop } from "../helpers/can-drop-row"
 import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
 
@@ -80,7 +80,11 @@ export function useTableDnd<TData extends RowData>(
       // to move it out of the table). A drop that `canDropRow` refuses is
       // reported apart, and moves nothing.
       if (to.type !== "row" || from.rowId === to.rowId) return
-      if (!canDropRowOn(table, from.rowId!, to.rowId!)) {
+      // The screen-reader text says what was done here, before the callbacks
+      // can change what `canDropRow` answers.
+      const dropped = canDropRowOn(table, from.rowId!, to.rowId!)
+      recordRowDrop(table, from.rowId!, to.rowId!, dropped)
+      if (!dropped) {
         onRowDropRefused?.(from.rowId!, to.rowId!)
         return
       }
