@@ -15,7 +15,6 @@ import {
 } from "@workspace/ui/components/select"
 import { cn } from "@workspace/ui/lib/utils"
 
-import styles from "@/style-kits/styles.json"
 import type { IconLibrary } from "@/components/examples/icon-sets"
 import { SectionLabel } from "@/components/home/section-label"
 import { frameTheme, STYLE_DEFAULT, type FrameChoice } from "@/lib/frame-theme"
@@ -26,11 +25,11 @@ import {
   ICON_LIBS,
   RADII,
 } from "@/lib/theme-presets"
+import { STYLES, type StyleName } from "@/lib/site-styles"
 import { DEFAULT_PREFS, readPrefs } from "@/lib/theme-store"
 import { isFromFrame, type ToFrame } from "@/lib/style-frame-protocol"
 
-const STYLES: { name: string; label: string }[] = styles
-const FIRST_STYLE = STYLES[0]?.name ?? "vega"
+const FIRST_STYLE: string = STYLES[0].name
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
 
 /** What sets each style apart, read from its components. */
@@ -40,8 +39,10 @@ const NOTES: Record<string, string> = {
   maia: "Soft, rounded, roomy",
   lyra: "Boxy and sharp, small type",
   mira: "Dense, for busy screens",
+  luma: "Filled fields, soft shadows",
   sera: "Sharp, editorial, uppercase",
-}
+  rhea: "Luma's softness, compact",
+} satisfies Record<StyleName, string>
 
 /** The width the frame's table needs to fit without scrolling sideways. */
 const FRAME_WIDTH = 920

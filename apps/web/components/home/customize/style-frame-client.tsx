@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic"
 import * as React from "react"
 
+import { setStyleClass } from "@/lib/apply-style"
+import type { StyleName } from "@/lib/site-styles"
 import { themeVars } from "@/lib/theme-presets"
 import {
   isToFrame,
@@ -10,44 +12,20 @@ import {
   type FromFrame,
 } from "@/lib/style-frame-protocol"
 
-const LOADING = () => <div className="h-[420px]" />
+const Table = dynamic(() => import("./frame-table"), {
+  ssr: false,
+  loading: () => <div className="h-[420px]" />,
+})
 
-// One dynamic import per style, so a frame downloads only its own style.
-const TABLES: Record<
-  string,
-  React.ComponentType<{ icons: "lucide" | "remix" }>
-> = {
-  vega: dynamic(() => import("@/generated/style-tables/vega/frame-table"), {
-    ssr: false,
-    loading: LOADING,
-  }),
-  nova: dynamic(() => import("@/generated/style-tables/nova/frame-table"), {
-    ssr: false,
-    loading: LOADING,
-  }),
-  maia: dynamic(() => import("@/generated/style-tables/maia/frame-table"), {
-    ssr: false,
-    loading: LOADING,
-  }),
-  lyra: dynamic(() => import("@/generated/style-tables/lyra/frame-table"), {
-    ssr: false,
-    loading: LOADING,
-  }),
-  mira: dynamic(() => import("@/generated/style-tables/mira/frame-table"), {
-    ssr: false,
-    loading: LOADING,
-  }),
-  sera: dynamic(() => import("@/generated/style-tables/sera/frame-table"), {
-    ssr: false,
-    loading: LOADING,
-  }),
-}
-
-/** Renders one style's table and follows the theme the home page sends. */
-export function StyleFrameClient({ style }: { style: string }) {
-  const Table = TABLES[style]
+/** Renders the table in one style and follows the theme the home page sends. */
+export function StyleFrameClient({ style }: { style: StyleName }) {
   const [icons, setIcons] = React.useState<FrameTheme["icons"]>("lucide")
   const rootRef = React.useRef<HTMLDivElement>(null)
+
+  // The page links the style's sheet; the class makes its rules apply.
+  React.useLayoutEffect(() => {
+    setStyleClass(style)
+  }, [style])
 
   React.useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -82,7 +60,6 @@ export function StyleFrameClient({ style }: { style: string }) {
     return () => observer.disconnect()
   }, [])
 
-  if (!Table) return null
   return (
     <div
       ref={rootRef}

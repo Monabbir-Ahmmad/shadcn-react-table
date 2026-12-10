@@ -5,9 +5,11 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "lint": "eslint",
+    "lint": "node scripts/ui-check.mjs && eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "ui:add": "node scripts/ui-add.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -32,7 +34,8 @@
     "eslint": "^9.39.5",
     "shadcn": "^4.23.0",
     "tailwindcss": "^4.3.3",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
