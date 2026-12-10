@@ -75,6 +75,9 @@ export interface UseGridNavigationOptions<T extends HTMLElement> {
   scrollToCell: (cell: GridCell) => void
   /** Right-to-left: ArrowLeft moves to the next column, ArrowRight back. */
   rtl?: boolean
+  /** Whether a row of this grid is being dragged by the row itself. The keys
+   *  then belong to the drag, whatever the focus is on. */
+  isRowDragging?: () => boolean
 }
 
 // A cell that spans columns sits at its first column. `data-cell-span` holds
@@ -141,6 +144,7 @@ export function useGridNavigation<T extends HTMLElement>({
   colCount,
   scrollToCell,
   rtl = false,
+  isRowDragging,
 }: UseGridNavigationOptions<T>) {
   const activeCellRef = React.useRef<GridCell>({ row: 0, col: 0 })
   const pendingFrameRef = React.useRef<number | null>(null)
@@ -365,6 +369,9 @@ export function useGridNavigation<T extends HTMLElement>({
     // A drag handle that picked its row up keeps every key: the keyboard
     // sensor moves the row with the arrows and listens after the grid.
     if (active?.closest(DRAGGING)) return
+    // So does a row dragged by itself, with the keyboard, the mouse or a
+    // touch, while the focus is in the row or on another cell.
+    if (isRowDragging?.()) return
 
     if (!NAV_KEYS.has(event.key)) {
       // Ignore a cell of a nested grid.

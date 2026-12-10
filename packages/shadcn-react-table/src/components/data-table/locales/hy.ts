@@ -170,4 +170,8 @@ export const dataTableLocalizationHy: DataTableLocalization = {
   noResultsFound: "Արդյունքներ չեն գտնվել",
   facetFilterAny: "Ցանկացած", // needs review
   resetFilters: "Վերակայել", // needs review
+  dragInstructionsRow:
+    "Տողը վերցնելու համար կենտրոնացեք նրա բջիջներից մեկի վրա և սեղմեք բացատը։ Քարշ տալիս օգտագործեք վերև և ներքև սլաքները՝ այն տեղափոխելու համար։ Բաց թողնելու համար կրկին սեղմեք բացատը, չեղարկելու համար՝ Escape։", // needs review
+  dragOverRefused: (label, over) =>
+    `${label}՝ հնարավոր չէ տեղադրել հետևյալի վրա՝ ${over}։`, // needs review
 }

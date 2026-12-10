@@ -62,8 +62,10 @@
   "loadingMore": "Se încarcă mai multe…",
   "dragStart": "Ridicat: {label}.",
   "dragOver": "{label} este deasupra {over}.",
+  "dragOverRefused": "{label} nu poate fi plasat pe {over}.",
   "dragEnd": "Plasat pe {over}: {label}.",
   "dragCancel": "Tragerea a fost anulată. Plasat: {label}.",
   "dragInstructions": "Pentru a ridica un element, apasă Spațiu sau Enter. În timpul tragerii, folosește tastele săgeți pentru a-l muta. Apasă din nou Spațiu sau Enter pentru a-l plasa sau apasă Escape pentru a anula.",
+  "dragInstructionsRow": "Pentru a ridica un rând, focalizați una dintre celulele sale și apăsați bara de spațiu. În timpul tragerii, folosiți săgețile sus și jos pentru a-l muta. Apăsați din nou bara de spațiu pentru a-l lăsa sau Escape pentru a anula.",
   "dragRowLabel": "Linia {position}"
 }

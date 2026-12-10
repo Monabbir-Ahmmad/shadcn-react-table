@@ -170,4 +170,7 @@ export const dataTableLocalizationFa: DataTableLocalization = {
   noResultsFound: "موردی یافت نشد.",
   facetFilterAny: "همه", // needs review
   resetFilters: "بازنشانی", // needs review
+  dragInstructionsRow:
+    "برای برداشتن یک ردیف، روی یکی از سلول‌های آن تمرکز کنید و فاصله را فشار دهید. هنگام کشیدن، با کلیدهای جهت بالا و پایین آن را جابه‌جا کنید. برای رها کردن دوباره فاصله را فشار دهید یا برای لغو، Escape را بزنید.", // needs review
+  dragOverRefused: (label, over) => `${label} را نمی‌توان روی ${over} رها کرد.`, // needs review
 }

@@ -170,4 +170,7 @@ export const dataTableLocalizationZhHans: DataTableLocalization = {
   noResultsFound: "未找到结果",
   facetFilterAny: "全部", // needs review
   resetFilters: "重置", // needs review
+  dragInstructionsRow:
+    "要拿起一行，请聚焦其中一个单元格并按空格键。拖动时，使用上下方向键移动该行。再次按空格键放下，或按 Escape 键取消。", // needs review
+  dragOverRefused: (label, over) => `${label} 无法放置到 ${over}。`, // needs review
 }

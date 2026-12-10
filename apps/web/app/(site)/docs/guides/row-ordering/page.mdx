@@ -40,6 +40,49 @@ return <DataTable table={table} />
 enableRowOrdering: (row) => !row.original.locked,
 ```
 
+## Dragging from the row
+
+With `rowDragMode: "row"` there is no handle column: the row itself is dragged. The other rows stay in place and a preview follows the pointer. The mode also applies to `enableRowDragging`.
+
+- **Mouse:** press on the row and drag. The row shows a grab cursor, also when it is clickable. A press on a button, link or field of the row keeps its own behavior.
+- **Touch (experimental):** press and hold the row, then drag. This is tested with synthetic touch events only, not yet on real devices, where a long press can also start a text selection.
+- **Keyboard:** Space on a cell picks the row up, but only when `enableKeyboardNavigation` is on. Without it, a table in row mode has no keyboard way to move a row.
+
+Known limits:
+
+- The screen-reader instructions are set on the row, not on each cell. Whether a screen reader reads them while a cell has the focus is not tested yet.
+- Do not change `rowDragMode` while a row is being dragged. The drag goes on, but the arrow keys then also move the grid focus.
+
+The mouse also cannot select text in a row, because a press there starts a drag. Mark the content that must stay selectable with `data-no-row-drag`:
+
+```tsx
+{
+  accessorKey: "notes",
+  header: "Notes",
+  cell: ({ getValue }) => (
+    <span data-no-row-drag>{getValue<string>()}</span>
+  ),
+}
+```
+
+In this mode the row is dropped _onto_ another row, not moved to its place, so `onRowOrderChange` tells you which row it landed on (for example, to put it under that row).
+
+`canDropRow` can refuse a target: the row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`: it calls `onRowDropRefused(activeRowId, overRowId)`, where you can say why nothing moved (a toast, for instance). A screen reader hears that the row cannot be dropped there, then that the drag was cancelled. Both rows are as they are in your data, whatever the sorting and the filters. The function runs while a row is dragged (at least when the row under the pointer changes, to draw its highlight), for the screen reader and when the row is dropped, so keep it quick and free of side effects. Its answer must not change during a drag: the highlight is not drawn again until the pointer moves onto another row. It does not apply to a drop on another table or on a drop zone, and without `enableRowOrdering` every drop on a row of the same table is refused.
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  enableRowOrdering: true,
+  rowDragMode: "row",
+  canDropRow: (row, target) => target.original.kind === "folder",
+  onRowOrderChange: (activeRowId, overRowId) => {
+    // Move the row under `overRowId`.
+  },
+})
+```
+
 ## With virtualization
 
 Row ordering works with `enableRowVirtualization`. Drag a row toward the top or bottom edge of the table and it scrolls; the dragged row stays rendered while it moves past the rendered window, so you can drop it anywhere in a long list.

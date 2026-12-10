@@ -171,4 +171,8 @@ export const dataTableLocalizationJa: DataTableLocalization = {
   noResultsFound: "結果なし",
   facetFilterAny: "すべて", // needs review
   resetFilters: "リセット", // needs review
+  dragInstructionsRow:
+    "行をつかむには、そのセルのいずれかにフォーカスを移してスペースキーを押します。ドラッグ中は上下の矢印キーで移動できます。もう一度スペースキーを押すと置き、Escape キーを押すとキャンセルします。", // needs review
+  dragOverRefused: (label, over) =>
+    `${label} を ${over} にドロップすることはできません。`, // needs review
 }

@@ -1,6 +1,10 @@
 "use client"
 
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  type SortingStrategy,
+} from "@dnd-kit/sortable"
 import { type RowData } from "@tanstack/react-table"
 import type { Virtualizer } from "@tanstack/react-virtual"
 import * as React from "react"
@@ -17,6 +21,8 @@ import type { DataTableInstance } from "../../core/types"
 import { getPinSide } from "../../helpers/column-pinning"
 import { getHasColumnSpans, getRowColSpans } from "../../helpers/column-spans"
 import { getFirstDataColumnId } from "../../helpers/first-data-column"
+import { usesRowDragMode } from "../../helpers/uses-row-drag-mode"
+import { canDropRowOn } from "../../helpers/can-drop-row"
 import { getHeaderRowCount } from "../../helpers/grid-rows"
 import { resolveRowHeight } from "../../helpers/resolve-row-height"
 import type {
@@ -68,6 +74,12 @@ interface CellSpan<TData extends RowData> {
   key?: string
 }
 
+// In row mode a row is dropped onto another row, not between two rows. The
+// default sorting strategy would slide the rows between the dragged row and
+// the target out of the way, but the drop target is found from where the
+// rows really are.
+const keepRowsInPlace: SortingStrategy = () => null
+
 // Table-instance members scoped to single rows (handled by `rowDeps`), event
 // handlers (read through a ref), and the refs object (new every render).
 const ROW_SCOPED_KEYS = new Set([
@@ -79,6 +91,9 @@ const ROW_SCOPED_KEYS = new Set([
   "onRowDoubleClick",
   "onCellClick",
   "onCellDoubleClick",
+  // Read live while a row is dragged, so a new function does not draw the
+  // rows again.
+  "canDropRow",
   "refs",
   // Rows take their padding from a CSS variable on the table root.
   "density",
@@ -553,10 +568,22 @@ export function DataTableBody<TData extends RowData>({
   )
 
   const rowDnd = !!(enableRowOrdering || enableRowDragging)
+  // Whether rows are dragged by themselves, with no handle column.
+  const dragFromRow = usesRowDragMode(table)
+  // In row mode the other rows stay in place during a drag.
+  const rowSortingStrategy = dragFromRow
+    ? keepRowsInPlace
+    : verticalListSortingStrategy
   const isRowDraggable = (row: DataTableRow<TData>) =>
     rowDnd && !row.getIsPinned() && !row.getIsGrouped()
   // A row that the `enableRowOrdering` function refuses has no handle.
   const canDragRow = (row: DataTableRow<TData>) => getRowCanDrag?.(row) ?? true
+  // Asked by the row under a dragged row, to show whether it may be dropped
+  // there.
+  const canDropOn = dragFromRow
+    ? (draggedRowId: string, targetRowId: string) =>
+        canDropRowOn(table, draggedRowId, targetRowId)
+    : undefined
 
   const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
     const isGrouped = row.getIsGrouped()
@@ -569,6 +596,8 @@ export function DataTableBody<TData extends RowData>({
           row={row}
           draggable={isRowDraggable(row)}
           canDrag={canDragRow(row)}
+          dragFromRow={dragFromRow}
+          canDropOn={canDropOn}
         >
           {renderCells(row, rowIndex)}
         </DataTableBodyRow>
@@ -712,6 +741,8 @@ export function DataTableBody<TData extends RowData>({
                         row={item.row}
                         draggable={isRowDraggable(item.row)}
                         canDrag={canDragRow(item.row)}
+                        dragFromRow={dragFromRow}
+                        canDropOn={canDropOn}
                       >
                         {renderCells(item.row, rowIndex)}
                       </DataTableBodyRow>
@@ -726,7 +757,7 @@ export function DataTableBody<TData extends RowData>({
               return (
                 <SortableContext
                   items={sortableIds}
-                  strategy={verticalListSortingStrategy}
+                  strategy={rowSortingStrategy}
                 >
                   {nodes}
                 </SortableContext>
@@ -738,10 +769,7 @@ export function DataTableBody<TData extends RowData>({
         ) : hasRows ? (
           <>
             {!stickyPins && topRows.map((row, i) => renderRow(row, i))}
-            <SortableContext
-              items={sortableIds}
-              strategy={verticalListSortingStrategy}
-            >
+            <SortableContext items={sortableIds} strategy={rowSortingStrategy}>
               {renderCenterRows()}
             </SortableContext>
             {!stickyPins &&

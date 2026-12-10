@@ -62,8 +62,10 @@
   "loadingMore": "더 불러오는 중…",
   "dragStart": "{label}을(를) 집었습니다.",
   "dragOver": "{label}이(가) {over} 위에 있습니다.",
+  "dragOverRefused": "{label}을(를) {over}에 놓을 수 없습니다.",
   "dragEnd": "{label}을(를) {over}에 놓았습니다.",
   "dragCancel": "드래그가 취소되었습니다. {label}을(를) 놓았습니다.",
   "dragInstructions": "항목을 집으려면 스페이스바 또는 Enter 키를 누르세요. 드래그하는 동안 화살표 키로 이동할 수 있습니다. 스페이스바 또는 Enter 키를 다시 누르면 놓고, Esc 키를 누르면 취소합니다.",
+  "dragInstructionsRow": "행을 집으려면 해당 행의 셀 중 하나에 초점을 맞추고 스페이스바를 누르세요. 끄는 동안 위쪽 및 아래쪽 화살표 키로 이동할 수 있습니다. 스페이스바를 다시 누르면 놓고, Escape 키를 누르면 취소합니다.",
   "dragRowLabel": "{position}번째 행"
 }

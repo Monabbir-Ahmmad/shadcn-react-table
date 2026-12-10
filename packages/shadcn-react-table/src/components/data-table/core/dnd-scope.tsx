@@ -3,13 +3,9 @@
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
   closestCenter,
   pointerWithin,
   useDroppable,
-  useSensor,
-  useSensors,
   type Announcements,
   type CollisionDetection,
   type DragEndEvent,
@@ -17,10 +13,12 @@ import {
   type DragStartEvent,
   type ScreenReaderInstructions,
 } from "@dnd-kit/core"
-import { sortableKeyboardCoordinates } from "@dnd-kit/sortable"
 import * as React from "react"
 
 import { toCallerTable } from "../helpers/stable-instance"
+import { useTableSensors } from "../hooks/use-table-sensors"
+import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
+import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { NON_DATA_COLUMN_IDS } from "./constants"
 import { dt } from "./internal"
 import type { DataTableRow } from "./table-types"
@@ -37,6 +35,9 @@ export interface DndScopeEntry {
 
 interface DndScope {
   register: (key: string, entry: DndScopeEntry) => () => void
+  /** A table whose rows are dragged by themselves (`rowDragMode: "row"`)
+   *  asks for the touch hold while it is shown. */
+  requestTouchHold: () => () => void
   /** The table key or drop zone a row from another table is over. */
   overTarget: string | null
 }
@@ -102,8 +103,9 @@ type DragData = {
 const dataOf = (item: { data: { current?: unknown } } | null | undefined) =>
   (item?.data.current ?? {}) as DragData
 
-/** A short label for the dragged row: its first data cell's value. */
-function rowPreview(row: DataTableRow<never> | undefined) {
+/** A short label for the dragged row: its first data cell's value. A table
+ *  that drags its own rows in row mode uses it too. */
+export function rowPreview(row: DataTableRow<never> | undefined) {
   const cell = row
     ?.getVisibleCells()
     .find((c) => !NON_DATA_COLUMN_IDS.has(c.column.id))
@@ -134,10 +136,14 @@ export function DataTableDndProvider({
     }
   }, [])
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  )
+  // The number of shown tables that drag their rows by themselves. The touch
+  // hold is on while there is at least one.
+  const [touchHolds, setTouchHolds] = React.useState(0)
+  const requestTouchHold = React.useCallback(() => {
+    setTouchHolds((count) => count + 1)
+    return () => setTouchHolds((count) => count - 1)
+  }, [])
+  const sensors = useTableSensors(touchHolds > 0)
 
   const entryOf = (item: { data: { current?: unknown } } | null) => {
     const key = dataOf(item).tableKey
@@ -166,7 +172,14 @@ export function DataTableDndProvider({
         data.type === "row" || data.type === "zone" || data.type === "table"
       )
     })
-    const hits = pointerWithin({ ...args, droppableContainers: rowTargets })
+    // In row mode, a row hidden under the sticky header or the pinned rows
+    // is not a drop target. Handle mode does not check this: its rows slide
+    // while they are sorted.
+    const isRowMode = !!entry && usesRowDragMode(entry.table)
+    const hits = (isRowMode ? pointerWithinShownRows : pointerWithin)({
+      ...args,
+      droppableContainers: rowTargets,
+    })
     const rank = (type?: string) =>
       type === "row" ? 0 : type === "zone" ? 1 : 2
     if (hits.length > 0) {
@@ -176,6 +189,10 @@ export function DataTableDndProvider({
           rank(dataOf(byId.get(a.id)).type) - rank(dataOf(byId.get(b.id)).type)
       )
     }
+    // In row mode, a drop with the pointer lands only on the row under the
+    // pointer, not on the closest row. The keyboard has no pointer, so it
+    // still moves from one row to the next.
+    if (isRowMode && args.pointerCoordinates) return []
     return closestCenter({
       ...args,
       droppableContainers: rowTargets.filter((c) => dataOf(c).type !== "table"),
@@ -252,7 +269,9 @@ export function DataTableDndProvider({
   }
 
   return (
-    <DndScopeContext.Provider value={{ register, overTarget }}>
+    <DndScopeContext.Provider
+      value={{ register, requestTouchHold, overTarget }}
+    >
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
@@ -266,18 +285,27 @@ export function DataTableDndProvider({
         }}
       >
         {children}
-        <DragOverlay dropAnimation={null}>
-          {preview != null && (
-            <div
-              data-slot="data-table-drag-preview"
-              className="pointer-events-none max-w-64 truncate rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
-            >
-              {preview}
-            </div>
-          )}
-        </DragOverlay>
+        {/* A table that drags its own rows shows the same overlay. */}
+        <RowDragOverlay label={preview} />
       </DndContext>
     </DndScopeContext.Provider>
+  )
+}
+
+/** The floating preview of a dragged row, which shows `label` (see
+ *  {@link rowPreview}). It shows nothing while no row is dragged. */
+export function RowDragOverlay({ label }: { label: string | null }) {
+  return (
+    <DragOverlay dropAnimation={null}>
+      {label != null && (
+        <div
+          data-slot="data-table-drag-preview"
+          className="pointer-events-none max-w-64 truncate rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
+        >
+          {label}
+        </div>
+      )}
+    </DragOverlay>
   )
 }
 

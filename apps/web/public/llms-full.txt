@@ -2177,6 +2177,49 @@ return <DataTable table={table} />
 enableRowOrdering: (row) => !row.original.locked,
 ```
 
+## Dragging from the row
+
+With `rowDragMode: "row"` there is no handle column: the row itself is dragged. The other rows stay in place and a preview follows the pointer. The mode also applies to `enableRowDragging`.
+
+- **Mouse:** press on the row and drag. The row shows a grab cursor, also when it is clickable. A press on a button, link or field of the row keeps its own behavior.
+- **Touch (experimental):** press and hold the row, then drag. This is tested with synthetic touch events only, not yet on real devices, where a long press can also start a text selection.
+- **Keyboard:** Space on a cell picks the row up, but only when `enableKeyboardNavigation` is on. Without it, a table in row mode has no keyboard way to move a row.
+
+Known limits:
+
+- The screen-reader instructions are set on the row, not on each cell. Whether a screen reader reads them while a cell has the focus is not tested yet.
+- Do not change `rowDragMode` while a row is being dragged. The drag goes on, but the arrow keys then also move the grid focus.
+
+The mouse also cannot select text in a row, because a press there starts a drag. Mark the content that must stay selectable with `data-no-row-drag`:
+
+```tsx
+{
+  accessorKey: "notes",
+  header: "Notes",
+  cell: ({ getValue }) => (
+    <span data-no-row-drag>{getValue<string>()}</span>
+  ),
+}
+```
+
+In this mode the row is dropped _onto_ another row, not moved to its place, so `onRowOrderChange` tells you which row it landed on (for example, to put it under that row).
+
+`canDropRow` can refuse a target: the row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`: it calls `onRowDropRefused(activeRowId, overRowId)`, where you can say why nothing moved (a toast, for instance). A screen reader hears that the row cannot be dropped there, then that the drag was cancelled. Both rows are as they are in your data, whatever the sorting and the filters. The function runs while a row is dragged (at least when the row under the pointer changes, to draw its highlight), for the screen reader and when the row is dropped, so keep it quick and free of side effects. Its answer must not change during a drag: the highlight is not drawn again until the pointer moves onto another row. It does not apply to a drop on another table or on a drop zone, and without `enableRowOrdering` every drop on a row of the same table is refused.
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  enableRowOrdering: true,
+  rowDragMode: "row",
+  canDropRow: (row, target) => target.original.kind === "folder",
+  onRowOrderChange: (activeRowId, overRowId) => {
+    // Move the row under `overRowId`.
+  },
+})
+```
+
 ## With virtualization
 
 Row ordering works with `enableRowVirtualization`. Drag a row toward the top or bottom edge of the table and it scrolls; the dragged row stays rendered while it moves past the rendered window, so you can drop it anywhere in a long list.
@@ -2335,10 +2378,10 @@ function RowDraggingExample() {
 
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
-| `enableRowDragging` | `boolean` | `false` | Adds a drag handle to each row for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false. |
+| `enableRowDragging` | `boolean` | `false` | Adds a drag handle to each row (none with `rowDragMode: "row"`) for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false. |
 | `onRowDragEnd` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> over: RowDropTarget }) => void` |  | Called when a row is dropped on another table or a drop zone in the same `DataTableDndProvider`. Move the row in your data. |
-| `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
-| `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. |
+| `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
+| `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put it under that row, for instance), not moved to its place. |
 
 ## Related
 
@@ -7225,13 +7268,16 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `enableColumnResizing` | `boolean` | `false` | Column resizing via an edge drag handle. |
 | `layoutMode` | `LayoutMode` | `"semantic"` | How the table sizes its columns. `"semantic"` (default) uses the browser's table layout. `"grid"` keeps every column at its size and shares the spare width between the growing columns by weight (see the column's `meta.grow`; the table's own columns never grow), so the table fills its container. `"grid-no-grow"` keeps every column at its size and the table as wide as its columns. |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
-| `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
+| `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
+| `rowDragMode` | `"handle" \| "row"` | `"handle"` | What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row's controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged. |
 | `enableRowPinning` | `boolean` | `false` | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` | `false` | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` | `"static"` | "static" tracks the current view (page-aware); "original" uses source index. |
-| `enableRowDragging` | `boolean` | `false` | Adds a drag handle to each row for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false. |
+| `enableRowDragging` | `boolean` | `false` | Adds a drag handle to each row (none with `rowDragMode: "row"`) for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false. |
 | `onRowDragEnd` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> over: RowDropTarget }) => void` |  | Called when a row is dropped on another table or a drop zone in the same `DataTableDndProvider`. Move the row in your data. |
-| `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. |
+| `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put it under that row, for instance), not moved to its place. |
+| `canDropRow` | `( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean` |  | With `rowDragMode: "row"`, whether `row` may be dropped on `target`. Both rows are as they are in your data, whatever the sorting and the filters. The row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`; it calls `onRowDropRefused`, to tell the user why nothing moved. A screen reader hears that the row cannot be dropped there, then that the drag was cancelled. It does not apply to a drop on another table or on a drop zone, and it is not asked without `enableRowOrdering`, which then refuses every drop on a row of the same table. It runs while a row is dragged (at least when the row under the pointer changes, to draw its highlight), for the screen reader and when the row is dropped. Its answer must not change during a drag: the highlight is not drawn again until the pointer moves onto another row. Keep it quick, without side effects, and never throw. |
+| `onRowDropRefused` | `(activeRowId: string, overRowId: string) => void` |  | Called when a row is dropped on another row of its own table that it may not go on: `canDropRow` refuses it, or `enableRowOrdering` is off. The drop moves nothing and does not call `onRowOrderChange`. Both are row ids, as for `onRowOrderChange`. Not called for a drop on the row itself, on another table or on a drop zone. |
 | `enableGrouping` | `boolean` | `false` | Row grouping (group-by menu + drop-to-group zone + aggregated group rows). |
 | `enableExpanding` | `boolean` |  | Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping or when `renderDetailPanel`/`getSubRows` is provided. |
 | `enableStickyFooter` | `boolean` | `false` | Pin the footer (aggregation/footer cells) to the bottom of the surface. Default false. |
@@ -7444,13 +7490,16 @@ table.dataTable.refs.searchInputRef.current?.focus()
 | `enableColumnResizing` | `boolean` |  | Column resizing via an edge drag handle. |
 | `layoutMode` | `LayoutMode` |  | How the table sizes its columns (see {@link LayoutMode}). |
 | `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
-| `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
+| `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
+| `rowDragMode` | `"handle" \| "row"` |  | What starts a row drag: a handle column, or a press on the row. |
 | `getRowCanDrag` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be dragged, when `enableRowOrdering` is a function. |
 | `enableTreeGuides` | `boolean` |  | Whether tree rows draw a guide line per depth level. |
+| `canDropRow` | `( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean` |  | Whether a dragged row may be dropped on a target row, in row mode. |
 | `enableRowPinning` | `boolean` |  | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` |  | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` |  | "static" tracks the current view (page-aware); "original" uses source index. |
 | `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. |
+| `onRowDropRefused` | `(activeRowId: string, overRowId: string) => void` |  | Called when a row is dropped on a row of its own table that `canDropRow` or `enableRowOrdering` refuses. |
 | `enableGrouping` | `boolean` |  | Row grouping (group-by menu + drop-to-group zone + aggregated group rows). |
 | `enableExpanding` | `boolean` |  | Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping or when `renderDetailPanel`/`getSubRows` is provided. |
 | `enableStickyFooter` | `boolean` |  | Pin the footer (aggregation/footer cells) to the bottom of the surface. Default false. |
@@ -7661,9 +7710,11 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `loadingMore` | `string` | `Loading more…` |  |
 | `dragStart` | `(label: string) => string` | `(label) => `Picked up ${label}.`` |  |
 | `dragOver` | `(label: string, over: string) => string` | `(label, over) => `${label} is over ${over}.`` |  |
+| `dragOverRefused` | `(label: string, over: string) => string` | `(label, over) => `${label} cannot be dropped on ${over}.`` | A row over a row it cannot be dropped on (see `canDropRow`). |
 | `dragEnd` | `(label: string, over: string) => string` | `(label, over) => `${label} was dropped on ${over}.`` |  |
 | `dragCancel` | `(label: string) => string` | `(label) => `Dragging was cancelled. ${label} was dropped.`` |  |
 | `dragInstructions` | `string` | `To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.` |  |
+| `dragInstructionsRow` | `string` | `To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.` | The instructions of a table whose rows are dragged by themselves (`rowDragMode: "row"`), where Enter does not pick a row up. |
 | `dragRowLabel` | `(position: number) => string` | `(position) => `Row ${position.toLocaleString("en")}`` |  |
 
 ---

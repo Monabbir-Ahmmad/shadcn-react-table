@@ -179,9 +179,11 @@ const GAP_KEYS = [
   "loadingMore",
   "dragStart",
   "dragOver",
+  "dragOverRefused",
   "dragEnd",
   "dragCancel",
   "dragInstructions",
+  "dragInstructionsRow",
   "dragRowLabel",
 ]
 

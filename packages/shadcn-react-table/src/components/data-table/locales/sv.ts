@@ -170,4 +170,7 @@ export const dataTableLocalizationSv: DataTableLocalization = {
   noResultsFound: "Inga resultat funna",
   facetFilterAny: "Alla", // needs review
   resetFilters: "Återställ", // needs review
+  dragInstructionsRow:
+    "Om du vill ta upp en rad sätter du fokus på en av dess celler och trycker på mellanslag. Under dragningen flyttar du den med pil upp och pil ned. Tryck på mellanslag igen för att släppa den, eller på Escape för att avbryta.", // needs review
+  dragOverRefused: (label, over) => `${label} kan inte släppas på ${over}.`, // needs review
 }

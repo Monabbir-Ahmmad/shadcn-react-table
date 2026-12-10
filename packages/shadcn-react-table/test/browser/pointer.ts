@@ -62,6 +62,45 @@ export async function dragPointer(
   await nextFrame()
 }
 
+/** A pointer drag that is over before React renders: press, one move and
+ *  release in the same task, as a quick flick does. */
+export async function flickPointer(handle: Element, { dy }: { dy: number }) {
+  const { x, y } = center(handle)
+  const base = {
+    bubbles: true,
+    cancelable: true,
+    pointerId: 1,
+    isPrimary: true,
+    pointerType: "mouse",
+    button: 0,
+  }
+  handle.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      ...base,
+      buttons: 1,
+      clientX: x,
+      clientY: y,
+    })
+  )
+  document.dispatchEvent(
+    new PointerEvent("pointermove", {
+      ...base,
+      buttons: 1,
+      clientX: x,
+      clientY: y + dy,
+    })
+  )
+  document.dispatchEvent(
+    new PointerEvent("pointerup", {
+      ...base,
+      buttons: 0,
+      clientX: x,
+      clientY: y + dy,
+    })
+  )
+  await nextFrame()
+}
+
 /** Resize-handle drag: mousedown on the handle, moves and up on document. */
 export async function dragMouse(
   handle: Element,

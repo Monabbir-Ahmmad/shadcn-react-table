@@ -170,4 +170,7 @@ export const dataTableLocalizationZhHant: DataTableLocalization = {
   noResultsFound: "未找到結果",
   facetFilterAny: "全部", // needs review
   resetFilters: "重設", // needs review
+  dragInstructionsRow:
+    "要拿起一列，請聚焦其中一個儲存格並按空白鍵。拖曳時，使用上下方向鍵移動該列。再次按空白鍵放下，或按 Escape 鍵取消。", // needs review
+  dragOverRefused: (label, over) => `${label} 無法放置到 ${over}。`, // needs review
 }

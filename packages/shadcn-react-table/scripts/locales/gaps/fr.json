@@ -62,8 +62,10 @@
   "loadingMore": "Chargement supplémentaire…",
   "dragStart": "Vous avez saisi {label}.",
   "dragOver": "{label} est au-dessus de {over}.",
+  "dragOverRefused": "{label} ne peut pas être déposée sur {over}.",
   "dragEnd": "Vous avez déposé {label} sur {over}.",
   "dragCancel": "Le glissement a été annulé. Vous avez déposé {label}.",
   "dragInstructions": "Pour saisir un élément, appuyez sur la barre d'espace ou sur Entrée. Pendant le glissement, utilisez les touches fléchées pour le déplacer. Appuyez à nouveau sur la barre d'espace ou sur Entrée pour le déposer, ou sur Échap pour annuler.",
+  "dragInstructionsRow": "Pour saisir une ligne, placez le focus sur l'une de ses cellules et appuyez sur la barre d'espace. Pendant le déplacement, utilisez les flèches haut et bas. Appuyez de nouveau sur la barre d'espace pour la déposer, ou sur Échap pour annuler.",
   "dragRowLabel": "Ligne {position}"
 }

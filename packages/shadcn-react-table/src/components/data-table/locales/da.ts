@@ -170,4 +170,7 @@ export const dataTableLocalizationDa: DataTableLocalization = {
   noResultsFound: "Ingen resultater fundet",
   facetFilterAny: "Alle", // needs review
   resetFilters: "Nulstil", // needs review
+  dragInstructionsRow:
+    "For at samle en række op skal du sætte fokus på en af dens celler og trykke på mellemrum. Mens du trækker, kan du flytte den med pil op og pil ned. Tryk på mellemrum igen for at slippe den, eller tryk på Escape for at annullere.", // needs review
+  dragOverRefused: (label, over) => `${label} kan ikke slippes på ${over}.`, // needs review
 }
