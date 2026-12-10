@@ -21,4 +21,16 @@ describe("migratePrefs", () => {
     for (const radius of RADII)
       expect(migratePrefs({ radius }).radius).toBe(radius)
   })
+
+  it("defaults the style to Maia", () => {
+    expect(migratePrefs({}).style).toBe("maia")
+  })
+
+  it("keeps a known style", () => {
+    expect(migratePrefs({ style: "nova" }).style).toBe("nova")
+  })
+
+  it("drops a style it does not know", () => {
+    expect(migratePrefs({ style: "bogus" as never }).style).toBe("maia")
+  })
 })

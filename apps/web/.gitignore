@@ -1,2 +1,2 @@
-# Per-style table copies (scripts/build-style-tables.mjs)
-/generated/
+# Per-style sheets the style switcher links (scripts/build-styles.mjs)
+/public/styles/

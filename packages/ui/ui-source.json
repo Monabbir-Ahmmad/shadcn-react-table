@@ -1,0 +1,336 @@
+{
+  "repo": "shadcn-ui/ui",
+  "ref": "shadcn@4.23.0",
+  "styles": ["vega", "nova", "maia", "lyra", "mira", "luma", "sera", "rhea"],
+  "components": {
+    "badge": {
+      "hooks": [
+        "cn-badge",
+        "cn-badge-variant-default",
+        "cn-badge-variant-destructive",
+        "cn-badge-variant-ghost",
+        "cn-badge-variant-link",
+        "cn-badge-variant-outline",
+        "cn-badge-variant-secondary"
+      ]
+    },
+    "button": {
+      "hooks": [
+        "cn-button",
+        "cn-button-size-default",
+        "cn-button-size-icon",
+        "cn-button-size-icon-lg",
+        "cn-button-size-icon-sm",
+        "cn-button-size-icon-xs",
+        "cn-button-size-lg",
+        "cn-button-size-sm",
+        "cn-button-size-xs",
+        "cn-button-variant-default",
+        "cn-button-variant-destructive",
+        "cn-button-variant-ghost",
+        "cn-button-variant-link",
+        "cn-button-variant-outline",
+        "cn-button-variant-secondary"
+      ]
+    },
+    "calendar": {
+      "hooks": [
+        "cn-calendar",
+        "cn-calendar-caption",
+        "cn-calendar-caption-label",
+        "cn-calendar-day-button",
+        "cn-calendar-dropdown-root"
+      ]
+    },
+    "card": {
+      "hooks": [
+        "cn-card",
+        "cn-card-action",
+        "cn-card-content",
+        "cn-card-description",
+        "cn-card-footer",
+        "cn-card-header",
+        "cn-card-title"
+      ]
+    },
+    "chart": {
+      "hooks": ["cn-chart", "cn-chart-tooltip"]
+    },
+    "checkbox": {
+      "hooks": ["cn-checkbox", "cn-checkbox-indicator"]
+    },
+    "command": {
+      "hooks": [
+        "cn-command",
+        "cn-command-dialog",
+        "cn-command-empty",
+        "cn-command-group",
+        "cn-command-input",
+        "cn-command-input-group",
+        "cn-command-input-icon",
+        "cn-command-input-wrapper",
+        "cn-command-item",
+        "cn-command-item-indicator",
+        "cn-command-list",
+        "cn-command-separator",
+        "cn-command-shortcut"
+      ]
+    },
+    "context-menu": {
+      "hooks": [
+        "cn-context-menu-checkbox-item",
+        "cn-context-menu-content",
+        "cn-context-menu-item",
+        "cn-context-menu-item-indicator",
+        "cn-context-menu-label",
+        "cn-context-menu-radio-item",
+        "cn-context-menu-separator",
+        "cn-context-menu-shortcut",
+        "cn-context-menu-sub-content",
+        "cn-context-menu-sub-trigger",
+        "cn-context-menu-trigger"
+      ]
+    },
+    "dialog": {
+      "hooks": [
+        "cn-dialog-close",
+        "cn-dialog-content",
+        "cn-dialog-description",
+        "cn-dialog-footer",
+        "cn-dialog-header",
+        "cn-dialog-overlay",
+        "cn-dialog-title"
+      ]
+    },
+    "dropdown-menu": {
+      "hooks": [
+        "cn-dropdown-menu-checkbox-item",
+        "cn-dropdown-menu-content",
+        "cn-dropdown-menu-item",
+        "cn-dropdown-menu-item-indicator",
+        "cn-dropdown-menu-label",
+        "cn-dropdown-menu-radio-item",
+        "cn-dropdown-menu-separator",
+        "cn-dropdown-menu-shortcut",
+        "cn-dropdown-menu-sub-content",
+        "cn-dropdown-menu-sub-trigger"
+      ]
+    },
+    "input": {
+      "hooks": ["cn-input"]
+    },
+    "input-group": {
+      "hooks": [
+        "cn-input-group",
+        "cn-input-group-addon",
+        "cn-input-group-addon-align-block-end",
+        "cn-input-group-addon-align-block-start",
+        "cn-input-group-addon-align-inline-end",
+        "cn-input-group-addon-align-inline-start",
+        "cn-input-group-button",
+        "cn-input-group-button-size-icon-sm",
+        "cn-input-group-button-size-icon-xs",
+        "cn-input-group-button-size-sm",
+        "cn-input-group-button-size-xs",
+        "cn-input-group-input",
+        "cn-input-group-text",
+        "cn-input-group-textarea"
+      ]
+    },
+    "label": {
+      "hooks": ["cn-label"]
+    },
+    "popover": {
+      "hooks": [
+        "cn-popover-content",
+        "cn-popover-description",
+        "cn-popover-header",
+        "cn-popover-title"
+      ]
+    },
+    "select": {
+      "hooks": [
+        "cn-select-content",
+        "cn-select-group",
+        "cn-select-item",
+        "cn-select-item-indicator",
+        "cn-select-item-indicator-icon",
+        "cn-select-label",
+        "cn-select-scroll-down-button",
+        "cn-select-scroll-up-button",
+        "cn-select-separator",
+        "cn-select-trigger",
+        "cn-select-trigger-icon",
+        "cn-select-viewport"
+      ]
+    },
+    "sheet": {
+      "hooks": [
+        "cn-sheet-close",
+        "cn-sheet-content",
+        "cn-sheet-description",
+        "cn-sheet-footer",
+        "cn-sheet-header",
+        "cn-sheet-overlay",
+        "cn-sheet-title"
+      ]
+    },
+    "skeleton": {
+      "hooks": ["cn-skeleton"]
+    },
+    "slider": {
+      "hooks": [
+        "cn-slider",
+        "cn-slider-range",
+        "cn-slider-thumb",
+        "cn-slider-track"
+      ]
+    },
+    "switch": {
+      "hooks": ["cn-switch", "cn-switch-thumb"]
+    },
+    "table": {
+      "hooks": [
+        "cn-table",
+        "cn-table-body",
+        "cn-table-caption",
+        "cn-table-cell",
+        "cn-table-container",
+        "cn-table-footer",
+        "cn-table-head",
+        "cn-table-header",
+        "cn-table-row"
+      ]
+    },
+    "tabs": {
+      "hooks": [
+        "cn-tabs",
+        "cn-tabs-content",
+        "cn-tabs-list",
+        "cn-tabs-list-variant-default",
+        "cn-tabs-list-variant-line",
+        "cn-tabs-trigger"
+      ]
+    },
+    "textarea": {
+      "hooks": ["cn-textarea"]
+    },
+    "toggle": {
+      "hooks": [
+        "cn-toggle",
+        "cn-toggle-size-default",
+        "cn-toggle-size-lg",
+        "cn-toggle-size-sm",
+        "cn-toggle-variant-default",
+        "cn-toggle-variant-outline"
+      ]
+    },
+    "tooltip": {
+      "hooks": ["cn-tooltip-arrow", "cn-tooltip-content"]
+    }
+  },
+  "unstyled": {
+    "luma": [
+      "cn-calendar-caption",
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-input-group-button-size-sm",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ],
+    "lyra": [
+      "cn-calendar-caption",
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-dialog-footer",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ],
+    "maia": [
+      "cn-calendar-caption",
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-input-group-button-size-sm",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ],
+    "mira": [
+      "cn-calendar-caption",
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ],
+    "nova": [
+      "cn-calendar-caption",
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-input-group-button-size-sm",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ],
+    "rhea": [
+      "cn-calendar-caption",
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-input-group-button-size-sm",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ],
+    "sera": [
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-input-group-button-size-sm",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ],
+    "vega": [
+      "cn-calendar-caption",
+      "cn-calendar-day-button",
+      "cn-card-action",
+      "cn-chart",
+      "cn-command-item-indicator",
+      "cn-context-menu-trigger",
+      "cn-input-group-button-size-sm",
+      "cn-select-item-indicator-icon",
+      "cn-select-viewport",
+      "cn-tabs-list-variant-default",
+      "cn-tabs-list-variant-line"
+    ]
+  }
+}

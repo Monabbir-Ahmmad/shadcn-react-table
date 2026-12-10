@@ -20,7 +20,7 @@ export default function FrameLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={htmlFontClassName}
+      className={`${htmlFontClassName} style-maia`}
       style={htmlFontStyle}
     >
       <head>

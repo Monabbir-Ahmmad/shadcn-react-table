@@ -65,13 +65,17 @@ The block follows semver and is versioned with [Changesets](https://github.com/c
 
 ## Adding shadcn/ui components
 
-Run from the **repo root** (not inside `apps/web`):
+Run from the **repo root**:
 
 ```bash
-pnpm dlx shadcn@latest add <component> -c apps/web
+pnpm --filter @workspace/ui ui:add <component>
 ```
 
-Components land in `packages/ui/src/components/` (the `@workspace/ui` package, not `apps/web`). The `apps/web/components.json` `ui` alias is wired to `@workspace/ui/components`, so the shadcn CLI writes there even when targeting the web app. Import with `import { Foo } from "@workspace/ui/components/foo"`.
+Components land in `packages/ui/src/components/` (the `@workspace/ui` package, not `apps/web`). Import with `import { Foo } from "@workspace/ui/components/foo"`.
+
+`ui:add` downloads shadcn's radix-base source at the ref pinned in `packages/ui/ui-source.json` and keeps its `cn-*` **hook classes**, so the docs site can switch shadcn styles live. Each style is a sheet in `packages/ui/src/styles/style-<name>.css` whose rules apply under `.style-<name>` on `<html>`. Maia, the default, is bundled into `globals.css`. Icon placeholders become lucide icons. `ui:add --all` re-syncs every component and the eight sheets.
+
+**Never run `shadcn add` against `packages/ui`.** It bakes one style's classes into the file, and the component then ignores the style switch. `ui:check` (part of `pnpm lint`) reports a file added that way.
 
 shadcn config (both `components.json` files agree): `style: radix-maia`, `baseColor: mist`, `iconLibrary: lucide`, RSC + TSX enabled, CSS variables on. The single source-of-truth stylesheet is `packages/ui/src/styles/globals.css`.
 

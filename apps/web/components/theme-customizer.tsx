@@ -43,14 +43,18 @@ import {
   RADII,
   themeVars,
 } from "@/lib/theme-presets"
+import { applyStyle } from "@/lib/apply-style"
+import { STYLES, type StyleName } from "@/lib/site-styles"
 import { DEFAULT_PREFS, readPrefs, writePrefs } from "@/lib/theme-store"
+
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
 
 function setVars(vars: Record<string, string>) {
   const root = document.documentElement
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
 }
 
-/** The picks that restyle the site through CSS variables. */
+/** The picks that restyle the site: CSS variables and the shadcn style. */
 type Picks = {
   accent: string
   base: string
@@ -58,6 +62,7 @@ type Picks = {
   heading: string
   radius: string
   menuAccent: string
+  style: StyleName
 }
 
 const pickOf = (prefs: typeof DEFAULT_PREFS): Picks => ({
@@ -67,6 +72,7 @@ const pickOf = (prefs: typeof DEFAULT_PREFS): Picks => ({
   heading: prefs.heading,
   radius: prefs.radius,
   menuAccent: prefs.menuAccent,
+  style: prefs.style,
 })
 
 const random = <T,>(list: readonly T[]) =>
@@ -113,6 +119,12 @@ export function ThemeCustomizer({
     writePrefs({ ...picks, icons: iconLibrary })
   }, [mounted, picks, dark, iconLibrary])
 
+  // Before paint, and without the mounted gate: hydration may reset the class
+  // the head script set, and this puts the saved style back at once.
+  React.useLayoutEffect(() => {
+    applyStyle(picks.style, BASE_PATH)
+  }, [picks.style])
+
   const pick = (key: keyof Picks) => (value: string) =>
     setPicks((prev) => ({ ...prev, [key]: value }))
 
@@ -142,6 +154,16 @@ export function ThemeCustomizer({
         </SheetHeader>
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+          <Picker
+            label="Style"
+            value={picks.style}
+            onChange={pick("style")}
+            options={STYLES.map((s) => ({
+              value: s.name,
+              label: s.label,
+              preview: null,
+            }))}
+          />
           <Row label="Mode">
             <div className="grid grid-cols-3 gap-2">
               {MODES.map((m) => (
@@ -257,6 +279,7 @@ export function ThemeCustomizer({
                 heading: random(FONTS).name,
                 radius: random(RADII),
                 menuAccent: random(MENU_ACCENTS).name,
+                style: random(STYLES).name,
               })
               onIconLibraryChange(random(ICON_LIBS).name)
             }}

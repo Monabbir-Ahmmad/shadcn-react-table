@@ -1,10 +1,17 @@
-import styles from "@/style-kits/styles.json"
+import {
+  DEFAULT_STYLE,
+  isStyleName,
+  STYLES,
+  styleSheetHref,
+} from "@/lib/site-styles"
 import { StyleFrameClient } from "@/components/home/customize/style-frame-client"
 
 export const dynamicParams = false
 
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
+
 export function generateStaticParams() {
-  return styles.map((s) => ({ style: s.name }))
+  return STYLES.map((s) => ({ style: s.name }))
 }
 
 export const metadata = { robots: { index: false } }
@@ -15,5 +22,19 @@ export default async function StyleFramePage({
   params: Promise<{ style: string }>
 }) {
   const { style } = await params
-  return <StyleFrameClient style={style} />
+  if (!isStyleName(style)) return null
+  return (
+    <>
+      {/* Maia is bundled; any other style links its sheet. React hoists the
+          link into <head>, where it blocks paint until it has loaded. */}
+      {style !== DEFAULT_STYLE && (
+        <link
+          rel="stylesheet"
+          href={styleSheetHref(style, BASE_PATH)}
+          precedence="default"
+        />
+      )}
+      <StyleFrameClient style={style} />
+    </>
+  )
 }
