@@ -171,4 +171,8 @@ export const dataTableLocalizationFi: DataTableLocalization = {
   noResultsFound: "Ei tuloksia",
   facetFilterAny: "Kaikki", // needs review
   resetFilters: "Nollaa", // needs review
+  dragInstructionsRow:
+    "Poimi rivi kohdistamalla johonkin sen soluista ja painamalla välilyöntiä. Vedon aikana siirrä riviä ylä- ja alanuolinäppäimillä. Pudota rivi painamalla välilyöntiä uudelleen tai peruuta painamalla Escape.", // needs review
+  dragOverRefused: (label, over) =>
+    `Kohdetta ${label} ei voi pudottaa kohteen ${over} päälle.`, // needs review
 }

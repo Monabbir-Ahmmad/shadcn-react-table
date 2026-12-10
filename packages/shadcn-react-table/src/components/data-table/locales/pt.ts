@@ -170,4 +170,8 @@ export const dataTableLocalizationPt: DataTableLocalization = {
   noResultsFound: "Nenhum resultado encontrado",
   facetFilterAny: "Qualquer", // needs review
   resetFilters: "Repor", // needs review
+  dragInstructionsRow:
+    "Para pegar numa linha, foque uma das suas células e prima a barra de espaço. Enquanto arrasta, use as setas para cima e para baixo para a mover. Prima novamente a barra de espaço para a largar ou Escape para cancelar.", // needs review
+  dragOverRefused: (label, over) =>
+    `Não é possível largar ${label} em ${over}.`, // needs review
 }

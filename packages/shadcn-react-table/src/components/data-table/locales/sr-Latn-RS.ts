@@ -170,4 +170,7 @@ export const dataTableLocalizationSrLatnRS: DataTableLocalization = {
   noResultsFound: "Nema rezultata",
   facetFilterAny: "Bilo koji", // needs review
   resetFilters: "Poništi", // needs review
+  dragInstructionsRow:
+    "Da biste podigli red, fokusirajte jednu od njegovih ćelija i pritisnite razmaknicu. Tokom prevlačenja pomerajte ga strelicama gore i dole. Ponovo pritisnite razmaknicu da ga spustite ili Escape da otkažete.", // needs review
+  dragOverRefused: (label, over) => `${label} ne može da se pusti na ${over}.`, // needs review
 }

@@ -380,7 +380,15 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: "false",
     description:
-      "Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.",
+      'Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack\'s `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.',
+  },
+  {
+    name: "rowDragMode",
+    type: '"handle" | "row"',
+    required: false,
+    default: '"handle"',
+    description:
+      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged.',
   },
   {
     name: "enableRowPinning",
@@ -410,7 +418,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: "false",
     description:
-      "Adds a drag handle to each row for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false.",
+      'Adds a drag handle to each row (none with `rowDragMode: "row"`) for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false.',
   },
   {
     name: "onRowDragEnd",
@@ -426,7 +434,23 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called on a row drag-and-drop reorder; the consumer reorders its data.",
+      'Called on a row drag-and-drop reorder; the consumer reorders its data. With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put it under that row, for instance), not moved to its place.',
+  },
+  {
+    name: "canDropRow",
+    type: "( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean",
+    required: false,
+    default: null,
+    description:
+      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. Both rows are as they are in your data, whatever the sorting and the filters. The row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`; it calls `onRowDropRefused`, to tell the user why nothing moved. A screen reader hears that the row cannot be dropped there, then that the drag was cancelled. It does not apply to a drop on another table or on a drop zone, and it is not asked without `enableRowOrdering`, which then refuses every drop on a row of the same table. It runs while a row is dragged (at least when the row under the pointer changes, to draw its highlight), for the screen reader and when the row is dropped. Its answer must not change during a drag: the highlight is not drawn again until the pointer moves onto another row. Keep it quick, without side effects, and never throw.',
+  },
+  {
+    name: "onRowDropRefused",
+    type: "(activeRowId: string, overRowId: string) => void",
+    required: false,
+    default: null,
+    description:
+      "Called when a row is dropped on another row of its own table that it may not go on: `canDropRow` refuses it, or `enableRowOrdering` is off. The drop moves nothing and does not call `onRowOrderChange`. Both are row ids, as for `onRowOrderChange`. Not called for a drop on the row itself, on another table or on a drop zone.",
   },
   {
     name: "enableGrouping",
@@ -1384,7 +1408,15 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description:
-      "Drag-and-drop row reordering (adds a drag-handle column). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.",
+      'Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack\'s `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.',
+  },
+  {
+    name: "rowDragMode",
+    type: '"handle" | "row"',
+    required: true,
+    default: null,
+    description:
+      "What starts a row drag: a handle column, or a press on the row.",
   },
   {
     name: "getRowCanDrag",
@@ -1400,6 +1432,14 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description: "Whether tree rows draw a guide line per depth level.",
+  },
+  {
+    name: "canDropRow",
+    type: "( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean",
+    required: false,
+    default: null,
+    description:
+      "Whether a dragged row may be dropped on a target row, in row mode.",
   },
   {
     name: "enableRowPinning",
@@ -1430,6 +1470,14 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       "Called on a row drag-and-drop reorder; the consumer reorders its data.",
+  },
+  {
+    name: "onRowDropRefused",
+    type: "(activeRowId: string, overRowId: string) => void",
+    required: false,
+    default: null,
+    description:
+      "Called when a row is dropped on a row of its own table that `canDropRow` or `enableRowOrdering` refuses.",
   },
   {
     name: "enableGrouping",
@@ -2893,6 +2941,13 @@ export const localizationKeys: ApiMember[] = [
     description: "",
   },
   {
+    name: "dragOverRefused",
+    type: "(label: string, over: string) => string",
+    required: true,
+    default: "(label, over) => `${label} cannot be dropped on ${over}.`",
+    description: "A row over a row it cannot be dropped on (see `canDropRow`).",
+  },
+  {
     name: "dragEnd",
     type: "(label: string, over: string) => string",
     required: true,
@@ -2913,6 +2968,15 @@ export const localizationKeys: ApiMember[] = [
     default:
       "To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.",
     description: "",
+  },
+  {
+    name: "dragInstructionsRow",
+    type: "string",
+    required: true,
+    default:
+      "To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.",
+    description:
+      'The instructions of a table whose rows are dragged by themselves (`rowDragMode: "row"`), where Enter does not pick a row up.',
   },
   {
     name: "dragRowLabel",

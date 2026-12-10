@@ -172,4 +172,7 @@ export const dataTableLocalizationNe: DataTableLocalization = {
   noResultsFound: "कुनै परिणाम फेला परेन",
   facetFilterAny: "कुनै पनि", // needs review
   resetFilters: "रिसेट", // needs review
+  dragInstructionsRow:
+    "पङ्क्ति उठाउन यसको कुनै एउटा कक्षमा फोकस गर्नुहोस् र स्पेस थिच्नुहोस्। तान्दा माथि र तल तीर कुञ्जीहरूले सार्नुहोस्। छोड्न फेरि स्पेस थिच्नुहोस्, वा रद्द गर्न Escape थिच्नुहोस्।", // needs review
+  dragOverRefused: (label, over) => `${label} ${over} मा छोड्न मिल्दैन।`, // needs review
 }

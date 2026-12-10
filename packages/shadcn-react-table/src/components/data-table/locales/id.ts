@@ -171,4 +171,8 @@ export const dataTableLocalizationId: DataTableLocalization = {
   noResultsFound: "Tidak ada hasil yang ditemukan",
   facetFilterAny: "Semua", // needs review
   resetFilters: "Atur ulang", // needs review
+  dragInstructionsRow:
+    "Untuk mengambil baris, fokuskan salah satu selnya lalu tekan spasi. Saat menyeret, gunakan tombol panah atas dan bawah untuk memindahkannya. Tekan spasi lagi untuk menjatuhkannya, atau tekan Escape untuk membatalkan.", // needs review
+  dragOverRefused: (label, over) =>
+    `${label} tidak dapat dijatuhkan di ${over}.`, // needs review
 }

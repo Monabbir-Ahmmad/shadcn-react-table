@@ -62,8 +62,10 @@
   "loadingMore": "Carregando mais…",
   "dragStart": "Selecionado para arrastar: {label}.",
   "dragOver": "{label} está sobre {over}.",
+  "dragOverRefused": "Não é possível soltar {label} em {over}.",
   "dragEnd": "Solto em {over}: {label}.",
   "dragCancel": "Arraste cancelado. Solto: {label}.",
   "dragInstructions": "Para pegar um item, pressione Espaço ou Enter. Ao arrastar, use as setas do teclado para movê-lo. Pressione Espaço ou Enter novamente para soltá-lo, ou pressione Escape para cancelar.",
+  "dragInstructionsRow": "Para pegar uma linha, foque uma de suas células e pressione a barra de espaço. Enquanto arrasta, use as setas para cima e para baixo para movê-la. Pressione a barra de espaço novamente para soltá-la ou Escape para cancelar.",
   "dragRowLabel": "Linha {position}"
 }

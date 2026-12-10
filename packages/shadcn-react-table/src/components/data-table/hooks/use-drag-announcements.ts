@@ -5,8 +5,12 @@ import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
 
 import type { DataTableInstance } from "../core/types"
+import { canDropRowOn } from "../helpers/can-drop-row"
 import { getColumnLabel } from "../helpers/column-label"
 import { dt } from "../core/internal"
+import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
+
+type RowDragData = { type?: string; tableKey?: string | null; rowId?: string }
 
 /** dnd-kit screen-reader text in the table's language, naming columns by
  *  their label, rows by their position (counting earlier pages) and the group
@@ -18,6 +22,10 @@ export function useDragAnnouncements<TData extends RowData>(
   screenReaderInstructions: ScreenReaderInstructions
 } {
   const { localization } = dt(table)
+  const isRowDragMode = usesRowDragMode(table)
+  const lastOver = React.useRef<{ id: string | number; outcome: string }>(
+    undefined
+  )
   return React.useMemo(() => {
     const label = (
       id: string | number,
@@ -53,22 +61,62 @@ export function useDragAnnouncements<TData extends RowData>(
       "group-zone"
         ? localization.groupByColumn(name(active))
         : name(over)
+    // A row dropped in its own table on another row it may not go on, or on
+    // the table's drop target, ends without a change, like a cancelled drag.
+    // Over a refused row it is said that the row cannot be dropped there; over
+    // the table's drop target nothing is said. A drop on the row itself is a
+    // drop in place.
+    const dropOutcome = (active: Item, over: Item) => {
+      const from = active.data.current as RowDragData | undefined
+      const to = (over.data.current ?? {}) as RowDragData
+      if (from?.type !== "row" || from.tableKey !== to.tableKey) return "drop"
+      if (to.type === "table") return "table"
+      return to.type === "row" &&
+        from.rowId !== to.rowId &&
+        !canDropRowOn(table, from.rowId!, to.rowId!)
+        ? "refused"
+        : "drop"
+    }
+    // dnd-kit builds the end text after the drop handler has run, when
+    // `canDropRow` may answer differently (the row is already moved). The end
+    // text reuses the answer given while the row was over its target.
+    const outcomeOver = (active: Item, over: Item) => {
+      const outcome = dropOutcome(active, over)
+      lastOver.current = { id: over.id, outcome }
+      return outcome
+    }
     return {
       announcements: {
-        onDragStart: ({ active }) =>
-          localization.dragStart(label(active.id, active.data.current)),
-        onDragOver: ({ active, over }) =>
-          over
-            ? localization.dragOver(name(active), target(active, over))
-            : undefined,
+        onDragStart: ({ active }) => {
+          lastOver.current = undefined
+          return localization.dragStart(label(active.id, active.data.current))
+        },
+        onDragOver: ({ active, over }) => {
+          if (!over) return undefined
+          switch (outcomeOver(active, over)) {
+            case "refused":
+              return localization.dragOverRefused(name(active), name(over))
+            case "table":
+              return undefined
+            default:
+              return localization.dragOver(name(active), target(active, over))
+          }
+        },
         onDragEnd: ({ active, over }) =>
-          over
+          over &&
+          (lastOver.current?.id === over.id
+            ? lastOver.current.outcome
+            : dropOutcome(active, over)) === "drop"
             ? localization.dragEnd(name(active), target(active, over))
             : localization.dragCancel(name(active)),
         onDragCancel: ({ active }) =>
           localization.dragCancel(label(active.id, active.data.current)),
       },
-      screenReaderInstructions: { draggable: localization.dragInstructions },
+      screenReaderInstructions: {
+        draggable: isRowDragMode
+          ? localization.dragInstructionsRow
+          : localization.dragInstructions,
+      },
     }
-  }, [table, localization])
+  }, [table, localization, isRowDragMode])
 }

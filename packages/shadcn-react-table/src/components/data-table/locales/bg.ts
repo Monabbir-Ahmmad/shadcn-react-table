@@ -170,4 +170,8 @@ export const dataTableLocalizationBg: DataTableLocalization = {
   noResultsFound: "Няма намерени резултати",
   facetFilterAny: "Всякакви", // needs review
   resetFilters: "Нулиране", // needs review
+  dragInstructionsRow:
+    "За да вземете ред, фокусирайте една от клетките му и натиснете интервал. Докато го влачите, използвайте стрелките нагоре и надолу, за да го местите. Натиснете интервал отново, за да го пуснете, или Escape, за да отмените.", // needs review
+  dragOverRefused: (label, over) =>
+    `${label} не може да се пусне върху ${over}.`, // needs review
 }

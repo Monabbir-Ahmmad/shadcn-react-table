@@ -1,20 +1,20 @@
 "use client"
 
 import {
-  KeyboardSensor,
-  PointerSensor,
   closestCenter,
   pointerWithin,
-  useSensor,
-  useSensors,
   type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core"
-import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable"
+import { arrayMove } from "@dnd-kit/sortable"
 import type { RowData } from "@tanstack/react-table"
 
 import type { DataTableInstance } from "../core/types"
 import { dt } from "../core/internal"
+import { useTableSensors } from "./use-table-sensors"
+import { canDropRowOn } from "../helpers/can-drop-row"
+import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
+import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
 
 /**
  * Sensors + drag-end handler for the single `DndContext` that drives both
@@ -28,10 +28,9 @@ type DragData = { type?: string; rowId?: string; columnId?: string }
 export function useTableDnd<TData extends RowData>(
   table: DataTableInstance<TData>
 ) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  )
+  // A row dragged by itself also starts a drag with a press and hold on a
+  // touch screen.
+  const sensors = useTableSensors(usesRowDragMode(table))
 
   // The group drop zone should accept a drop anywhere inside its bounds, not
   // only near its center. Prefer a pointer-within hit on the zone; otherwise
@@ -53,10 +52,21 @@ export function useTableDnd<TData extends RowData>(
         c.data.current?.type === activeType ||
         (activeType === "column" && c.data.current?.type === "group-zone")
     )
+    // In row mode, a drop with the pointer lands only on the row under the
+    // pointer. closestCenter would pick a row wherever the pointer is
+    // released. The keyboard has no pointer, so it moves the row over the
+    // others and closestCenter finds the row it is on.
+    if (
+      activeType === "row" &&
+      usesRowDragMode(table) &&
+      args.pointerCoordinates
+    ) {
+      return pointerWithinShownRows({ ...args, droppableContainers: sameType })
+    }
     return closestCenter({ ...args, droppableContainers: sameType })
   }
 
-  const onRowOrderChange = dt(table).onRowOrderChange
+  const { onRowOrderChange, onRowDropRefused } = dt(table)
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
@@ -67,11 +77,14 @@ export function useTableDnd<TData extends RowData>(
 
     if (from.type === "row") {
       // Reordering applies with row ordering on (a row may be draggable only
-      // to move it out of the table).
-      if (!dt(table).enableRowOrdering || to.type !== "row") return
-      if (from.rowId !== to.rowId) {
-        onRowOrderChange?.(from.rowId!, to.rowId!)
+      // to move it out of the table). A drop that `canDropRow` refuses is
+      // reported apart, and moves nothing.
+      if (to.type !== "row" || from.rowId === to.rowId) return
+      if (!canDropRowOn(table, from.rowId!, to.rowId!)) {
+        onRowDropRefused?.(from.rowId!, to.rowId!)
+        return
       }
+      onRowOrderChange?.(from.rowId!, to.rowId!)
       return
     }
 

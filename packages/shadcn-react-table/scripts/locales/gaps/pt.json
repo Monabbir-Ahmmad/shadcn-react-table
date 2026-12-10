@@ -62,8 +62,10 @@
   "loadingMore": "A carregar mais…",
   "dragStart": "Selecionado para arrastar: {label}.",
   "dragOver": "{label} está sobre {over}.",
+  "dragOverRefused": "Não é possível largar {label} em {over}.",
   "dragEnd": "Largado em {over}: {label}.",
   "dragCancel": "Arrasto cancelado. Largado: {label}.",
   "dragInstructions": "Para pegar num item, prima Espaço ou Enter. Ao arrastar, use as teclas de seta para o mover. Prima Espaço ou Enter novamente para o largar, ou prima Escape para cancelar.",
+  "dragInstructionsRow": "Para pegar numa linha, foque uma das suas células e prima a barra de espaço. Enquanto arrasta, use as setas para cima e para baixo para a mover. Prima novamente a barra de espaço para a largar ou Escape para cancelar.",
   "dragRowLabel": "Linha {position}"
 }

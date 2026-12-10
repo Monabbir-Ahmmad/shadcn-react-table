@@ -62,8 +62,10 @@
   "loadingMore": "Ladataan lisää…",
   "dragStart": "{label} poimittu.",
   "dragOver": "{label} on kohteen {over} päällä.",
+  "dragOverRefused": "Kohdetta {label} ei voi pudottaa kohteen {over} päälle.",
   "dragEnd": "{label} pudotettiin kohteen {over} päälle.",
   "dragCancel": "Vetäminen peruttiin. {label} pudotettiin.",
   "dragInstructions": "Poimi kohde painamalla välilyöntiä tai Enteriä. Siirrä sitä vetäessäsi nuolinäppäimillä. Pudota se painamalla uudelleen välilyöntiä tai Enteriä tai peruuta painamalla Esc-näppäintä.",
+  "dragInstructionsRow": "Poimi rivi kohdistamalla johonkin sen soluista ja painamalla välilyöntiä. Vedon aikana siirrä riviä ylä- ja alanuolinäppäimillä. Pudota rivi painamalla välilyöntiä uudelleen tai peruuta painamalla Escape.",
   "dragRowLabel": "Rivi {position}"
 }

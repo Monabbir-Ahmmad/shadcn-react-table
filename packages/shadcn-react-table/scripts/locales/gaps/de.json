@@ -62,8 +62,10 @@
   "loadingMore": "Weitere werden geladen…",
   "dragStart": "{label} aufgenommen.",
   "dragOver": "{label} befindet sich über {over}.",
+  "dragOverRefused": "{label} kann nicht auf {over} abgelegt werden.",
   "dragEnd": "{label} wurde auf {over} abgelegt.",
   "dragCancel": "Ziehen wurde abgebrochen. {label} wurde abgelegt.",
   "dragInstructions": "Zum Aufnehmen eines Elements die Leertaste oder Eingabetaste drücken. Beim Ziehen mit den Pfeiltasten bewegen. Zum Ablegen erneut Leertaste oder Eingabetaste drücken, zum Abbrechen die Escape-Taste.",
+  "dragInstructionsRow": "Um eine Zeile aufzunehmen, setzen Sie den Fokus auf eine ihrer Zellen und drücken Sie die Leertaste. Während des Ziehens bewegen Sie sie mit den Pfeiltasten nach oben und unten. Drücken Sie erneut die Leertaste, um sie abzulegen, oder Escape, um abzubrechen.",
   "dragRowLabel": "Zeile {position}"
 }

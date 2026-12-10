@@ -62,8 +62,10 @@
   "loadingMore": "さらに読み込み中…",
   "dragStart": "{label} を持ち上げました。",
   "dragOver": "{label} が {over} の上にあります。",
+  "dragOverRefused": "{label} を {over} にドロップすることはできません。",
   "dragEnd": "{label} を {over} にドロップしました。",
   "dragCancel": "ドラッグをキャンセルしました。{label} をドロップしました。",
   "dragInstructions": "項目を持ち上げるには、スペースキーまたは Enter キーを押します。ドラッグ中は矢印キーで移動できます。もう一度スペースキーまたは Enter キーを押すとドロップし、Esc キーを押すとキャンセルします。",
+  "dragInstructionsRow": "行をつかむには、そのセルのいずれかにフォーカスを移してスペースキーを押します。ドラッグ中は上下の矢印キーで移動できます。もう一度スペースキーを押すと置き、Escape キーを押すとキャンセルします。",
   "dragRowLabel": "{position} 行目"
 }

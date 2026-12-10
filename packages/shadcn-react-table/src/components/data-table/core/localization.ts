@@ -149,9 +149,14 @@ export interface DataTableLocalization {
   // Drag and drop (screen readers)
   dragStart: (label: string) => string
   dragOver: (label: string, over: string) => string
+  /** A row over a row it cannot be dropped on (see `canDropRow`). */
+  dragOverRefused: (label: string, over: string) => string
   dragEnd: (label: string, over: string) => string
   dragCancel: (label: string) => string
   dragInstructions: string
+  /** The instructions of a table whose rows are dragged by themselves
+   *  (`rowDragMode: "row"`), where Enter does not pick a row up. */
+  dragInstructionsRow: string
   dragRowLabel: (position: number) => string
 }
 
@@ -320,9 +325,12 @@ export const defaultLocalization: DataTableLocalization = {
 
   dragStart: (label) => `Picked up ${label}.`,
   dragOver: (label, over) => `${label} is over ${over}.`,
+  dragOverRefused: (label, over) => `${label} cannot be dropped on ${over}.`,
   dragEnd: (label, over) => `${label} was dropped on ${over}.`,
   dragCancel: (label) => `Dragging was cancelled. ${label} was dropped.`,
   dragInstructions:
     "To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.",
+  dragInstructionsRow:
+    "To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.",
   dragRowLabel: (position) => `Row ${position.toLocaleString("en")}`,
 }
