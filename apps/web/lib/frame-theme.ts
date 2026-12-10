@@ -1,33 +1,43 @@
+import type { StyleName } from "./site-styles"
 import type { FrameTheme } from "./style-frame-protocol"
+import { fitRadius, radiusValue, type RadiusName } from "./theme-presets"
 
-/** The customizer's picker values (font and radius may be STYLE_DEFAULT). */
-export type FrameChoice = Omit<FrameTheme, "dark">
+/**
+ * The home page deck's picker values: the font may be STYLE_DEFAULT, and the
+ * radius is one of shadcn's presets, like the site's theme customizer.
+ */
+export type FrameChoice = Omit<FrameTheme, "dark" | "radius"> & {
+  radius: RadiusName
+}
 
-/** Picker value meaning "each style uses its own font / radius". */
+/** Font picker value meaning "each style uses its own font". */
 export const STYLE_DEFAULT = "style"
 
-/** Each style's own font and radius, like shadcn's create page pairs them. */
-export const STYLE_DEFAULTS: Record<string, { font: string; radius: string }> =
-  {
-    vega: { font: "geist", radius: "0.625rem" },
-    nova: { font: "geist", radius: "0.5rem" },
-    maia: { font: "raleway", radius: "1rem" },
-    lyra: { font: "mono", radius: "0rem" },
-    mira: { font: "geist", radius: "0.45rem" },
-    sera: { font: "serif", radius: "0rem" },
-  }
+/** Each style's own font, like shadcn's create page pairs them. */
+export const STYLE_FONTS: Partial<Record<StyleName, string>> = {
+  vega: "geist",
+  nova: "geist",
+  maia: "raleway",
+  lyra: "mono",
+  mira: "geist",
+  sera: "serif",
+}
 
-/** The theme one style's frame gets: picks win, "style" keeps its own. */
+/**
+ * The theme one style's frame gets: a picked font wins over the style's own,
+ * and the radius follows shadcn's rules for the style (Lyra and Sera stay
+ * square, Rhea has no Large).
+ */
 export function frameTheme(
   choice: FrameChoice,
-  style: string,
+  style: StyleName,
   dark: boolean
 ): FrameTheme {
-  const own = STYLE_DEFAULTS[style] ?? { font: "geist", radius: "0.625rem" }
+  const own = STYLE_FONTS[style] ?? "geist"
   return {
     ...choice,
-    font: choice.font === STYLE_DEFAULT ? own.font : choice.font,
-    radius: choice.radius === STYLE_DEFAULT ? own.radius : choice.radius,
+    font: choice.font === STYLE_DEFAULT ? own : choice.font,
+    radius: radiusValue(fitRadius(style, choice.radius)),
     dark,
   }
 }

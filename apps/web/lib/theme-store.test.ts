@@ -53,8 +53,13 @@ describe("migratePrefs", () => {
     )
   })
 
-  it("defaults the style to Maia", () => {
-    expect(migratePrefs({}).style).toBe("maia")
+  it("defaults the style to Vega", () => {
+    expect(migratePrefs({}).style).toBe("vega")
+  })
+
+  it("defaults the body and heading fonts to Raleway", () => {
+    expect(DEFAULT_PREFS.font).toBe("raleway")
+    expect(DEFAULT_PREFS.heading).toBe("raleway")
   })
 
   it("keeps a known style", () => {
@@ -62,6 +67,6 @@ describe("migratePrefs", () => {
   })
 
   it("drops a style it does not know", () => {
-    expect(migratePrefs({ style: "bogus" as never }).style).toBe("maia")
+    expect(migratePrefs({ style: "bogus" as never }).style).toBe("vega")
   })
 })

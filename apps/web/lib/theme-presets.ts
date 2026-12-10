@@ -264,8 +264,6 @@ export const MENU_ACCENTS = [
   { name: "bold", label: "Bold" },
 ] as const
 
-export const RADII = ["0rem", "0.3rem", "0.45rem", "0.625rem", "1rem"]
-
 /** The site customizer's radius presets: shadcn's create page list. */
 export const RADIUS_PRESETS = [
   { name: "default", label: "Default", value: "0.625rem" },

@@ -15,7 +15,7 @@ The data table is the product; everything in `apps/web` exists to document and s
 
 ## Critical: Next.js version
 
-This repo uses **Next.js 16.4.3** (with React 19.3.1). Per `AGENTS.md`, this version has breaking changes vs. older Next.js — APIs, conventions, and file structure may differ from training data. Before writing any Next.js code, read the relevant guide in `node_modules/next/dist/docs/` and heed deprecation notices.
+This repo uses **Next.js 16.5.1** (with React 19.3.1). Per `AGENTS.md`, this version has breaking changes vs. older Next.js — APIs, conventions, and file structure may differ from training data. Before writing any Next.js code, read the relevant guide in `node_modules/next/dist/docs/` and heed deprecation notices.
 
 ## Commands
 
@@ -73,7 +73,7 @@ pnpm --filter @workspace/ui ui:add <component>
 
 Components land in `packages/ui/src/components/` (the `@workspace/ui` package, not `apps/web`). Import with `import { Foo } from "@workspace/ui/components/foo"`.
 
-`ui:add` downloads shadcn's radix-base source at the ref pinned in `packages/ui/ui-source.json` and keeps its `cn-*` **hook classes**, so the docs site can switch shadcn styles live. Each style is a sheet in `packages/ui/src/styles/style-<name>.css` whose rules apply under `.style-<name>` on `<html>`. Maia, the default, is bundled into `globals.css`. Icon placeholders become lucide icons. `ui:add --all` re-syncs every component and the eight sheets.
+`ui:add` downloads shadcn's radix-base source at the ref pinned in `packages/ui/ui-source.json` and keeps its `cn-*` **hook classes**, so the docs site can switch shadcn styles live. Each style is a sheet in `packages/ui/src/styles/style-<name>.css` whose rules apply under `.style-<name>` on `<html>`. Vega, the default, is bundled into `globals.css`. Icon placeholders become lucide icons. `ui:add --all` re-syncs every component and the eight sheets.
 
 **Never run `shadcn add` against `packages/ui`.** It bakes one style's classes into the file, and the component then ignores the style switch. `ui:check` (part of `pnpm lint`) reports a file added that way.
 

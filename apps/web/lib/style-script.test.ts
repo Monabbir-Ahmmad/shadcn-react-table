@@ -18,7 +18,7 @@ function supportBlocking() {
 
 beforeEach(() => {
   document.head.innerHTML = ""
-  document.documentElement.className = "font-x style-maia dark"
+  document.documentElement.className = "font-x style-vega dark"
   localStorage.clear()
 })
 
@@ -31,7 +31,7 @@ describe("buildStyleScript", () => {
   it("does nothing when no style is saved", () => {
     run()
     expect(link()).toBeNull()
-    expect(document.documentElement.className).toBe("font-x style-maia dark")
+    expect(document.documentElement.className).toBe("font-x style-vega dark")
   })
 
   it("links the saved style and applies it at once where render blocking works", () => {
@@ -44,11 +44,11 @@ describe("buildStyleScript", () => {
     expect(document.documentElement.className).toBe("font-x dark style-nova")
   })
 
-  it("keeps Maia until the sheet loads where render blocking is missing", () => {
+  it("keeps Vega until the sheet loads where render blocking is missing", () => {
     save(JSON.stringify({ style: "nova" }))
     run()
     expect(link()?.hasAttribute("blocking")).toBe(false)
-    expect(document.documentElement.className).toBe("font-x style-maia dark")
+    expect(document.documentElement.className).toBe("font-x style-vega dark")
     link()!.dispatchEvent(new Event("load"))
     expect(document.documentElement.className).toBe("font-x dark style-nova")
   })
@@ -65,21 +65,21 @@ describe("buildStyleScript", () => {
     expect(link()?.hasAttribute("data-loaded")).toBe(true)
   })
 
-  it("puts Maia back when the sheet fails where render blocking works", () => {
+  it("puts Vega back when the sheet fails where render blocking works", () => {
     supportBlocking()
     save(JSON.stringify({ style: "nova" }))
     run()
     link()!.dispatchEvent(new Event("error"))
     expect(link()).toBeNull()
-    expect(document.documentElement.className).toBe("font-x dark style-maia")
+    expect(document.documentElement.className).toBe("font-x dark style-vega")
   })
 
-  it("drops a failed sheet and keeps Maia where render blocking is missing", () => {
+  it("drops a failed sheet and keeps Vega where render blocking is missing", () => {
     save(JSON.stringify({ style: "nova" }))
     run()
     link()!.dispatchEvent(new Event("error"))
     expect(link()).toBeNull()
-    expect(document.documentElement.className).toBe("font-x style-maia dark")
+    expect(document.documentElement.className).toBe("font-x style-vega dark")
   })
 
   it("leaves a picked style alone when the sheet fails late", () => {
@@ -98,18 +98,18 @@ describe("buildStyleScript", () => {
     const sheet = link()!
     sheet.remove()
     sheet.dispatchEvent(new Event("load"))
-    expect(document.documentElement.className).toBe("font-x style-maia dark")
+    expect(document.documentElement.className).toBe("font-x style-vega dark")
   })
 
   it.each([
-    ["the default style", JSON.stringify({ style: "maia" })],
+    ["the default style", JSON.stringify({ style: "vega" })],
     ["an unknown style", JSON.stringify({ style: "bogus" })],
     ["invalid JSON", "{nope"],
   ])("ignores %s", (_, value) => {
     save(value)
     expect(run).not.toThrow()
     expect(link()).toBeNull()
-    expect(document.documentElement.className).toBe("font-x style-maia dark")
+    expect(document.documentElement.className).toBe("font-x style-vega dark")
   })
 
   it("survives storage that throws", () => {
@@ -118,6 +118,6 @@ describe("buildStyleScript", () => {
     })
     expect(run).not.toThrow()
     expect(link()).toBeNull()
-    expect(document.documentElement.className).toBe("font-x style-maia dark")
+    expect(document.documentElement.className).toBe("font-x style-vega dark")
   })
 })

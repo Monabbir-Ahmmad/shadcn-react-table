@@ -15,7 +15,7 @@ beforeEach(async () => {
   vi.resetModules()
   ;({ applyStyle } = await import("./apply-style"))
   document.head.innerHTML = ""
-  document.documentElement.className = "dark style-maia"
+  document.documentElement.className = "dark style-vega"
 })
 
 afterEach(() => {
@@ -29,9 +29,9 @@ describe("applyStyle", () => {
     stale.rel = "stylesheet"
     stale.id = "site-style-sheet"
     document.head.appendChild(stale)
-    applyStyle("maia", "/base")
+    applyStyle("vega", "/base")
     expect(links()).toHaveLength(0)
-    expect(html()).toBe("dark style-maia")
+    expect(html()).toBe("dark style-vega")
     expect(document.head.querySelector("style")).toBeNull()
   })
 
@@ -39,7 +39,7 @@ describe("applyStyle", () => {
     applyStyle("nova", "/base")
     expect(links()).toHaveLength(1)
     expect(links()[0]!.getAttribute("href")).toBe("/base/styles/style-nova.css")
-    expect(html()).toBe("dark style-maia")
+    expect(html()).toBe("dark style-vega")
     links()[0]!.dispatchEvent(new Event("load"))
     expect(links()[0]!.id).toBe("site-style-sheet")
     expect(html()).toBe("dark style-nova")
@@ -55,9 +55,9 @@ describe("applyStyle", () => {
 
   it("cancels a loading sheet when going back to the default", () => {
     applyStyle("nova", "/base")
-    applyStyle("maia", "/base")
+    applyStyle("vega", "/base")
     expect(links()).toHaveLength(0)
-    expect(html()).toBe("dark style-maia")
+    expect(html()).toBe("dark style-vega")
   })
 
   it("keeps the current style when a sheet fails to load", () => {
@@ -65,7 +65,7 @@ describe("applyStyle", () => {
     applyStyle("nova", "/base")
     links()[0]!.dispatchEvent(new Event("error"))
     expect(links()).toHaveLength(0)
-    expect(html()).toBe("dark style-maia")
+    expect(html()).toBe("dark style-vega")
     expect(error).toHaveBeenCalledOnce()
   })
 
@@ -97,7 +97,7 @@ describe("applyStyle", () => {
       const sheet = headSheet(false)
       applyStyle("nova", "/base")
       expect(links()).toEqual([sheet])
-      expect(html()).toBe("dark style-maia")
+      expect(html()).toBe("dark style-vega")
       sheet.dispatchEvent(new Event("load"))
       expect(html()).toBe("dark style-nova")
     })
@@ -109,7 +109,7 @@ describe("applyStyle", () => {
       applyStyle("nova", "/base")
       sheet.dispatchEvent(new Event("error"))
       expect(links()).toHaveLength(0)
-      expect(html()).toBe("dark style-maia")
+      expect(html()).toBe("dark style-vega")
     })
 
     it("drops it for a different pick", () => {
@@ -132,8 +132,8 @@ describe("applyStyle", () => {
   it("suppresses transitions for the swap only", () => {
     vi.useFakeTimers()
     document.documentElement.className = "dark style-nova"
-    applyStyle("maia", "/base")
-    expect(html()).toBe("dark style-maia")
+    applyStyle("vega", "/base")
+    expect(html()).toBe("dark style-vega")
     expect(document.head.querySelector("style")?.textContent).toContain(
       "transition:none"
     )

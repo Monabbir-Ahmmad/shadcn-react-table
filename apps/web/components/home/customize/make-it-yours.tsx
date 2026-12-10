@@ -21,19 +21,22 @@ import { frameTheme, STYLE_DEFAULT, type FrameChoice } from "@/lib/frame-theme"
 import {
   ACCENTS,
   BASE_COLORS,
+  fitRadius,
   FONTS,
   ICON_LIBS,
-  RADII,
+  isRadiusLocked,
+  RADIUS_PRESETS,
+  type RadiusName,
 } from "@/lib/theme-presets"
-import { STYLES, type StyleName } from "@/lib/site-styles"
+import { DEFAULT_STYLE, STYLES, type StyleName } from "@/lib/site-styles"
 import { DEFAULT_PREFS, readPrefs } from "@/lib/theme-store"
 import { isFromFrame, type ToFrame } from "@/lib/style-frame-protocol"
 
-const FIRST_STYLE: string = STYLES[0].name
+const FIRST_STYLE: StyleName = DEFAULT_STYLE
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
 
 /** What sets each style apart, read from its components. */
-const NOTES: Record<string, string> = {
+const NOTES: Record<StyleName, string> = {
   vega: "The classic shadcn look",
   nova: "Tighter padding, compact",
   maia: "Soft, rounded, roomy",
@@ -42,7 +45,7 @@ const NOTES: Record<string, string> = {
   luma: "Filled fields, soft shadows",
   sera: "Sharp, editorial, uppercase",
   rhea: "Luma's softness, compact",
-} satisfies Record<StyleName, string>
+}
 
 /** The width the frame's table needs to fit without scrolling sideways. */
 const FRAME_WIDTH = 920
@@ -68,7 +71,7 @@ function useHydrated() {
   )
 }
 
-const labelOf = (name: string) =>
+const labelOf = (name: StyleName) =>
   STYLES.find((s) => s.name === name)?.label ?? name
 
 const radiusLabel = (r: string) => `${parseFloat(r)} rem`
@@ -105,25 +108,25 @@ export function MakeItYours() {
     accent: DEFAULT_PREFS.accent,
     base: DEFAULT_PREFS.base,
     icons: DEFAULT_PREFS.icons,
-    font: STYLE_DEFAULT,
-    radius: STYLE_DEFAULT,
+    font: DEFAULT_PREFS.font,
+    radius: DEFAULT_PREFS.radius,
   })
   // The picked style, and the one whose frame is on screen: they differ
   // while the picked style's frame loads underneath.
-  const [style, setStyle] = React.useState(FIRST_STYLE)
-  const [shown, setShown] = React.useState(FIRST_STYLE)
+  const [style, setStyle] = React.useState<StyleName>(FIRST_STYLE)
+  const [shown, setShown] = React.useState<StyleName>(FIRST_STYLE)
   const [heights, setHeights] = React.useState<Record<string, number>>({})
   const [width, setWidth] = React.useState(0)
   const [near, setNear] = React.useState(false)
 
   const sectionRef = React.useRef<HTMLElement>(null)
   const bodyRef = React.useRef<HTMLDivElement>(null)
-  const frames = React.useRef(new Map<string, HTMLIFrameElement>())
+  const frames = React.useRef(new Map<StyleName, HTMLIFrameElement>())
   // Frames that have got their theme since they last loaded.
-  const greeted = React.useRef(new Set<string>())
+  const greeted = React.useRef(new Set<StyleName>())
   // Mounted frames that have reported in at least once.
-  const live = React.useRef(new Set<string>())
-  const picked = React.useRef(FIRST_STYLE)
+  const live = React.useRef(new Set<StyleName>())
+  const picked = React.useRef<StyleName>(FIRST_STYLE)
   const settle = React.useRef<number | undefined>(undefined)
 
   // Light until hydrated, so the server HTML and the first client render
@@ -133,21 +136,24 @@ export function MakeItYours() {
   const latest = React.useRef({ choice, dark })
 
   /** Sends one frame its style's theme for the current picks. */
-  const send = React.useCallback((name: string, frame: HTMLIFrameElement) => {
-    const { choice, dark } = latest.current
-    const message: ToFrame = {
-      type: "srt:theme",
-      theme: frameTheme(choice, name, dark),
-    }
-    frame.contentWindow?.postMessage(message, window.location.origin)
-  }, [])
+  const send = React.useCallback(
+    (name: StyleName, frame: HTMLIFrameElement) => {
+      const { choice, dark } = latest.current
+      const message: ToFrame = {
+        type: "srt:theme",
+        theme: frameTheme(choice, name, dark),
+      }
+      frame.contentWindow?.postMessage(message, window.location.origin)
+    },
+    []
+  )
 
-  // Start from the site's own base color, accent and icons; font and radius
-  // start as the style's own.
+  // Start from the site's own theme: base color, accent, icons, font and
+  // radius.
   React.useEffect(() => {
-    const { accent, base, icons } = readPrefs()
+    const { accent, base, icons, font, radius } = readPrefs()
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setChoice((c) => ({ ...c, accent, base, icons }))
+    setChoice((c) => ({ ...c, accent, base, icons, font, radius }))
   }, [])
 
   // Restyle the frames whenever a picker or the site's light/dark changes.
@@ -231,14 +237,14 @@ export function MakeItYours() {
     return () => window.clearTimeout(timer)
   }, [pending])
 
-  const pickStyle = (name: string) => {
+  const pickStyle = (name: StyleName) => {
     picked.current = name
     setStyle(name)
     // Nothing worth keeping on screen yet: swap straight away.
     if (!live.current.has(shown)) setShown(name)
   }
 
-  const set = (key: "accent" | "base" | "font" | "radius") => (v: string) =>
+  const set = (key: "accent" | "base" | "font") => (v: string) =>
     setChoice((c) => ({ ...c, [key]: v }))
 
   const scale = width
@@ -247,12 +253,8 @@ export function MakeItYours() {
   const frameWidth = width ? width / scale : FRAME_WIDTH
   const bodyHeight = Math.ceil((heights[shown] ?? FALLBACK_HEIGHT) * scale)
 
-  // The style's own font and radius, and what the frame actually gets.
-  const own = frameTheme(
-    { ...choice, font: STYLE_DEFAULT, radius: STYLE_DEFAULT },
-    style,
-    dark
-  )
+  // The style's own font, and what the frame actually gets.
+  const own = frameTheme({ ...choice, font: STYLE_DEFAULT }, style, dark)
   const effective = frameTheme(choice, style, dark)
   const ownFont = fontOf(own.font)
 
@@ -286,7 +288,7 @@ export function MakeItYours() {
             <Picker
               label="Style"
               value={style}
-              onChange={pickStyle}
+              onChange={(v) => pickStyle(v as StyleName)}
               options={STYLES.map((s) => ({
                 value: s.name,
                 label: s.label,
@@ -332,20 +334,17 @@ export function MakeItYours() {
             />
             <Picker
               label="Radius"
-              value={choice.radius}
-              onChange={set("radius")}
-              options={[
-                {
-                  value: STYLE_DEFAULT,
-                  label: `Style default (${radiusLabel(own.radius)})`,
-                  preview: <Corner radius={own.radius} />,
-                },
-                ...RADII.map((r) => ({
-                  value: r,
-                  label: radiusLabel(r),
-                  preview: <Corner radius={r} />,
-                })),
-              ]}
+              value={fitRadius(style, choice.radius)}
+              onChange={(v) =>
+                setChoice((c) => ({ ...c, radius: v as RadiusName }))
+              }
+              disabled={isRadiusLocked(style)}
+              options={RADIUS_PRESETS.map((r) => ({
+                value: r.name,
+                label: r.label,
+                preview: <Corner radius={r.value} />,
+                disabled: style === "rhea" && r.name === "large",
+              }))}
             />
             <Picker
               label="Icons"
@@ -444,6 +443,7 @@ type Option = {
   label: string
   preview?: React.ReactNode
   description?: string
+  disabled?: boolean
 }
 
 /** One labelled select: the current pick with its preview, opening the list. */
@@ -452,11 +452,13 @@ function Picker({
   value,
   onChange,
   options,
+  disabled,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   options: Option[]
+  disabled?: boolean
 }) {
   const id = React.useId()
   const selected = options.find((o) => o.value === value)
@@ -465,7 +467,7 @@ function Picker({
       <Label htmlFor={id} className="text-xs text-muted-foreground">
         {label}
       </Label>
-      <Select value={value} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id={id} size="sm" className="w-full">
           <SelectValue>
             {selected?.preview && <Preview>{selected.preview}</Preview>}
@@ -474,7 +476,7 @@ function Picker({
         </SelectTrigger>
         <SelectContent position="popper">
           {options.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
+            <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
               {o.preview && <Preview>{o.preview}</Preview>}
               {o.description ? (
                 <span className="flex flex-col items-start">

@@ -12,9 +12,9 @@ const json = JSON.stringify
  * The inline <head> script that applies the saved shadcn style before first
  * paint. It links the style's sheet and swaps the `style-*` class on <html>:
  * at once where the browser supports `blocking="render"` (the page waits for
- * the sheet), else on the sheet's load, so the page shows Maia meanwhile and
+ * the sheet), else on the sheet's load, so the page shows the default style meanwhile and
  * is never unstyled. The link is marked once loaded, for `applyStyle`. If the
- * sheet fails, the link goes and Maia comes back. A missing, default or
+ * sheet fails, the link goes and the default comes back. A missing, default or
  * unknown style does nothing, and the script never throws.
  */
 export function buildStyleScript(basePath: string): string {

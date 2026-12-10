@@ -1,7 +1,7 @@
 // Compiles each shadcn style sheet of packages/ui (style-<name>.css, rules
 // scoped `.style-<name> .cn-*`) into public/styles/style-<name>.css, which the
 // docs site links when a visitor picks that style. Offline; runs before dev
-// and build. Maia is also bundled into globals.css; its file here serves the
+// and build. Vega, the default, is also bundled into globals.css; its file here serves the
 // home page's style frames like any other.
 import { Buffer } from "node:buffer"
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"

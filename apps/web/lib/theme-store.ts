@@ -27,8 +27,8 @@ export const KEY = "shadcn-react-table-theme"
 export const DEFAULT_PREFS: ThemePrefs = {
   accent: "lime",
   base: "mist",
-  font: "geist",
-  heading: "geist",
+  font: "raleway",
+  heading: "raleway",
   radius: "default",
   menuAccent: "subtle",
   menuColor: "default",

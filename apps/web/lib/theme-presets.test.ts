@@ -11,7 +11,6 @@ import {
   isTranslucent,
   MENU_ACCENTS,
   MENU_COLORS,
-  RADII,
   RADIUS_PRESETS,
   radiusValue,
   themeCss,
@@ -75,13 +74,6 @@ describe("FONTS", () => {
   })
 })
 
-describe("RADII", () => {
-  it("includes shadcn's default radius", () => {
-    expect(RADII).toContain("0.625rem")
-    expect(RADII).not.toContain("0.65rem")
-  })
-})
-
 describe("heading font", () => {
   it("sets --font-heading from its own pick, separate from the body", () => {
     const vars = themeVars(
@@ -123,7 +115,6 @@ describe("choices", () => {
       const names = list.map((x) => x.name)
       expect(new Set(names).size).toBe(names.length)
     }
-    expect(new Set(RADII).size).toBe(RADII.length)
   })
 
   it("offers at least nine accents and seven fonts", () => {

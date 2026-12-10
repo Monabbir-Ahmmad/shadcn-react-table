@@ -1,9 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* The default shadcn style (Maia), in hook class form: `.style-maia .cn-*`.
+/* The default shadcn style (Vega), in hook class form: `.style-vega .cn-*`.
    The docs site loads the other styles on demand. */
-@import "./style-maia.css" layer(base);
+@import "./style-vega.css" layer(base);
 
 @custom-variant dark (&:is(.dark *));
 @source "../../../../apps/**/*.{ts,tsx}";

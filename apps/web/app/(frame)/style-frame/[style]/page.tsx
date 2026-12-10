@@ -25,7 +25,7 @@ export default async function StyleFramePage({
   if (!isStyleName(style)) return null
   return (
     <>
-      {/* Maia is bundled; any other style links its sheet. React hoists the
+      {/* The default style is bundled; any other style links its sheet. React hoists the
           link into <head>, where it blocks paint until it has loaded. */}
       {style !== DEFAULT_STYLE && (
         <link

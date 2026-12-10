@@ -98,19 +98,30 @@ describe("row ordering with row virtualization", () => {
     }
     expect(surface.scrollTop).toBeGreaterThanOrEqual(far)
     expect(alwaysRendered).toBe(true)
-    // It follows the pointer through the scroll.
+
+    // Back to the middle, where the scroll stops; wait until it has. While it
+    // runs, the row trails the latest scroll step by a frame, and on a busy
+    // machine a step is taller than a row.
+    const mid = surface.getBoundingClientRect()
+    const midY = mid.top + mid.height / 2
+    pointer("pointermove", document, x, midY)
+    const settle = performance.now() + 5_000
+    let scrolled = -1
+    let still = 0
+    while (still < 3 && performance.now() < settle) {
+      await nextFrame()
+      still = surface.scrollTop === scrolled ? still + 1 : 0
+      scrolled = surface.scrollTop
+    }
+    // It followed the pointer through the whole scroll.
     const dragged = rowEl("row-1")!.getBoundingClientRect()
-    expect(Math.abs(dragged.top + dragged.height / 2 - bottom)).toBeLessThan(
+    expect(Math.abs(dragged.top + dragged.height / 2 - midY)).toBeLessThan(
       dragged.height
     )
 
-    // Back to the middle (no more scrolling), over a row that was far out of
-    // the first window. Rows shift aside during the drag, so aim at the
-    // target's place in the layout (offsetTop ignores the shift).
-    const mid = surface.getBoundingClientRect()
-    pointer("pointermove", document, x, mid.top + mid.height / 2)
-    for (let i = 0; i < 5; i++) await nextFrame()
-    const scrolled = surface.scrollTop
+    // Over a row that was far out of the first window. Rows shift aside
+    // during the drag, so aim at the target's place in the layout (offsetTop
+    // ignores the shift).
     const tableTop = surface.querySelector("table")!.getBoundingClientRect().top
     const target = [
       ...document.querySelectorAll<HTMLTableRowElement>(

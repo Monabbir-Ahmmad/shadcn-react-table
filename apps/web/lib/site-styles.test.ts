@@ -1,4 +1,5 @@
-import { readdirSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
@@ -23,9 +24,15 @@ describe("STYLES", () => {
     expect(STYLES.map((s) => s.name).sort()).toEqual(onDisk)
   })
 
-  it("defaults to Maia, the style globals.css bundles", () => {
-    expect(DEFAULT_STYLE).toBe("maia")
-    expect(styleClass(DEFAULT_STYLE)).toBe("style-maia")
+  it("defaults to Vega", () => {
+    expect(DEFAULT_STYLE).toBe("vega")
+    expect(styleClass(DEFAULT_STYLE)).toBe("style-vega")
+  })
+
+  it("bundles the default style, and only it, into globals.css", () => {
+    const globals = readFileSync(join(SHEETS, "globals.css"), "utf8")
+    const bundled = [...globals.matchAll(/@import "\.\/style-([a-z]+)\.css"/g)]
+    expect(bundled.map((m) => m[1])).toEqual([DEFAULT_STYLE])
   })
 })
 

@@ -1,5 +1,6 @@
 import "@workspace/ui/globals.css"
 import { htmlFontClassName, htmlFontStyle } from "@/lib/fonts"
+import { DEFAULT_STYLE, styleClass } from "@/lib/site-styles"
 
 // Paint dark from the first frame when the site is dark (next-themes keeps the
 // choice under "theme"), before the home page sends the frame its theme.
@@ -20,7 +21,7 @@ export default function FrameLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${htmlFontClassName} style-maia`}
+      className={`${htmlFontClassName} ${styleClass(DEFAULT_STYLE)}`}
       style={htmlFontStyle}
     >
       <head>

@@ -1,7 +1,7 @@
 /**
  * The shadcn styles the docs site can switch between. Each one is a sheet in
  * packages/ui/src/styles whose rules apply under `.style-<name>` on <html>.
- * Maia is bundled into globals.css; the others are built to public/styles by
+ * Vega, the default, is bundled into globals.css; the others are built to public/styles by
  * scripts/build-styles.mjs and linked on demand.
  */
 export const STYLES = [
@@ -17,7 +17,7 @@ export const STYLES = [
 
 export type StyleName = (typeof STYLES)[number]["name"]
 
-export const DEFAULT_STYLE: StyleName = "maia"
+export const DEFAULT_STYLE: StyleName = "vega"
 
 /** The id of the <link> that holds the current non-default style sheet. */
 export const STYLE_SHEET_ID = "site-style-sheet"
