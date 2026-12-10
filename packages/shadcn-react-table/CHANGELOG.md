@@ -6,6 +6,25 @@ see the [updating guide](https://monabbir-ahmmad.github.io/shadcn-react-table/do
 Changes waiting for a release are in [`.changeset/`](../../.changeset), and
 move here when the next version is cut.
 
+## 1.6.0
+
+### Minor Changes
+
+- **New:** With `rowDragMode: "row"`, the row under the pointer is highlighted while a row is dragged over it, and `canDropRow` can refuse a drop target: a refused drop does not call `onRowOrderChange` but `onRowDropRefused` (new, with the ids of the two rows, to tell the user why nothing moved), a screen reader hears that the row cannot be dropped there (new localization key `dragOverRefused`, required in a `DataTableLocalization` you write in full), and the drop is announced as cancelled.
+- **Changed:** In both drag modes, a table whose rows can be dragged out (`enableRowDragging`) but not reordered now calls `onRowDropRefused` when a row is dropped on another row of its own table (it used to do nothing), and a screen reader hears that the row cannot be dropped there. A row dropped on its own table's drop target, where nothing changes, is announced as cancelled, and inside a `DataTableDndProvider` nothing is announced while a row is over its own table's drop target (it used to read the raw id).
+- **New:** `enableRowOrdering` also takes a function that decides which rows can be dragged, like `enableRowSelection`. A row it refuses has no drag handle and cannot be dragged, but other rows can still be dropped on it.
+- **New:** Rows can be dragged by the row itself (`rowDragMode: "row"`) instead of a handle column. The drag starts with the mouse, a press and hold on a touch screen, or a plain Space on a cell, and `onRowOrderChange` reports the row it was dropped onto. A screen reader hears its own instructions in this mode, on the cells of each draggable row (new localization key `dragInstructionsRow`, required in a full `DataTableLocalization`, so a translation you wrote as one needs it: Enter does not pick a row up).
+- **New:** A tree can put each row's chevron inside the first column (`positionExpandColumn: "inline"`), with the expand-all button before that column's title, and draw a guide line per level (`enableTreeGuides`). With the chevron inside the first column, the Right and Left arrow keys open and close a tree row from that column's cell (from the cell itself or its chevron; from another control of the cell they move the focus). The room of the expand-all button follows the first column of the tree when the column order, the visibility or the grouping change, with the column resizing on or off.
+
+### Patch Changes
+
+- **Fixed:** Inline `onRowOrderChange`, `onRowDragEnd` and `onRowDropRefused` callbacks no longer make every row draw again on each render.
+- **Fixed:** the "Rows per page" list now opens beside its trigger and flips to the side that has room, so it is no longer cut off or laid over the trigger when the pagination sits at the bottom of the viewport.
+- **Fixed:** A row picked up with the keyboard moves from row to row with the up and down arrows. It no longer jumps to a column header or a group drop zone far away, and it no longer slides sideways when the row is as high as its preview.
+- **Fixed:** the other select lists of the table (a column's select filter, a cell's select editor, the selects of the advanced filter panel) now open beside their trigger and flip to the side that has room, like the "Rows per page" list. Near the bottom of the viewport a list no longer covers its trigger or gets cut off.
+- **Fixed:** Auto-sizing the first column of a tree counts the indentation of each row, so deep names are no longer cut. The 400px cap applies to each name before its indentation, so a deep row with a short name no longer widens a column held back by a long name.
+- **Fixed:** Rows show or hide their chevron when `getRowCanExpand` changes its answer, instead of keeping the one they had. Only the rows whose answer changes draw again, so an inline `getRowCanExpand` is fine.
+
 ## 1.5.0
 
 ### Minor Changes
