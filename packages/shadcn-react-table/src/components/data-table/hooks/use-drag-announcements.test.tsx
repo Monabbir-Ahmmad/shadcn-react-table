@@ -7,6 +7,7 @@ import type { DataTableColumnDef } from "../core/table-types"
 import type { UseDataTableOptions } from "../core/types"
 import { useDataTable } from "../core/use-data-table"
 import { GROUP_DROPZONE_ID } from "../components/toolbar/data-table-grouping"
+import { recordRowDrop } from "../helpers/can-drop-row"
 import { useDragAnnouncements } from "./use-drag-announcements"
 
 type Person = { id: string; name: string; age: number }
@@ -197,18 +198,55 @@ describe("useDragAnnouncements", () => {
     )
   })
 
-  it("provides the localized screen-reader instructions", () => {
+  it("announces what the drop handler did, even when canDropRow changed its answer during the drag", () => {
+    const { result } = renderHook(() => {
+      const table = useDataTable<Person>({
+        columns,
+        data: [a, b],
+        getRowId: (row) => row.id,
+        enableRowOrdering: true,
+        rowDragMode: "row",
+      })
+      return { table, accessibility: useDragAnnouncements(table) }
+    })
+    const { table, accessibility } = result.current
+    const ann = accessibility.announcements
+    const first = defaultLocalization.dragRowLabel(1)
+    const second = defaultLocalization.dragRowLabel(2)
+    const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
+    const over = item("b", "row", { rowId: "b", tableKey: "k" })
+
+    // Allowed while hovered, refused by the drop handler (the data changed).
+    ann.onDragStart!(args(dragged))
+    expect(ann.onDragOver!(args(dragged, over))).toBe(
+      defaultLocalization.dragOver(first, second)
+    )
+    recordRowDrop(table, "a", "b", false)
+    expect(ann.onDragEnd!(args(dragged, over))).toBe(
+      defaultLocalization.dragCancel(first)
+    )
+
+    // And the other way round.
+    ann.onDragStart!(args(dragged))
+    recordRowDrop(table, "a", "b", true)
+    expect(ann.onDragEnd!(args(dragged, over))).toBe(
+      defaultLocalization.dragEnd(first, second)
+    )
+  })
+
+  it("provides the localized screen-reader instructions of the handles", () => {
     const { result } = setup([a, b])
     expect(result.current.screenReaderInstructions.draggable).toBe(
       defaultLocalization.dragInstructions
     )
-    // A row picked up by the row itself is not picked up with Enter.
+    // Rows dragged by themselves carry their own instructions on their cells,
+    // so the shared ones stay those of the handles.
     const { result: rowMode } = setup([a, b], {
       enableRowOrdering: true,
       rowDragMode: "row",
     })
     expect(rowMode.current.screenReaderInstructions.draggable).toBe(
-      defaultLocalization.dragInstructionsRow
+      defaultLocalization.dragInstructions
     )
   })
 

@@ -141,6 +141,72 @@ describe("tree with the chevron inside the first column", () => {
     await rowGone("Child")
   })
 
+  it("swaps the arrow keys in a right-to-left table", async () => {
+    render(
+      <div dir="rtl">
+        <TreeTable />
+      </div>
+    )
+    cellOf("Parent").focus()
+    await userEvent.keyboard("{ArrowRight}")
+    await nextFrame()
+    expect(screen.queryByText("Child")).toBeNull()
+
+    cellOf("Parent").focus()
+    await userEvent.keyboard("{ArrowLeft}")
+    await nextFrame()
+    expect(screen.queryByText("Child")).not.toBeNull()
+
+    await userEvent.keyboard("{ArrowRight}")
+    await rowGone("Child")
+  })
+
+  it("moves the focus when the arrow would not change the row, or a modifier is held", async () => {
+    render(
+      <TreeTable
+        columns={[...NAME_COLUMNS, { accessorKey: "id", header: "Id" }]}
+      />
+    )
+
+    // A modifier leaves the key to the browser: the row stays closed.
+    cellOf("Parent").focus()
+    await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}")
+    await nextFrame()
+    expect(screen.queryByText("Child")).toBeNull()
+
+    // An open row: forward moves to the next cell.
+    cellOf("Parent").focus()
+    await userEvent.keyboard("{ArrowRight}")
+    await nextFrame()
+    expect(screen.queryByText("Child")).not.toBeNull()
+    await userEvent.keyboard("{ArrowRight}")
+    expect(document.activeElement).toBe(cellOf("parent"))
+  })
+
+  it("moves the focus from another control of the tree cell instead of toggling", async () => {
+    render(
+      <TreeTable
+        columns={[
+          {
+            accessorKey: "name",
+            header: "Name",
+            size: TREE_COLUMN_WIDTH,
+            cell: ({ row }) => (
+              <button type="button">Open {row.original.name}</button>
+            ),
+          },
+          { accessorKey: "id", header: "Id" },
+        ]}
+      />
+    )
+
+    screen.getByRole("button", { name: "Open Parent" }).focus()
+    await userEvent.keyboard("{ArrowRight}")
+    await nextFrame()
+    expect(screen.queryByText("Open Child")).toBeNull()
+    expect(document.activeElement).toBe(cellOf("parent"))
+  })
+
   it("presses another control of the tree cell with Enter, and toggles the row only when the chevron is alone", async () => {
     const onOpen = vi.fn()
     render(

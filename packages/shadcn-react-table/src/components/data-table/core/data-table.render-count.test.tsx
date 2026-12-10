@@ -118,6 +118,45 @@ describe("body re-renders", () => {
     expect(renders.count).toBe(0)
   })
 
+  it("re-renders no row for a new getRowCanExpand with the same answers", () => {
+    const renders = { count: 0 }
+    const { rerender } = render(
+      <Table renders={renders} getRowCanExpand={() => false} />
+    )
+    renders.count = 0
+    rerender(<Table renders={renders} getRowCanExpand={() => false} />)
+    expect(renders.count).toBe(0)
+  })
+
+  it("re-renders only the row whose getRowCanExpand answer changes", () => {
+    const renders = { count: 0 }
+    const { rerender } = render(
+      <Table renders={renders} getRowCanExpand={() => false} />
+    )
+    renders.count = 0
+    rerender(
+      <Table renders={renders} getRowCanExpand={(row) => row.id === "4"} />
+    )
+    // One row of two cells (a render may run twice in development).
+    expect(renders.count).toBeGreaterThan(0)
+    expect(renders.count).toBeLessThanOrEqual(4)
+  })
+
+  it("re-renders no row for new inline row drag callbacks", () => {
+    const renders = { count: 0 }
+    const callbacks = () => ({
+      onRowOrderChange: () => {},
+      onRowDragEnd: () => {},
+      onRowDropRefused: () => {},
+    })
+    const { rerender } = render(
+      <Table renders={renders} enableRowOrdering {...callbacks()} />
+    )
+    renders.count = 0
+    rerender(<Table renders={renders} enableRowOrdering {...callbacks()} />)
+    expect(renders.count).toBe(0)
+  })
+
   it("calls the latest row click handler from a skipped row", () => {
     const renders = { count: 0 }
     const first = vi.fn()

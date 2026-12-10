@@ -86,8 +86,7 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100]
 const NO_FILTER_FNS = {}
 // An empty visibility state: every column is shown.
 const NO_VISIBILITY: Record<string, boolean> = {}
-// Lets every row of a detail-panel table expand. One function for all renders:
-// the rows redraw when `getRowCanExpand` changes.
+// Lets every row of a detail-panel table expand.
 const EVERY_ROW_CAN_EXPAND = () => true
 
 /**
@@ -540,7 +539,7 @@ export function useDataTable<TData extends RowData>(
     columns,
     // There is no handle column when the row itself is dragged.
     enableRowOrdering:
-      (enableRowOrdering || enableRowDragging) && rowDragMode === "handle",
+      (enableRowOrdering || enableRowDragging) && rowDragMode !== "row",
     enableRowSelection,
     selectAllMode,
     enableSelectAll,

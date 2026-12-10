@@ -69,11 +69,10 @@ With `rowDragMode: "row"` there is no handle column: the row itself is dragged. 
 
 - **Mouse:** press on the row and drag. The row shows a grab cursor, also when it is clickable. A press on a button, link or field of the row keeps its own behavior.
 - **Touch (experimental):** press and hold the row, then drag. This is tested with synthetic touch events only, not yet on real devices, where a long press can also start a text selection.
-- **Keyboard:** Space on a cell picks the row up, but only when `enableKeyboardNavigation` is on. Without it, a table in row mode has no keyboard way to move a row.
+- **Keyboard:** Space on a cell picks the row up (Shift+Space and Ctrl+Space do not), but only when `enableKeyboardNavigation` is on. Without it, a table in row mode has no keyboard way to move a row. A screen reader hears the instructions on the cells of each draggable row.
 
 Known limits:
 
-- The screen-reader instructions are set on the row, not on each cell. Whether a screen reader reads them while a cell has the focus is not tested yet.
 - Do not change `rowDragMode` while a row is being dragged. The drag goes on, but the arrow keys then also move the grid focus.
 
 The mouse also cannot select text in a row, because a press there starts a drag. Mark the content that must stay selectable with `data-no-row-drag`:
@@ -102,6 +101,9 @@ const table = useDataTable({
   canDropRow: (row, target) => target.original.kind === "folder",
   onRowOrderChange: (activeRowId, overRowId) => {
     // Move the row under `overRowId`.
+  },
+  onRowDropRefused: () => {
+    toast("A row can only be dropped on a folder.")
   },
 })
 ```

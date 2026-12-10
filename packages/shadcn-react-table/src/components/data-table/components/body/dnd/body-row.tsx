@@ -59,9 +59,16 @@ function shouldStartRowDrag(event: React.SyntheticEvent<HTMLTableRowElement>) {
   // cells.
   if (target.closest("tr") !== event.currentTarget) return false
   if (event.type === "keydown") {
+    const key = event.nativeEvent as KeyboardEvent
+    // Shift+Space and Ctrl+Space select a row or column in a spreadsheet;
+    // only a plain Space picks the row up.
     return (
       target.matches("[data-cell-row]") &&
-      (event.nativeEvent as KeyboardEvent).code === "Space"
+      key.code === "Space" &&
+      !key.altKey &&
+      !key.ctrlKey &&
+      !key.metaKey &&
+      !key.shiftKey
     )
   }
   // A control that wraps the whole row is not a control of the row, and the
@@ -199,12 +206,10 @@ export function DataTableBodyRow<TData extends RowData>({
             style,
             "data-state": row.getIsSelected() ? "selected" : undefined,
             "data-dragging": isDragging || undefined,
-            // A row dragged by itself gets the drag listeners, the
-            // instructions for screen readers and its drop target state.
+            // A row dragged by itself gets the drag listeners and its drop
+            // target state. Its instructions for screen readers are on its
+            // cells, which hold the focus (see RowDragDescriptionContext).
             ...rowListeners,
-            "aria-describedby": rowListeners
-              ? attributes["aria-describedby"]
-              : undefined,
             [DRAG_FROM_ROW]: rowListeners ? "" : undefined,
             "data-drop-target": dropTarget,
             className: cn(

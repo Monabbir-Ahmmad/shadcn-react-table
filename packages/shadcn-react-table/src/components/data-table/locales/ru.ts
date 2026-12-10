@@ -172,5 +172,5 @@ export const dataTableLocalizationRu: DataTableLocalization = {
   resetFilters: "Сбросить", // needs review
   dragInstructionsRow:
     "Чтобы взять строку, переведите фокус на одну из её ячеек и нажмите пробел. Во время перетаскивания перемещайте её стрелками вверх и вниз. Нажмите пробел ещё раз, чтобы отпустить строку, или Escape, чтобы отменить.", // needs review
-  dragOverRefused: (label, over) => `${label} нельзя отпустить на ${over}.`, // needs review
+  dragOverRefused: (label, over) => `Нельзя отпустить на ${over}: ${label}.`, // needs review
 }

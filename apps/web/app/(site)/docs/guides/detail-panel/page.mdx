@@ -51,7 +51,7 @@ The expander column leads the data columns by default. Set `positionExpandColumn
 ```tsx
 useDataTable({
   renderDetailPanel: ({ row }) => <Detail row={row} />,
-  positionExpandColumn: "last", // "first" | "last"
+  positionExpandColumn: "last", // "first" | "last" ("inline" is for trees)
 })
 ```
 

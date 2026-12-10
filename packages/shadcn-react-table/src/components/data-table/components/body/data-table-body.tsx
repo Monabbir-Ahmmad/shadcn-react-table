@@ -39,7 +39,7 @@ import {
   getWidthStyle,
 } from "../../utils/column-styles"
 import { DataTableCreateRow } from "../editing/data-table-create-row"
-import { DataTableBodyRow } from "./dnd"
+import { DataTableBodyRow, RowDragDescriptionContext } from "./dnd"
 import { MemoRow } from "./memo-row"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { RowStateHubContext, useRowStateHub } from "./row-state-hub"
@@ -94,6 +94,10 @@ const ROW_SCOPED_KEYS = new Set([
   // Read live while a row is dragged, so a new function does not draw the
   // rows again.
   "canDropRow",
+  // Drop callbacks, read by the drag handlers outside the rows.
+  "onRowOrderChange",
+  "onRowDropRefused",
+  "onRowDragEnd",
   "refs",
   // Rows take their padding from a CSS variable on the table root.
   "density",
@@ -173,6 +177,9 @@ export function DataTableBody<TData extends RowData>({
     enableRowSelection,
   } = dt(table)
   const isGrid = enableKeyboardNavigation
+  // Rows dragged by themselves are described on their cells, which hold the
+  // focus (see RowDragDescriptionContext).
+  const rowDragDescriptionId = React.useContext(RowDragDescriptionContext)
   const rowStateHub = useRowStateHub(table.store, () => {
     const { rowSelection, rowDraft, editingCell, editingRowId } =
       table.getState()
@@ -207,8 +214,6 @@ export function DataTableBody<TData extends RowData>({
     table.options.enableCellSpanning,
     table.options.groupedColumnMode,
     table.options.keepPinnedRows,
-    // Decides which rows show a chevron.
-    table.options.getRowCanExpand,
     headerRowCount,
     virtualColumns.map((vc) => vc.index).join(),
   ]
@@ -332,6 +337,13 @@ export function DataTableBody<TData extends RowData>({
             "data-cell-span": span?.columns,
             "data-column-id": cell.column.id,
             "aria-colindex": isGrid ? colIndex + 1 : undefined,
+            "aria-describedby":
+              isGrid &&
+              rowDragDescriptionId &&
+              isRowDraggable(row) &&
+              canDragRow(row)
+                ? rowDragDescriptionId
+                : undefined,
             // The full span, also when virtualization renders only part of it.
             "aria-colspan":
               isGrid && span && span.rendered < span.columns
@@ -560,7 +572,9 @@ export function DataTableBody<TData extends RowData>({
     <MemoRow
       key={row.id}
       stateKey={`${row.id}@${rowIndex}`}
-      rowKey={[row, rowIndex]}
+      // A row redraws when it gains or loses its chevron (`getRowCanExpand`
+      // is often an inline function, so it is not a table-wide input).
+      rowKey={[row, rowIndex, row.getCanExpand()]}
       selectRowState={() => rowState(row)}
       tableDeps={tableDeps}
       render={() => renderRowContent(row, rowIndex)}
@@ -726,7 +740,12 @@ export function DataTableBody<TData extends RowData>({
                   <MemoRow
                     key={item.row.id}
                     stateKey={`${item.row.id}@${rowIndex}`}
-                    rowKey={[item.row, rowIndex, vRow.index]}
+                    rowKey={[
+                      item.row,
+                      rowIndex,
+                      vRow.index,
+                      item.row.getCanExpand(),
+                    ]}
                     selectRowState={() => rowState(item.row)}
                     tableDeps={tableDeps}
                     render={() => (

@@ -59,7 +59,7 @@ const table = useDataTable({
 })
 ```
 
-`getRowCanExpand` decides which rows show a chevron. Pass a stable function: a new one draws every row again.
+`getRowCanExpand` decides which rows show a chevron. A row draws again only when its own answer changes, so an inline function is fine.
 
 With the chevron inside the first column and keyboard navigation on, the Right arrow on a tree cell opens a closed row and the Left arrow closes an open one, like a WAI-ARIA tree grid, except that Left on a closed row or a leaf moves to the previous cell, not to the parent row. The keys swap in right-to-left tables. In every other case the arrows move between cells. The chevron holds `aria-expanded`, in every mode. Enter or F2 on a cell that has one other control presses that control, except a field or a control that acts on a key (a menu button, a drag handle), which gets the focus instead; with several controls the focus moves to the first. They toggle the row only when the chevron is the cell's only control.
 
@@ -116,7 +116,8 @@ function LazySubRowsExample() {
     columns: [{ accessorKey: "name", header: "Folder" }],
     getRowId: (row) => row.id,
     getSubRows: (row) => row.subRows,
-    getRowCanExpand: folderCanExpand,
+    // Rows can expand before their children are loaded.
+    getRowCanExpand: (row) => row.original.hasChildren,
     enablePagination: false,
     state: { expanded },
     onExpandedChange: (updater) => {

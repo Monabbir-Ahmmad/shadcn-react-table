@@ -12,6 +12,7 @@ import { DataTable } from "./data-table"
 import { DataTableDndProvider, type RowDropTarget } from "./dnd-scope"
 import type { DataTableColumnDef } from "./table-types"
 import type { UseDataTableOptions } from "./types"
+import { defaultLocalization } from "./localization"
 import { useDataTable } from "./use-data-table"
 
 afterEach(cleanup)
@@ -221,6 +222,36 @@ describe("rows dragged by themselves", () => {
 
     expect(onRowOrderChange).toHaveBeenCalledTimes(1)
     expect(onRowOrderChange).toHaveBeenCalledWith("row-1", "row-3")
+  })
+
+  it("describes its keys on the cells of a draggable row only", async () => {
+    render(<RowTable enableRowOrdering={(row) => row.id !== "row-2"} />)
+    await nextFrame()
+    const id = cellOf("Name 1").getAttribute("aria-describedby")
+    expect(document.getElementById(id!)?.textContent).toBe(
+      defaultLocalization.dragInstructionsRow
+    )
+    expect(
+      cellOf("Name 1").closest("tr")!.hasAttribute("aria-describedby")
+    ).toBe(false)
+    expect(cellOf("Name 2").hasAttribute("aria-describedby")).toBe(false)
+  })
+
+  it("picks a row up with a plain Space only", async () => {
+    render(<RowTable />)
+    await nextFrame()
+    const row = cellOf("Name 1").closest("tr")!
+
+    cellOf("Name 1").focus()
+    await userEvent.keyboard("{Shift>}{ }{/Shift}")
+    await nextFrame()
+    expect(row.hasAttribute("data-dragging")).toBe(false)
+
+    cellOf("Name 1").focus()
+    await userEvent.keyboard("{ }")
+    await nextFrame()
+    expect(row.hasAttribute("data-dragging")).toBe(true)
+    await userEvent.keyboard("{Escape}")
   })
 
   it("leaves a press on a control of the row to the control", async () => {
@@ -613,6 +644,10 @@ describe("rows dragged by themselves", () => {
         (cellMiddle.top + cellMiddle.height / 2),
     })
 
+    // dnd-kit may scroll the surface during the drag (the pointer is near its
+    // top). The drop point, in the middle of the header, must still be over
+    // a row hidden under the header, or the test would prove nothing.
+    expect(surface.scrollTop).toBeGreaterThan(header.height / 2)
     expect(onRowOrderChange).not.toHaveBeenCalled()
   })
 
@@ -745,5 +780,95 @@ describe("rows dragged by themselves in a DataTableDndProvider", () => {
     ]
     expect(row.id).toBe("row-1")
     expect(target.type).toBe("table")
+    expect(target.type === "table" && target.rowId).toBe("row-2")
+  })
+
+  it("asks canDropRow only within a table, and reports a refused drop there", async () => {
+    const canDropRow = vi.fn<
+      (row: { id: string }, target: { id: string }) => boolean
+    >(() => false)
+    const otherRows = rows.map((row) => ({
+      id: `other-${row.id}`,
+      name: `Other ${row.name}`,
+    }))
+    const onRowDropRefused = vi.fn()
+    const onRowOrderChange = vi.fn()
+    render(
+      <DataTableDndProvider>
+        <section aria-label="Left">
+          <RowTable
+            canDropRow={canDropRow}
+            onRowDropRefused={onRowDropRefused}
+            onRowOrderChange={onRowOrderChange}
+            onRowDragEnd={() => {}}
+          />
+        </section>
+        <section aria-label="Right">
+          <RowTable data={otherRows} />
+        </section>
+      </DataTableDndProvider>
+    )
+    await nextFrame()
+    const left = within(screen.getByRole("region", { name: "Left" }))
+    const right = within(screen.getByRole("region", { name: "Right" }))
+    const middle = (element: HTMLElement) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return { x: left + width / 2, y: top + height / 2 }
+    }
+    const dragTo = async (target: HTMLElement) => {
+      const from = middle(left.getByText("Name 1"))
+      const to = middle(target)
+      await dragPointer(left.getByText("Name 1"), {
+        dx: to.x - from.x,
+        dy: to.y - from.y,
+      })
+    }
+
+    // Over a row of the other table: canDropRow is never asked about it (the
+    // pointer passes over rows of its own table on the way), and nothing is
+    // refused.
+    await dragTo(right.getByText("Other Name 2"))
+    expect(
+      canDropRow.mock.calls.some(([, target]) => target.id.startsWith("other"))
+    ).toBe(false)
+    expect(onRowDropRefused).not.toHaveBeenCalled()
+    expect(document.querySelector("[data-drop-target]")).toBeNull()
+
+    // Over a row of its own table: refused, and reported apart.
+    await dragTo(left.getByText("Name 3"))
+    expect(canDropRow).toHaveBeenCalled()
+    expect(onRowDropRefused).toHaveBeenCalledWith("row-1", "row-3")
+    expect(onRowOrderChange).not.toHaveBeenCalled()
+  })
+
+  it("describes each table's own keys when a table with handles is next to one in row mode", async () => {
+    render(
+      <DataTableDndProvider>
+        <section aria-label="Handles">
+          <RowTable rowDragMode="handle" />
+        </section>
+        <section aria-label="Rows">
+          <RowTable />
+        </section>
+      </DataTableDndProvider>
+    )
+    await nextFrame()
+    const rowCell = within(screen.getByRole("region", { name: "Rows" }))
+      .getByText("Name 1")
+      .closest("td")!
+    const description = document.getElementById(
+      rowCell.getAttribute("aria-describedby")!
+    )
+    expect(description?.textContent).toBe(
+      defaultLocalization.dragInstructionsRow
+    )
+    // The handles keep the shared instructions of the drag context.
+    const handle = within(screen.getByRole("region", { name: "Handles" }))
+      .getAllByRole("button")
+      .find((button) => button.getAttribute("aria-roledescription"))!
+    expect(
+      document.getElementById(handle.getAttribute("aria-describedby")!)
+        ?.textContent
+    ).toBe(defaultLocalization.dragInstructions)
   })
 })

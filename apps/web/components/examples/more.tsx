@@ -507,10 +507,6 @@ const ROOT_FOLDERS: Folder[] = ["Design", "Engineering", "Sales"].map(
   (name) => ({ id: name.toLowerCase(), name, hasChildren: true })
 )
 
-// Rows can expand before their children are loaded. The table draws its rows
-// again when this function changes, so it is one function for every render.
-const folderCanExpand = (row: { original: Folder }) => row.original.hasChildren
-
 /** Adds loaded children to the folder with `id`. */
 function withChildren(nodes: Folder[], id: string, children: Folder[]) {
   return nodes.map((node): Folder =>
@@ -532,7 +528,8 @@ function LazySubRowsExample() {
     columns: [{ accessorKey: "name", header: "Folder" }],
     getRowId: (row) => row.id,
     getSubRows: (row) => row.subRows,
-    getRowCanExpand: folderCanExpand,
+    // Rows can expand before their children are loaded.
+    getRowCanExpand: (row) => row.original.hasChildren,
     enablePagination: false,
     state: { expanded },
     onExpandedChange: (updater) => {
