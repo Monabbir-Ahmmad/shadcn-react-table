@@ -1,6 +1,7 @@
 import type { IconLibrary } from "@/components/examples/icon-sets"
 import { DEFAULT_STYLE, isStyleName, type StyleName } from "@/lib/site-styles"
 import {
+  fitMenuAccent,
   fitRadius,
   isMenuColor,
   isRadiusName,
@@ -53,10 +54,12 @@ export function migratePrefs(saved: Partial<ThemePrefs>): ThemePrefs {
   const prefs = { ...DEFAULT_PREFS, ...saved }
   const style = isStyleName(prefs.style) ? prefs.style : DEFAULT_STYLE
   const radius = RADIUS_RENAMES[prefs.radius] ?? prefs.radius
+  const menuColor = isMenuColor(prefs.menuColor) ? prefs.menuColor : "default"
   return {
     ...prefs,
     radius: fitRadius(style, isRadiusName(radius) ? radius : "default"),
-    menuColor: isMenuColor(prefs.menuColor) ? prefs.menuColor : "default",
+    menuColor,
+    menuAccent: fitMenuAccent(menuColor, prefs.menuAccent),
     style,
   }
 }

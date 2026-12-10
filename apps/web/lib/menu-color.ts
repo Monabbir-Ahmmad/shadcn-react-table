@@ -1,4 +1,4 @@
-import { isInverted, type MenuColor } from "@/lib/theme-presets"
+import { isInverted, isTranslucent, type MenuColor } from "@/lib/theme-presets"
 
 // A closing menu is skipped: the translucent class turns animations off,
 // which would cancel its exit animation and leave Radix holding it open.
@@ -10,8 +10,7 @@ function update(color: MenuColor) {
   const menus = document.querySelectorAll<HTMLElement>(MENUS)
   if (!menus.length) return
   const inverted = isInverted(color)
-  const translucent =
-    color === "default-translucent" || color === "inverted-translucent"
+  const translucent = isTranslucent(color)
 
   // Transitions off for the swap, so menus don't animate between looks.
   menus.forEach((menu) => {

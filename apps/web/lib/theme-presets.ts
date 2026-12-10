@@ -315,6 +315,18 @@ export function isInverted(color: MenuColor): boolean {
   return color === "inverted" || color === "inverted-translucent"
 }
 
+export function isTranslucent(color: MenuColor): boolean {
+  return color === "default-translucent" || color === "inverted-translucent"
+}
+
+/**
+ * A menu accent that suits `color`: translucent menus draw their own item
+ * highlight, so Bold would not show and shadcn pairs them with Subtle.
+ */
+export function fitMenuAccent(color: MenuColor, accent: string): string {
+  return isTranslucent(color) ? "subtle" : accent
+}
+
 export const ICON_LIBS: { name: IconLibrary; label: string }[] = [
   { name: "lucide", label: "Lucide" },
   { name: "remix", label: "Remix" },

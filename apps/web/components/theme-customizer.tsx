@@ -37,11 +37,13 @@ import type { IconLibrary } from "@/components/examples/icon-sets"
 import {
   ACCENTS,
   BASE_COLORS,
+  fitMenuAccent,
   fitRadius,
   FONTS,
   ICON_LIBS,
   isInverted,
   isRadiusLocked,
+  isTranslucent,
   MENU_ACCENTS,
   MENU_COLORS,
   RADIUS_PRESETS,
@@ -145,13 +147,27 @@ export function ThemeCustomizer({
     applyStyle(picks.style, BASE_PATH)
   }, [picks.style])
 
+  // The menu accent last picked with solid menus, restored when menus turn
+  // solid again (translucent menus force Subtle), like shadcn's create page.
+  const [solidAccent, setSolidAccent] = React.useState(picks.menuAccent)
+
   // Every pick keeps the radius within the style's rules (Lyra and Sera
-  // are square, Rhea has no Large), like shadcn's create page.
-  const pick = (key: keyof Picks) => (value: string) =>
-    setPicks((prev) => {
-      const next = { ...prev, [key]: value } as Picks
-      return { ...next, radius: fitRadius(next.style, next.radius) }
+  // are square, Rhea has no Large) and the menu accent within the menu
+  // color's (translucent menus use Subtle), like shadcn's create page.
+  const pick = (key: keyof Picks) => (value: string) => {
+    const next = { ...picks, [key]: value } as Picks
+    const wasTranslucent = isTranslucent(picks.menuColor)
+    const translucent = isTranslucent(next.menuColor)
+    if (!wasTranslucent && translucent) setSolidAccent(picks.menuAccent)
+    setPicks({
+      ...next,
+      radius: fitRadius(next.style, next.radius),
+      menuAccent:
+        wasTranslucent && !translucent
+          ? solidAccent
+          : fitMenuAccent(next.menuColor, next.menuAccent),
     })
+  }
 
   return (
     <Sheet modal={false}>
@@ -275,6 +291,7 @@ export function ThemeCustomizer({
                   )}
                 />
               ),
+              disabled: m.name === "bold" && isTranslucent(picks.menuColor),
             }))}
           />
           <Picker
@@ -319,16 +336,17 @@ export function ThemeCustomizer({
             size="sm"
             onClick={() => {
               const style = random(STYLES).name
+              const menuColor = random(
+                MENU_COLORS.filter((m) => !(dark && isInverted(m.name)))
+              ).name
               setPicks({
                 accent: random(ACCENTS).name,
                 base: random(BASE_COLORS).name,
                 font: random(FONTS).name,
                 heading: random(FONTS).name,
                 radius: fitRadius(style, random(RADIUS_PRESETS).name),
-                menuAccent: random(MENU_ACCENTS).name,
-                menuColor: random(
-                  MENU_COLORS.filter((m) => !(dark && isInverted(m.name)))
-                ).name,
+                menuAccent: fitMenuAccent(menuColor, random(MENU_ACCENTS).name),
+                menuColor,
                 style,
               })
               onIconLibraryChange(random(ICON_LIBS).name)

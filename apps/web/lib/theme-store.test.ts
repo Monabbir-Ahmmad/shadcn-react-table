@@ -40,6 +40,13 @@ describe("migratePrefs", () => {
     )
   })
 
+  it("pairs a saved translucent menu with the Subtle accent", () => {
+    expect(
+      migratePrefs({ menuColor: "default-translucent", menuAccent: "bold" })
+        .menuAccent
+    ).toBe("subtle")
+  })
+
   it("keeps a known menu color", () => {
     expect(migratePrefs({ menuColor: "inverted-translucent" }).menuColor).toBe(
       "inverted-translucent"

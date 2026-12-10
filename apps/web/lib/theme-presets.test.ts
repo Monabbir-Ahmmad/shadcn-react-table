@@ -5,8 +5,10 @@ import {
   BASE_COLORS,
   fitRadius,
   FONTS,
+  fitMenuAccent,
   isInverted,
   isRadiusLocked,
+  isTranslucent,
   MENU_ACCENTS,
   MENU_COLORS,
   RADII,
@@ -184,6 +186,24 @@ describe("menu color", () => {
     expect(isInverted("inverted-translucent")).toBe(true)
     expect(isInverted("default")).toBe(false)
     expect(isInverted("default-translucent")).toBe(false)
+  })
+})
+
+describe("translucent menus", () => {
+  it("treats only the translucent colors as translucent", () => {
+    expect(isTranslucent("default-translucent")).toBe(true)
+    expect(isTranslucent("inverted-translucent")).toBe(true)
+    expect(isTranslucent("default")).toBe(false)
+    expect(isTranslucent("inverted")).toBe(false)
+  })
+
+  it.each([
+    ["default-translucent", "bold", "subtle"],
+    ["inverted-translucent", "bold", "subtle"],
+    ["default", "bold", "bold"],
+    ["inverted", "subtle", "subtle"],
+  ] as const)("fits %s + %s to %s", (color, accent, fitted) => {
+    expect(fitMenuAccent(color, accent)).toBe(fitted)
   })
 })
 
