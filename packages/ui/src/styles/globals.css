@@ -32,7 +32,7 @@
   --chart-3: oklch(0.648 0.2 131.684);
   --chart-4: oklch(0.532 0.157 131.589);
   --chart-5: oklch(0.453 0.124 130.933);
-  --radius: 0;
+  --radius: 0.625rem;
   --highlight: oklch(0.905 0.158 96.5);
   --highlight-foreground: oklch(0.35 0.07 72);
   --sidebar: oklch(0.987 0.002 197.1);
@@ -81,6 +81,13 @@
   --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.56 0.021 213.5);
+}
+
+/* shadcn locks Lyra and Sera to square corners. The customizer does the same
+   with its own variables; this covers first paint, before it loads. */
+.style-lyra,
+.style-sera {
+  --radius: 0;
 }
 
 /* The radius scale is `static`, so the page always declares it: the linked

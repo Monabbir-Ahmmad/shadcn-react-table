@@ -37,22 +37,27 @@ import type { IconLibrary } from "@/components/examples/icon-sets"
 import {
   ACCENTS,
   BASE_COLORS,
+  fitRadius,
   FONTS,
   ICON_LIBS,
+  isInverted,
+  isRadiusLocked,
   MENU_ACCENTS,
-  RADII,
+  MENU_COLORS,
+  RADIUS_PRESETS,
+  radiusValue,
+  themeCss,
   themeVars,
+  type MenuColor,
+  type RadiusName,
 } from "@/lib/theme-presets"
 import { applyStyle } from "@/lib/apply-style"
+import { applyThemeCss } from "@/lib/apply-theme"
+import { applyMenuColor } from "@/lib/menu-color"
 import { STYLES, type StyleName } from "@/lib/site-styles"
 import { DEFAULT_PREFS, readPrefs, writePrefs } from "@/lib/theme-store"
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
-
-function setVars(vars: Record<string, string>) {
-  const root = document.documentElement
-  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
-}
 
 /** The picks that restyle the site: CSS variables and the shadcn style. */
 type Picks = {
@@ -60,8 +65,9 @@ type Picks = {
   base: string
   font: string
   heading: string
-  radius: string
+  radius: RadiusName
   menuAccent: string
+  menuColor: MenuColor
   style: StyleName
 }
 
@@ -72,6 +78,7 @@ const pickOf = (prefs: typeof DEFAULT_PREFS): Picks => ({
   heading: prefs.heading,
   radius: prefs.radius,
   menuAccent: prefs.menuAccent,
+  menuColor: prefs.menuColor,
   style: prefs.style,
 })
 
@@ -115,9 +122,22 @@ export function ThemeCustomizer({
 
   React.useEffect(() => {
     if (!mounted) return
-    setVars(themeVars(picks, dark))
+    const theme = { ...picks, radius: radiusValue(picks.radius) }
+    applyThemeCss(themeCss(theme))
+    // The layout sets the default fonts inline on <html> (for first paint),
+    // and inline beats the theme's <style>, so font picks stay inline too.
+    const vars = themeVars(theme, false)
+    for (const name of ["--font-sans", "--font-heading"]) {
+      if (vars[name])
+        document.documentElement.style.setProperty(name, vars[name])
+    }
     writePrefs({ ...picks, icons: iconLibrary })
-  }, [mounted, picks, dark, iconLibrary])
+  }, [mounted, picks, iconLibrary])
+
+  React.useLayoutEffect(
+    () => applyMenuColor(picks.menuColor),
+    [picks.menuColor]
+  )
 
   // Before paint, and without the mounted gate: hydration may reset the class
   // the head script set, and this puts the saved style back at once.
@@ -125,8 +145,13 @@ export function ThemeCustomizer({
     applyStyle(picks.style, BASE_PATH)
   }, [picks.style])
 
+  // Every pick keeps the radius within the style's rules (Lyra and Sera
+  // are square, Rhea has no Large), like shadcn's create page.
   const pick = (key: keyof Picks) => (value: string) =>
-    setPicks((prev) => ({ ...prev, [key]: value }))
+    setPicks((prev) => {
+      const next = { ...prev, [key]: value } as Picks
+      return { ...next, radius: fitRadius(next.style, next.radius) }
+    })
 
   return (
     <Sheet modal={false}>
@@ -227,10 +252,12 @@ export function ThemeCustomizer({
             label="Radius"
             value={picks.radius}
             onChange={pick("radius")}
-            options={RADII.map((r) => ({
-              value: r,
-              label: `${parseFloat(r)} rem`,
-              preview: <Corner radius={r} />,
+            disabled={isRadiusLocked(picks.style)}
+            options={RADIUS_PRESETS.map((r) => ({
+              value: r.name,
+              label: r.label,
+              preview: <Corner radius={r.value} />,
+              disabled: picks.style === "rhea" && r.name === "large",
             }))}
           />
           <Picker
@@ -248,6 +275,25 @@ export function ThemeCustomizer({
                   )}
                 />
               ),
+            }))}
+          />
+          <Picker
+            label="Menu color"
+            value={picks.menuColor}
+            onChange={pick("menuColor")}
+            options={MENU_COLORS.map((m) => ({
+              value: m.name,
+              label: m.label,
+              preview: (
+                <span
+                  className={cn(
+                    "h-3 w-5 rounded-[3px] border border-foreground/10",
+                    isInverted(m.name) ? "bg-foreground" : "bg-popover",
+                    m.name.endsWith("translucent") && "opacity-50"
+                  )}
+                />
+              ),
+              disabled: dark && isInverted(m.name),
             }))}
           />
           <Picker
@@ -272,14 +318,18 @@ export function ThemeCustomizer({
             variant="outline"
             size="sm"
             onClick={() => {
+              const style = random(STYLES).name
               setPicks({
                 accent: random(ACCENTS).name,
                 base: random(BASE_COLORS).name,
                 font: random(FONTS).name,
                 heading: random(FONTS).name,
-                radius: random(RADII),
+                radius: fitRadius(style, random(RADIUS_PRESETS).name),
                 menuAccent: random(MENU_ACCENTS).name,
-                style: random(STYLES).name,
+                menuColor: random(
+                  MENU_COLORS.filter((m) => !(dark && isInverted(m.name)))
+                ).name,
+                style,
               })
               onIconLibraryChange(random(ICON_LIBS).name)
             }}
@@ -330,22 +380,29 @@ function Picker({
   value,
   onChange,
   options,
+  disabled,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
-  options: { value: string; label: string; preview: React.ReactNode }[]
+  options: {
+    value: string
+    label: string
+    preview: React.ReactNode
+    disabled?: boolean
+  }[]
+  disabled?: boolean
 }) {
   const id = React.useId()
   return (
     <Row label={label} id={id}>
-      <Select value={value} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id={id} size="sm" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper">
           {options.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
+            <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
               <span className="flex w-5 shrink-0 justify-center">
                 {o.preview}
               </span>

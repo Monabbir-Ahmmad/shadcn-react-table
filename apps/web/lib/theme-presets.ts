@@ -1,4 +1,5 @@
 import type { IconLibrary } from "@/components/examples/icon-sets"
+import type { StyleName } from "@/lib/site-styles"
 
 // --- Accent presets (the --primary token) ----------------------------------
 export type Accent = {
@@ -265,6 +266,55 @@ export const MENU_ACCENTS = [
 
 export const RADII = ["0rem", "0.3rem", "0.45rem", "0.625rem", "1rem"]
 
+/** The site customizer's radius presets: shadcn's create page list. */
+export const RADIUS_PRESETS = [
+  { name: "default", label: "Default", value: "0.625rem" },
+  { name: "none", label: "None", value: "0" },
+  { name: "small", label: "Small", value: "0.45rem" },
+  { name: "medium", label: "Medium", value: "0.625rem" },
+  { name: "large", label: "Large", value: "0.875rem" },
+] as const
+
+export type RadiusName = (typeof RADIUS_PRESETS)[number]["name"]
+
+export function isRadiusName(value: unknown): value is RadiusName {
+  return RADIUS_PRESETS.some((r) => r.name === value)
+}
+
+export function radiusValue(name: RadiusName): string {
+  return RADIUS_PRESETS.find((r) => r.name === name)!.value
+}
+
+/** Lyra and Sera are square by design: shadcn locks their radius to none. */
+export function isRadiusLocked(style: StyleName): boolean {
+  return style === "lyra" || style === "sera"
+}
+
+/** A radius that suits `style`, by shadcn's rules (Rhea has no Large). */
+export function fitRadius(style: StyleName, radius: RadiusName): RadiusName {
+  if (isRadiusLocked(style)) return "none"
+  if (style === "rhea" && radius === "large") return "default"
+  return radius
+}
+
+/** How menus look: shadcn's menu colors (inverted menus use dark colors). */
+export const MENU_COLORS = [
+  { name: "default", label: "Default / Solid" },
+  { name: "default-translucent", label: "Default / Translucent" },
+  { name: "inverted", label: "Inverted / Solid" },
+  { name: "inverted-translucent", label: "Inverted / Translucent" },
+] as const
+
+export type MenuColor = (typeof MENU_COLORS)[number]["name"]
+
+export function isMenuColor(value: unknown): value is MenuColor {
+  return MENU_COLORS.some((m) => m.name === value)
+}
+
+export function isInverted(color: MenuColor): boolean {
+  return color === "inverted" || color === "inverted-translucent"
+}
+
 export const ICON_LIBS: { name: IconLibrary; label: string }[] = [
   { name: "lucide", label: "Lucide" },
   { name: "remix", label: "Remix" },
@@ -302,4 +352,20 @@ export function themeVars(
       "--accent-foreground": a.primaryForeground,
     }),
   }
+}
+
+/**
+ * The theme for both modes as CSS: the light variables on `:root`, then the
+ * dark ones on `.dark`, so anything with the `dark` class (an inverted
+ * menu, say) picks up the chosen dark colors too.
+ */
+export function themeCss(prefs: Parameters<typeof themeVars>[0]): string {
+  const block = (vars: Record<string, string>) =>
+    Object.entries(vars)
+      .map(([name, value]) => `${name}:${value};`)
+      .join("")
+  return (
+    `:root{${block(themeVars(prefs, false))}}\n` +
+    `.dark{${block(themeVars(prefs, true))}}`
+  )
 }

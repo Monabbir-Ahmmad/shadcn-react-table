@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import { DEFAULT_PREFS, migratePrefs } from "./theme-store"
-import { RADII } from "./theme-presets"
 
 describe("migratePrefs", () => {
   it("fills missing prefs from the defaults", () => {
@@ -12,14 +11,39 @@ describe("migratePrefs", () => {
     })
   })
 
-  it("moves the old 0.65rem radius to the 0.625rem preset", () => {
-    expect(migratePrefs({ radius: "0.65rem" }).radius).toBe("0.625rem")
-    expect(RADII).toContain("0.625rem")
+  it("starts at shadcn's default radius and solid menus", () => {
+    expect(DEFAULT_PREFS.radius).toBe("default")
+    expect(DEFAULT_PREFS.menuColor).toBe("default")
   })
 
-  it("keeps current radii as they are", () => {
-    for (const radius of RADII)
-      expect(migratePrefs({ radius }).radius).toBe(radius)
+  it.each([
+    ["0rem", "default"],
+    ["0.3rem", "small"],
+    ["0.45rem", "small"],
+    ["0.625rem", "medium"],
+    ["0.65rem", "medium"],
+    ["1rem", "large"],
+    ["bogus", "default"],
+    ["large", "large"],
+  ])("moves a saved %s radius to %s", (radius, name) => {
+    expect(migratePrefs({ radius: radius as never }).radius).toBe(name)
+  })
+
+  it("locks a saved Lyra radius to none", () => {
+    expect(migratePrefs({ style: "lyra", radius: "small" }).radius).toBe("none")
+  })
+
+  it("defaults a missing or unknown menu color", () => {
+    expect(migratePrefs({}).menuColor).toBe("default")
+    expect(migratePrefs({ menuColor: "bogus" as never }).menuColor).toBe(
+      "default"
+    )
+  })
+
+  it("keeps a known menu color", () => {
+    expect(migratePrefs({ menuColor: "inverted-translucent" }).menuColor).toBe(
+      "inverted-translucent"
+    )
   })
 
   it("defaults the style to Maia", () => {

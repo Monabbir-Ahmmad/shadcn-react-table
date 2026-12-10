@@ -1,13 +1,21 @@
 import type { IconLibrary } from "@/components/examples/icon-sets"
 import { DEFAULT_STYLE, isStyleName, type StyleName } from "@/lib/site-styles"
+import {
+  fitRadius,
+  isMenuColor,
+  isRadiusName,
+  type MenuColor,
+  type RadiusName,
+} from "@/lib/theme-presets"
 
 export interface ThemePrefs {
   accent: string
   base: string
   font: string
   heading: string
-  radius: string
+  radius: RadiusName
   menuAccent: string
+  menuColor: MenuColor
   icons: IconLibrary
   /** The shadcn style the whole site renders in. */
   style: StyleName
@@ -20,22 +28,36 @@ export const DEFAULT_PREFS: ThemePrefs = {
   base: "mist",
   font: "geist",
   heading: "geist",
-  radius: "0rem",
+  radius: "default",
   menuAccent: "subtle",
+  menuColor: "default",
   icons: "lucide",
   style: DEFAULT_STYLE,
 }
 
-/** Radii saved by earlier versions, mapped to the current presets. */
-const RADIUS_RENAMES: Record<string, string> = { "0.65rem": "0.625rem" }
+/**
+ * Radii saved by earlier versions (CSS values) mapped to shadcn's presets.
+ * 0rem was the old starting value, so it becomes the new one.
+ */
+const RADIUS_RENAMES: Record<string, RadiusName> = {
+  "0rem": "default",
+  "0.3rem": "small",
+  "0.45rem": "small",
+  "0.625rem": "medium",
+  "0.65rem": "medium",
+  "1rem": "large",
+}
 
 /** Saved prefs over the defaults, with old values moved to current ones. */
 export function migratePrefs(saved: Partial<ThemePrefs>): ThemePrefs {
   const prefs = { ...DEFAULT_PREFS, ...saved }
+  const style = isStyleName(prefs.style) ? prefs.style : DEFAULT_STYLE
+  const radius = RADIUS_RENAMES[prefs.radius] ?? prefs.radius
   return {
     ...prefs,
-    radius: RADIUS_RENAMES[prefs.radius] ?? prefs.radius,
-    style: isStyleName(prefs.style) ? prefs.style : DEFAULT_STYLE,
+    radius: fitRadius(style, isRadiusName(radius) ? radius : "default"),
+    menuColor: isMenuColor(prefs.menuColor) ? prefs.menuColor : "default",
+    style,
   }
 }
 
