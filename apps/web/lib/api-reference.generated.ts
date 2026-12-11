@@ -3355,6 +3355,14 @@ export const slots: ApiMember[] = [
     description: 'Inline create row (createDisplayMode: "row").',
   },
   {
+    name: "data-table-detail-cell",
+    type: "",
+    required: true,
+    default: null,
+    description:
+      "The cell that holds a row's detail panel (`renderDetailPanel`); it spans the row and is left out of the edge columns' padding.",
+  },
+  {
     name: "data-table-drag-preview",
     type: "",
     required: true,

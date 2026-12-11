@@ -623,3 +623,50 @@ describe("progress bar", () => {
     expect(at.left).toBeCloseTo(box.left + surface.clientLeft, 0)
   })
 })
+
+type PanelRow = { id: string; name: string; city: string }
+
+function DetailPanelTable({ panelClassName }: { panelClassName?: string }) {
+  const table = useDataTable<PanelRow>({
+    columns: [
+      { accessorKey: "name", header: "Name" },
+      { accessorKey: "city", header: "City" },
+    ],
+    data: [{ id: "0", name: "Ann", city: "Oslo" }],
+    getRowId: (row) => row.id,
+    enablePagination: false,
+    renderDetailPanel: () => "Details of Ann",
+    initialState: { expanded: { "0": true } },
+    slotProps: panelClassName
+      ? { detailPanel: { className: panelClassName } }
+      : undefined,
+  })
+  return <DataTable table={table} />
+}
+
+describe("edge cell padding", () => {
+  it("pads the edge cells of a row, but not the detail panel cell", async () => {
+    render(<DetailPanelTable />)
+    await nextFrame()
+    const nameCell = screen.getByText("Ann").closest("td")!
+    const cityCell = screen.getByText("Oslo").closest("td")!
+    const panelCell = screen.getByText("Details of Ann").closest("td")!
+
+    // The toolbars' padding at the default (comfortable) density.
+    expect(
+      getComputedStyle(nameCell.closest("tr")!.firstElementChild!)
+        .paddingInlineStart
+    ).toBe("16px")
+    expect(getComputedStyle(cityCell).paddingInlineEnd).toBe("16px")
+    expect(getComputedStyle(panelCell).paddingInlineStart).toBe("0px")
+    expect(getComputedStyle(panelCell).paddingInlineEnd).toBe("0px")
+  })
+
+  it("lets slotProps.detailPanel set the panel cell's padding", async () => {
+    render(<DetailPanelTable panelClassName="px-2" />)
+    await nextFrame()
+    const panelCell = screen.getByText("Details of Ann").closest("td")!
+    expect(getComputedStyle(panelCell).paddingInlineStart).toBe("8px")
+    expect(getComputedStyle(panelCell).paddingInlineEnd).toBe("8px")
+  })
+})

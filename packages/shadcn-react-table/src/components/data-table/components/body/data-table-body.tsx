@@ -513,6 +513,8 @@ export function DataTableBody<TData extends RowData>({
   const detailCellProps = (row: DataTableRow<TData>) =>
     mergeProps(
       {
+        // Left out of the table's edge cell padding (EDGE_CELL_PADDING).
+        "data-slot": "data-table-detail-cell",
         colSpan: visibleColumnCount,
         className: "bg-muted/20 p-0",
       } as React.ComponentProps<"td">,
