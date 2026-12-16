@@ -6,6 +6,12 @@ see the [updating guide](https://monabbir-ahmmad.github.io/shadcn-react-table/do
 Changes waiting for a release are in [`.changeset/`](../../.changeset), and
 move here when the next version is cut.
 
+## 1.6.1
+
+### Patch Changes
+
+- **Fixed:** A detail panel no longer gets the table's edge padding on both sides of its cell, on top of its own. Its cell is marked `data-slot="data-table-detail-cell"`, and a padding class passed through `slotProps.detailPanel` now applies.
+
 ## 1.6.0
 
 ### Minor Changes
