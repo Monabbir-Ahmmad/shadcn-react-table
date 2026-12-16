@@ -234,6 +234,8 @@ const SLOT_DESCRIPTIONS = {
   "data-table-pagination-buttons":
     "The first / previous / next / last page buttons.",
   "data-table-create-row": 'Inline create row (createDisplayMode: "row").',
+  "data-table-detail-cell":
+    "The cell that holds a row's detail panel (`renderDetailPanel`); it spans the row and is left out of the edge columns' padding.",
   "data-table-drag-preview":
     "Floating preview of a row dragged inside a DataTableDndProvider.",
   "data-table-group-zone":
