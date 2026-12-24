@@ -34,7 +34,7 @@ const dataOf = (item: Item) => (item.data.current ?? {}) as DragData
  *  dragged column can be dropped on one, which is named by what it does. */
 const INJECTED_COLUMN_LABELS = new Map<string, keyof DataTableLocalization>([
   [SELECTION_COLUMN_ID, "selectRow"],
-  [EXPAND_COLUMN_ID, "expand"],
+  [EXPAND_COLUMN_ID, "toggleRowExpanded"],
   [ROW_DRAG_COLUMN_ID, "reorderRow"],
   [ROW_PIN_COLUMN_ID, "pinRow"],
   [ROW_ACTIONS_COLUMN_ID, "rowActions"],

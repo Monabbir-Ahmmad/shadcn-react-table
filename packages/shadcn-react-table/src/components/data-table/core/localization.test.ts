@@ -58,6 +58,10 @@ describe("localization keys", () => {
     // The density button looks its labels up by a key it holds in a map.
     for (const [, key] of source.matchAll(/"(density[A-Z]\w+)"/g)) read.add(key)
 
+    // So do the names of the built-in columns in the drag announcements.
+    for (const [, key] of source.matchAll(/_COLUMN_ID, "(\w+)"\]/g))
+      read.add(key)
+
     expect(Object.keys(en).filter((key) => !read.has(key))).toEqual(DEPRECATED)
   })
 

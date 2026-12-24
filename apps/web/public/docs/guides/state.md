@@ -136,7 +136,9 @@ To re-render only a small part of your component, use `table.Subscribe` instead:
 </table.Subscribe>
 ```
 
-Event handlers, effects and the table's own render props (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) always see the current state; only reads during your component's render need this.
+Event handlers, effects and the toolbar's render props (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) always see the current state; only reads during your component's render need this.
+
+What you draw inside a row (`cell`, `renderRowActions`, `renderDetailPanel`, and `slotProps` functions for rows and cells) follows the data, sorting, filters, page and expanded rows, but not state that rows don't show, such as `isFullscreen` or an open search box. See [Functions that read the table state](/docs/guides/slot-props#functions-that-read-the-table-state).
 
 ## Reading and setting from the instance
 
