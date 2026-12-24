@@ -143,6 +143,20 @@ describe("advanced filter", () => {
   })
 })
 
+describe("advanced filter dialog", () => {
+  it("names the operator picker for screen readers", () => {
+    mount({
+      initialState: {
+        showAdvancedFilterPanel: true,
+        advancedFilter: { logic: "and", rules: [contains("a", "ann")] },
+      },
+    })
+    expect(screen.getByRole("combobox", { name: "Operator" }).textContent).toBe(
+      "contains"
+    )
+  })
+})
+
 describe("advanced filter on tree data", () => {
   const tree: Item[] = [
     {

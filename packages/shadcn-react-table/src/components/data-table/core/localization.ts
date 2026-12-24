@@ -27,8 +27,6 @@ export interface DataTableLocalization {
   sortAscending: string
   sortDescending: string
   clearSort: string
-  sortedAscending: string
-  sortedDescending: string
 
   // Column actions
   columnActions: string
@@ -46,17 +44,13 @@ export interface DataTableLocalization {
   // Grouping / expansion
   groupByColumn: (column: string) => string
   ungroupByColumn: (column: string) => string
-  groupedBy: string
   dropToGroupBy: string
-  expand: string
-  collapse: string
   expandAll: string
   collapseAll: string
   toggleRowExpanded: string
 
   // Column visibility
   columnVisibility: string
-  toggleColumnVisibility: string
 
   // Filtering
   filterByColumn: (column: string) => string
@@ -127,11 +121,8 @@ export interface DataTableLocalization {
   edit: string
   save: string
   cancel: string
-  delete: string
-  create: string
   createNewRow: string
   editRow: string
-  required: string
   copy: string
   copied: string
   cellActions: string
@@ -160,6 +151,26 @@ export interface DataTableLocalization {
    *  (`rowDragMode: "row"`), where Enter does not pick a row up. */
   dragInstructionsRow: string
   dragRowLabel: (position: number) => string
+
+  // Kept so that a translation written with them still compiles.
+  /** Not used by the table. @deprecated */
+  sortedAscending?: string
+  /** Not used by the table. @deprecated */
+  sortedDescending?: string
+  /** Not used by the table. @deprecated */
+  groupedBy?: string
+  /** Not used by the table. @deprecated */
+  expand?: string
+  /** Not used by the table. @deprecated */
+  collapse?: string
+  /** Not used by the table. @deprecated */
+  toggleColumnVisibility?: string
+  /** Not used by the table. @deprecated */
+  delete?: string
+  /** Not used by the table. @deprecated */
+  create?: string
+  /** Not used by the table. @deprecated */
+  required?: string
 }
 
 export const defaultLocalization: DataTableLocalization = {

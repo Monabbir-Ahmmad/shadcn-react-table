@@ -9,8 +9,6 @@ import {
   type FilterMode,
 } from "../fns/filter-fns"
 import { resolveFilterMode } from "../helpers/effective-filter-mode"
-import { getColumnDefId } from "../helpers/first-data-column"
-import { flattenLeafColumns } from "../helpers/flatten-leaf-columns"
 import type { DataTableColumnDef, DataTableFilterFn } from "../core/table-types"
 
 const modeFilterFns = new WeakSet<object>()
@@ -28,11 +26,21 @@ export interface ColumnFilterModes<TData extends RowData> {
   dynamicFilterFn: DataTableFilterFn<TData>
 }
 
+interface UseColumnFilterModesParams<TData extends RowData> {
+  /** The chosen modes (table state), read when filtering. */
+  getModes: () => Record<string, FilterMode>
+  /** The consumer's `filterFns`, read when filtering. */
+  getCustomFns: () => CustomFilterFns<TData>
+  /** The `meta` of a built column, read when filtering. */
+  getMeta: (
+    columnId: string
+  ) => DataTableColumnDef<TData, unknown>["meta"] | undefined
+}
+
 /**
  * The dynamic filter function behind per-column filter modes. The chosen modes
- * are table state (`columnFilterModes`, read through `getModes` at filter
- * time); defaults come from each column's `meta.filterMode` / `meta.filterVariant`,
- * with a column's own `meta` replacing the one of `defaultColumn`.
+ * are table state (`columnFilterModes`); defaults come from each column's
+ * `meta.filterMode` / `meta.filterVariant`.
  * The filter fn keeps a stable identity (changing it would thrash the filtered
  * row model every render).
  *
@@ -41,45 +49,20 @@ export interface ColumnFilterModes<TData extends RowData> {
  * supplies `dynamicFilterFn`.
  */
 export function useColumnFilterModes<TData extends RowData>(
-  columns: ReadonlyArray<DataTableColumnDef<TData, unknown>>,
-  getModes: () => Record<string, FilterMode>,
-  /** The consumer's `filterFns`, read when filtering. */
-  getCustomFns: () => CustomFilterFns<TData>,
-  /** `defaultColumn.meta`, for columns with no `meta` of their own. */
-  defaultMeta?: DataTableColumnDef<TData, unknown>["meta"]
+  params: UseColumnFilterModesParams<TData>
 ): ColumnFilterModes<TData> {
-  // What each column's `meta` says about its filter.
-  const metas = React.useMemo(() => {
-    const metas: Record<string, DataTableColumnDef<TData, unknown>["meta"]> = {}
-    for (const def of flattenLeafColumns(columns)) {
-      const key = getColumnDefId(def)
-      if (!key) continue
-      // Merged as TanStack builds the column, whose meta the filter UI reads.
-      metas[key] = { meta: defaultMeta, ...def }.meta
-    }
-    return metas
-  }, [columns, defaultMeta])
-
-  // Refs let the dynamic filterFn read current modes without re-creating its
-  // identity (which would thrash the filtered row model on every render).
-  // The render-phase writes are load-bearing: TanStack filters during render,
-  // so the filterFn must see this render's modes (an effect write would
-  // filter with stale modes for a full frame).
-  const getModesRef = React.useRef(getModes)
+  // The render-phase write is load-bearing: TanStack filters during render, so
+  // the stable filterFn must see this render's getters (an effect write would
+  // filter with stale ones for a full frame).
+  const paramsRef = React.useRef(params)
   // eslint-disable-next-line react-hooks/refs
-  getModesRef.current = getModes
-  const metasRef = React.useRef(metas)
-  // eslint-disable-next-line react-hooks/refs
-  metasRef.current = metas
-  const getCustomFnsRef = React.useRef(getCustomFns)
-  // eslint-disable-next-line react-hooks/refs
-  getCustomFnsRef.current = getCustomFns
+  paramsRef.current = params
 
   const getColumnMode = React.useCallback(
     (columnId: string, filterValue: unknown): FilterMode =>
       resolveFilterMode(
-        getModesRef.current()[columnId],
-        metasRef.current[columnId],
+        paramsRef.current.getModes()[columnId],
+        paramsRef.current.getMeta(columnId),
         filterValue
       ),
     []
@@ -91,8 +74,8 @@ export function useColumnFilterModes<TData extends RowData>(
   const dynamicFilterFn = React.useMemo(() => {
     const filterFn = createDynamicFilterFn<TData>(
       getColumnMode,
-      () => getCustomFnsRef.current(),
-      (columnId) => metasRef.current[columnId]?.filterVariant
+      () => paramsRef.current.getCustomFns(),
+      (columnId) => paramsRef.current.getMeta(columnId)?.filterVariant
     )
     modeFilterFns.add(filterFn)
     return filterFn
@@ -105,7 +88,7 @@ export function useColumnFilterModes<TData extends RowData>(
         filters.map(({ id, value }) => [
           id,
           getColumnMode(id, value),
-          metasRef.current[id]?.filterVariant,
+          paramsRef.current.getMeta(id)?.filterVariant,
         ])
       ),
     [getColumnMode]

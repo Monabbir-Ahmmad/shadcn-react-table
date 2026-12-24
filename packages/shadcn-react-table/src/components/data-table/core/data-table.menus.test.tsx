@@ -131,6 +131,7 @@ describe("cell actions menu", () => {
       enableEditing: true,
     })
     openCellMenu("Lily")
+    expect(screen.getByRole("menu", { name: "Cell actions" })).toBeTruthy()
     expect(itemTexts()).toEqual(["Copy", "Edit"])
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }))
     expect(table().getState().editingCell).toEqual({

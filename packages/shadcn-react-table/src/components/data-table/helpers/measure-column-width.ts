@@ -16,8 +16,6 @@ export interface MeasureColumnWidthOptions {
   /** Extra space before each value, in px, in the order of `values` (such
    *  as the indentation of a tree row). */
   valueInsets?: number[]
-  /** Lower bound for the result. Default 0. */
-  minWidth?: number
   /** Upper bound, to stop one long value producing an absurd column. Default
    *  400. Each value's inset comes on top of it. */
   maxWidth?: number
@@ -40,10 +38,9 @@ function getContext(): CanvasRenderingContext2D | null {
 /**
  * Measure the width a column needs to fit its widest value without wrapping.
  *
- * Pure + framework-free: canvas text measurement means it covers the full
- * dataset (not just the rows currently rendered under virtualization), at the
- * cost of not accounting for custom cell markup — it measures the raw string
- * values the caller passes in. Falls back to a rough character estimate when no
+ * Canvas text measurement covers every value the caller passes in, also those
+ * of rows that virtualization does not render, at the cost of not accounting
+ * for custom cell markup: it measures the raw strings. Falls back to a rough character estimate when no
  * canvas is available (non-browser environments).
  */
 export function measureColumnWidth(
@@ -59,7 +56,6 @@ export function measureColumnWidth(
     headerExtraWidth = 0,
     valueExtraWidth = 0,
     valueInsets,
-    minWidth = 0,
     maxWidth = 400,
   } = options
   const ctx = getContext()
@@ -85,5 +81,5 @@ export function measureColumnWidth(
       capped(value, padding + valueExtraWidth) + (valueInsets?.[index] ?? 0)
     )
   })
-  return Math.max(minWidth, Math.ceil(width))
+  return Math.ceil(width)
 }

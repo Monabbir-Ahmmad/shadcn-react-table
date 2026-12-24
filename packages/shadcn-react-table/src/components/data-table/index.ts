@@ -5,7 +5,7 @@
 // ./core; the supporting building blocks live under ./components, ./hooks,
 // ./fns, and ./utils and are intentionally not all re-exported here.
 
-export { DataTable } from "./core/data-table"
+export { DataTable, type DataTableProps } from "./core/data-table"
 export { useDataTable } from "./core/use-data-table"
 export {
   createDataTableColumnHelper,
@@ -84,6 +84,10 @@ export type {
   DisplayColumnId,
   EditDialogContentProps,
   RowPinningDisplayMode,
+  CellRenderProps,
+  CreateDisplayMode,
+  PaginationDisplayMode,
+  ColumnFilterDisplayMode,
 } from "./core/types"
 
 export type {
@@ -92,6 +96,7 @@ export type {
   DataTableColumn,
   DataTableCell,
   DataTableHeader,
+  DataTableHeaderGroup,
   DataTableFeatures,
   DataTableFilterFn,
   DataTableSortFn,

@@ -55,8 +55,4 @@ describe("measureColumnWidth", () => {
       measureColumnWidth(["abcdef"], "id", { ...options, valueExtraWidth: 30 })
     ).toBe(6 * 8 + 16 + 30)
   })
-
-  it("keeps the minimum width", () => {
-    expect(measureColumnWidth(["a"], "", { ...options, minWidth: 80 })).toBe(80)
-  })
 })

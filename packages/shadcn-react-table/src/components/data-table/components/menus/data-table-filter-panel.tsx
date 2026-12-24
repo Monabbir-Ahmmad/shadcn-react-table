@@ -274,7 +274,10 @@ function FilterPanelContent<TData extends RowData>({
                         changeOperator(rule, v as AdvancedFilterOperator)
                       }
                     >
-                      <SelectTrigger className="w-40 shrink-0">
+                      <SelectTrigger
+                        className="w-40 shrink-0"
+                        aria-label={localization.advancedFiltersOperator}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent {...SELECT_LIST_PROPS}>

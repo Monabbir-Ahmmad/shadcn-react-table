@@ -1,6 +1,13 @@
 import * as React from "react"
 
-import { LEAVE_COPY_SLOT, readMotionTokens } from "../core/motion"
+import {
+  canAnimate,
+  cloneLeaving,
+  LEAVE_COPY_SLOT,
+  readMotionTokens,
+  useAnimationSet,
+} from "../core/motion"
+import { shallowEqual } from "./use-table-state"
 
 /**
  * Above this many cells to move or fade (the table's drawn rows, header and
@@ -48,29 +55,8 @@ type Step =
   | { cell: HTMLTableCellElement; dx: number; fill: string | null }
   | { cell: HTMLTableCellElement; delay: number }
 
-// Attributes a header copy drops so nothing mistakes it for the live cell.
-const COPY_DROPS = [
-  "id",
-  "name",
-  "for",
-  "tabindex",
-  COLUMN,
-  "data-dragging",
-  "data-cell-row",
-  "data-cell-col",
-  "aria-sort",
-  "aria-colindex",
-  "aria-describedby",
-]
-
-/** Whether the Web Animations API is there (jsdom has none). */
-const canAnimate = () =>
-  typeof Element !== "undefined" &&
-  typeof Element.prototype.animate === "function"
-
-function changed(a: unknown[] | null, b: unknown[]) {
-  return !a || a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]))
-}
+// What only a header cell carries, dropped from its copy too.
+const HEAD_DROPS = [COLUMN, "data-dragging", "aria-sort", "aria-describedby"]
 
 /** A column is being dragged: dnd-kit animates its moves and its drop. */
 const dragging = (table: HTMLTableElement) =>
@@ -108,11 +94,10 @@ function leftsOf(table: HTMLTableElement) {
 
 /** An inert copy of a header cell, unstuck and undragged. Reads the rect. */
 function copyHead(cell: HTMLTableCellElement): HeadCopy {
-  const node = cell.cloneNode(true) as HTMLTableCellElement
-  for (const el of [node, ...node.querySelectorAll("*")]) {
-    for (const name of COPY_DROPS) el.removeAttribute(name)
+  return {
+    node: cloneLeaving(cell, HEAD_DROPS),
+    rect: cell.getBoundingClientRect(),
   }
-  return { node, rect: cell.getBoundingClientRect() }
 }
 
 /** Whether a computed color is fully opaque (`rgb()`, `oklch(… / a)`…). */
@@ -201,22 +186,14 @@ export function useColumnAnimations({
   const lastSignal = React.useRef<unknown[] | null>(null)
   const lastMembers = React.useRef<ReadonlySet<string> | null>(null)
   const job = React.useRef<Job | null>(null)
-  const running = React.useRef(new Set<Animation>())
-  const copies = React.useRef(new Set<HTMLElement>())
-
-  /** Drops the motion in flight, so it never plays against a new layout. */
-  const stop = () => {
-    for (const animation of running.current) animation.cancel()
-    running.current.clear()
-    for (const copy of copies.current) copy.remove()
-    copies.current.clear()
-  }
+  // Motion in flight is stopped before a new layout: it would play against it.
+  const { live, track, stop } = useAnimationSet()
 
   // Before React touches the cells: where the columns sit, and copies of the
   // headers about to leave.
   React.useInsertionEffect(() => {
     job.current = null
-    const isChange = changed(lastSignal.current, signal)
+    const isChange = !shallowEqual(lastSignal.current, signal)
     lastSignal.current = signal
     if (!active || !canAnimate()) {
       lastMembers.current = null
@@ -228,8 +205,7 @@ export function useColumnAnimations({
     // the next change needs a baseline, or an edit or a drag just started
     // under motion still in flight.
     if (!isChange && lastMembers.current) {
-      const moving = running.current.size > 0 || copies.current.size > 0
-      if (moving && (paused() || (table && dragging(table)))) stop()
+      if (live.size > 0 && (paused() || (table && dragging(table)))) stop()
       return
     }
     const next = members()
@@ -309,12 +285,6 @@ export function useColumnAnimations({
       ? getComputedStyle(head).position === "static"
       : false
 
-    const live = running.current
-    const track = (animation: Animation) => {
-      live.add(animation)
-      const done = () => live.delete(animation)
-      animation.finished.then(done, done)
-    }
     for (const step of steps) {
       if ("dx" in step) {
         const { cell, dx, fill } = step
@@ -415,28 +385,10 @@ export function useColumnAnimations({
       // negative z-index paints it under the header cells (positioned too),
       // still inside the header's layer.
       head.append(copy)
-      copies.current.add(copy)
-      const remove = () => {
-        copy.remove()
-        copies.current.delete(copy)
-      }
-      const fade = copy.animate(
-        { opacity: [1, 0] },
-        { ...timing, fill: "forwards" }
+      track(
+        copy.animate({ opacity: [1, 0] }, { ...timing, fill: "forwards" }),
+        () => copy.remove()
       )
-      track(fade)
-      fade.finished.then(remove, remove)
     }
   })
-
-  React.useEffect(() => {
-    const live = running.current
-    const held = copies.current
-    return () => {
-      for (const animation of live) animation.cancel()
-      live.clear()
-      for (const copy of held) copy.remove()
-      held.clear()
-    }
-  }, [])
 }

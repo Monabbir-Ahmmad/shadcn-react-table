@@ -35,15 +35,11 @@ import {
 } from "../../hooks/use-filter-draft"
 import { cn } from "@workspace/ui/lib/utils"
 import {
+  canAnimate,
   isEditingOrCreating,
   readMotionTokens,
   useAnimationsActive,
 } from "../../core/motion"
-
-/** Whether the Web Animations API is there (jsdom has none). */
-const canAnimate = () =>
-  typeof HTMLElement !== "undefined" &&
-  typeof HTMLElement.prototype.animate === "function"
 
 /**
  * Expandable global search (MRT order: first in the toolbar icon cluster). The

@@ -1463,8 +1463,7 @@ describe("toolbar motion", () => {
     expect(near(start!, was)).toBe(true)
     expect(end).toBe(0)
     await settle()
-    await nextFrame()
-    expect(searchBox()).toBeNull()
+    await waitFor(() => expect(searchBox()).toBeNull())
   })
 
   it("turns a half-open search box around from where it is", async () => {
@@ -1481,8 +1480,7 @@ describe("toolbar motion", () => {
     expect(near(widths(slide!)[0]!, half)).toBe(true)
     resume()
     await settle()
-    await nextFrame()
-    expect(searchBox()).toBeNull()
+    await waitFor(() => expect(searchBox()).toBeNull())
   })
 
   it("pushes the toolbar items aside as the search box opens", async () => {
@@ -1552,8 +1550,7 @@ describe("toolbar motion", () => {
     expect(near(top(), shown)).toBe(true)
     resume()
     await settle()
-    await nextFrame()
-    expect(banner()).toBeNull()
+    await waitFor(() => expect(banner()).toBeNull())
     expect(top()).toBe(before)
   })
 
@@ -1569,8 +1566,7 @@ describe("toolbar motion", () => {
     rerender(<Harness />)
     expect(zone()).toBe(el)
     await settle()
-    await nextFrame()
-    expect(zone()).toBeNull()
+    await waitFor(() => expect(zone()).toBeNull())
     expect(surface().getBoundingClientRect().top).toBe(before)
   })
 

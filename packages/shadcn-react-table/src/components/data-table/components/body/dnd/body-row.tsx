@@ -9,6 +9,7 @@ import { CSS } from "@dnd-kit/utilities"
 import { TableRow } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { TEXT_ENTRY } from "../../../helpers/key-press"
 import { mergeProps } from "../../../helpers/slot-props"
 
 import { BODY_ROW_CLASS } from "../../../core/constants"
@@ -28,12 +29,9 @@ import { DRAG_FROM_ROW } from "../../../hooks/use-table-sensors"
 const ROW_CONTROL_SELECTOR = [
   "button",
   "a",
-  "input",
-  "select",
-  "textarea",
+  ...TEXT_ENTRY,
   "label",
   "summary",
-  '[contenteditable]:not([contenteditable="false"])',
   '[role="button"]',
   '[role="checkbox"]',
   '[role="switch"]',

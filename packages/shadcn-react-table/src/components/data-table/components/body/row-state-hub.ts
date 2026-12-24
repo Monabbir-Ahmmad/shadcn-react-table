@@ -3,8 +3,7 @@
 
 import * as React from "react"
 
-const sameItems = (a: readonly unknown[], b: readonly unknown[]) =>
-  a.length === b.length && a.every((value, i) => Object.is(value, b[i]))
+import { shallowEqual } from "../../hooks/use-table-state"
 
 interface RowEntry {
   select: () => readonly unknown[]
@@ -55,7 +54,7 @@ export class RowStateHub {
 
   private compare(entry: RowEntry) {
     const next = entry.select()
-    if (sameItems(entry.last, next)) return
+    if (shallowEqual(entry.last, next)) return
     entry.last = next
     entry.update()
   }
@@ -63,7 +62,7 @@ export class RowStateHub {
   /** Wakes the rows whose values changed. */
   notify() {
     const sources = this.getSources()
-    if (sameItems(this.lastSources, sources)) return
+    if (shallowEqual(this.lastSources, sources)) return
     this.lastSources = sources
     for (const entry of this.rows.values()) this.compare(entry)
   }

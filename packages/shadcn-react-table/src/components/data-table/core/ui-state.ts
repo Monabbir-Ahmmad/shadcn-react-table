@@ -32,36 +32,50 @@ export interface DataTableUiState {
   isCreating: boolean
   /** Draft values of the row being edited or created, by column id. */
   rowDraft: Record<string, unknown>
-  /** Text direction, measured from the rendered table. */
+  /** Text direction the table renders in, read from the page (`dir="rtl"` on
+   *  the table or an ancestor). Drives column resizing, arrow keys and column
+   *  virtualization. */
   direction: "ltr" | "rtl"
 }
 
 export type DataTableUiStateKey = keyof DataTableUiState
 
-export const UI_STATE_KEYS = [
-  "density",
-  "isFullscreen",
-  "showColumnFilters",
-  "showGlobalFilter",
-  "columnFilterModes",
-  "globalFilterMode",
-  "advancedFilter",
-  "showAdvancedFilterPanel",
-  "editingCell",
-  "editingRowId",
-  "isCreating",
-  "rowDraft",
-  "direction",
-] as const satisfies readonly DataTableUiStateKey[]
+/** Called with the new value of a UI slice when it changes. */
+export type UiStateCallbacks = {
+  [K in DataTableUiStateKey as `on${Capitalize<K>}Change`]?: (
+    value: DataTableUiState[K]
+  ) => void
+}
 
 export const EMPTY_ADVANCED_FILTER: AdvancedFilterGroup = {
   logic: "and",
   rules: [],
 }
 
+/** What the UI state starts from, under any `initialState`. */
+export const UI_STATE_DEFAULTS: DataTableUiState = {
+  density: "comfortable",
+  isFullscreen: false,
+  showColumnFilters: false,
+  showGlobalFilter: false,
+  columnFilterModes: {},
+  globalFilterMode: "fuzzy",
+  advancedFilter: EMPTY_ADVANCED_FILTER,
+  showAdvancedFilterPanel: false,
+  editingCell: null,
+  editingRowId: null,
+  isCreating: false,
+  rowDraft: {},
+  direction: "ltr",
+}
+
+export const UI_STATE_KEYS = Object.keys(
+  UI_STATE_DEFAULTS
+) as DataTableUiStateKey[]
+
 /** `density` → `onDensityChange`: TanStack's change-handler naming. */
 export const changeHandlerKey = (key: DataTableUiStateKey) =>
-  `on${key[0]!.toUpperCase()}${key.slice(1)}Change`
+  `on${key[0]!.toUpperCase()}${key.slice(1)}Change` as keyof UiStateCallbacks
 
 /** Minimal view of the table the UI-state helpers need. */
 interface StoreTable {
@@ -79,23 +93,19 @@ export function getUiState(table: { store: { state: object } }) {
   return table.store.state as DataTableUiState
 }
 
-/**
- * Registers the UI slices as table state. Their starting values come from
- * `getDefaults` (the hook's `default*` options), under any `initialState`.
- */
-export function createUiStateFeature(
-  getDefaults: () => DataTableUiState
-): TableFeature {
-  return {
-    getInitialState: (initialState) => ({ ...getDefaults(), ...initialState }),
-    getDefaultTableOptions: (table) =>
-      Object.fromEntries(
-        UI_STATE_KEYS.map((key) => [
-          changeHandlerKey(key),
-          makeStateUpdater(key as never, table as never),
-        ])
-      ),
-  }
+/** Registers the UI slices as table state. */
+export const uiStateFeature: TableFeature = {
+  getInitialState: (initialState) => ({
+    ...UI_STATE_DEFAULTS,
+    ...initialState,
+  }),
+  getDefaultTableOptions: (table) =>
+    Object.fromEntries(
+      UI_STATE_KEYS.map((key) => [
+        changeHandlerKey(key),
+        makeStateUpdater(key as never, table as never),
+      ])
+    ),
 }
 
 /**
@@ -165,14 +175,14 @@ function latestState(store: ReadableStore): { state: object } {
 }
 
 /**
- * Turns the UI state members of `config` into getters on the table store, so
- * reading them gives the current value whenever they are read, not the value
- * from the render that built `config`.
+ * Adds the UI state to `config` as getters on the table store, so reading a
+ * slice gives the current value whenever it is read, not the value from the
+ * render that built `config`.
  */
 export function withLiveUiState<T extends object>(
   config: T,
   store: ReadableStore
-): T {
+): T & DataTableUiState {
   const latest = latestState(store)
   // Controlled values from `state` reach the store during the holder's
   // render, before any store notification; refresh the copy now so the parts
@@ -185,5 +195,5 @@ export function withLiveUiState<T extends object>(
       configurable: true,
     })
   }
-  return config
+  return config as T & DataTableUiState
 }

@@ -105,6 +105,20 @@ describe("fitting the columns", () => {
     expect(onColumnSizingChange).not.toHaveBeenCalled()
   })
 
+  it("measures the rows of the current page", () => {
+    const table = mount({
+      columns: [{ accessorKey: "note", header: "Note" }],
+      data: [row("1"), row("2", { note: LONG })],
+      initialState: { pagination: { pageIndex: 0, pageSize: 1 } },
+    })
+    act(() => table.autoSizeColumn("note"))
+    const { note } = table.getState().columnSizing
+    act(() => table.setPageIndex(1))
+    act(() => table.autoSizeColumn("note"))
+    const wider = (LONG.length - row("1").note.length) * 8
+    expect(table.getState().columnSizing.note).toBe(note! + wider)
+  })
+
   it("does not look up the spans of a row again for every column", () => {
     // The owner stores nothing, so the widths cause no render: only the
     // measuring is counted.

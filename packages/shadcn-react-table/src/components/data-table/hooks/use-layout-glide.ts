@@ -2,11 +2,8 @@
 
 import * as React from "react"
 
-import { readMotionTokens } from "../core/motion"
-
-function changed(a: unknown[] | null, b: unknown[]) {
-  return !a || a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]))
-}
+import { canAnimate, readMotionTokens, useAnimationSet } from "../core/motion"
+import { shallowEqual } from "./use-table-state"
 
 /**
  * FLIP for a row of items (the top toolbar's buttons): when `signal` changes,
@@ -26,24 +23,18 @@ export function useLayoutGlide(
 ) {
   const lastSignal = React.useRef<unknown[] | null>(null)
   const before = React.useRef<Map<Element, DOMRect> | null>(null)
-  const running = React.useRef(new Set<Animation>())
-
-  /** Drops all motion at once. */
-  const stop = () => {
-    for (const animation of running.current) animation.cancel()
-    running.current.clear()
-  }
+  const { track, stop } = useAnimationSet()
 
   // Before React touches the items: where they sit.
   React.useInsertionEffect(() => {
     before.current = null
-    const isChange = changed(lastSignal.current, signal)
+    const isChange = !shallowEqual(lastSignal.current, signal)
     lastSignal.current = signal
     if (!isChange) return
     const container = containerRef.current
     // The container mounts with this commit (no baseline yet) or the
     // table does not animate.
-    if (!active || !container || typeof container.animate !== "function") {
+    if (!active || !container || !canAnimate()) {
       stop()
       return
     }
@@ -63,12 +54,6 @@ export function useLayoutGlide(
     const { duration, durationFast, ease } = readMotionTokens(container)
     // Items mid-glide were measured where they showed: restart from there.
     stop()
-    const live = running.current
-    const track = (animation: Animation) => {
-      live.add(animation)
-      const done = () => live.delete(animation)
-      animation.finished.then(done, done)
-    }
     // All reads before the first animation.
     const now = [...container.children].map((el) => ({
       el,
@@ -96,12 +81,4 @@ export function useLayoutGlide(
       }
     }
   })
-
-  React.useEffect(() => {
-    const live = running.current
-    return () => {
-      for (const animation of live) animation.cancel()
-      live.clear()
-    }
-  }, [])
 }

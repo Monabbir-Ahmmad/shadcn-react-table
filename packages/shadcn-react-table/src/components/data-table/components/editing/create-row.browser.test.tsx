@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { userEvent } from "vitest/browser"
 
 import { nextFrame } from "../../../../../test/browser/pointer"
 import { DataTable } from "../../core/data-table"
@@ -77,5 +78,26 @@ describe("inline create row with pinned columns", () => {
     const { left, top, width, height } = pinned.getBoundingClientRect()
     const under = document.elementFromPoint(left + width / 2, top + height / 2)
     expect(under).toBe(pinned)
+  })
+})
+
+describe("inline create row keys", () => {
+  it("saves with Enter, and with Escape closes without leaving full screen", async () => {
+    const onCreatingRowSave = vi.fn()
+    render(
+      <Harness
+        initialState={{ isFullscreen: true }}
+        onCreatingRowSave={onCreatingRowSave}
+      />
+    )
+    act(() => table.beginCreate())
+    await userEvent.fill(screen.getByRole("textbox", { name: "B" }), "new")
+    await userEvent.keyboard("{Enter}")
+    expect(onCreatingRowSave).toHaveBeenCalledTimes(1)
+    expect(onCreatingRowSave.mock.calls[0]![0].values).toEqual({ b: "new" })
+
+    await userEvent.keyboard("{Escape}")
+    expect(table.getState().isCreating).toBe(false)
+    expect(table.getState().isFullscreen).toBe(true)
   })
 })

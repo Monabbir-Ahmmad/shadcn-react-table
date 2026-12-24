@@ -346,12 +346,6 @@ interface DataTableBodyProps<TData extends RowData> {
   withHeaderSpacers: WithHeaderSpacers
 }
 
-/**
- * The table `<tbody>`: the optional inline create-row, then either skeleton
- * rows (initial load), the virtualized window, the normal (sortable) rows, or
- * the empty-state row. Owns per-row / per-cell rendering, tree indentation, and
- * expanded detail panels.
- */
 /** Whether a column filter, the search or the advanced filter is active
  *  (then an empty body means "no results", not "no records"). */
 function isFiltered<TData extends RowData>(table: DataTableInstance<TData>) {
@@ -363,6 +357,12 @@ function isFiltered<TData extends RowData>(table: DataTableInstance<TData>) {
   )
 }
 
+/**
+ * The table `<tbody>`: the optional inline create-row, then either skeleton
+ * rows (initial load), the virtualized window, the normal (sortable) rows, or
+ * the empty-state row. Owns per-row / per-cell rendering, tree indentation, and
+ * expanded detail panels.
+ */
 export function DataTableBody<TData extends RowData>({
   table,
   rowVirtualizer,
@@ -481,9 +481,8 @@ export function DataTableBody<TData extends RowData>({
     // An open detail panel can show which other rows are expanded.
     renderDetailPanel && isExpanded && expanded,
   ]
-  /** What only this row reads. */
-  // The state rows subscribe to themselves (the body does not re-render for
-  // it): selection and inline editing. Read live, since it runs on store
+  // The state that only this row reads and rows subscribe to themselves (the
+  // body does not re-render for it): selection and inline editing. Read live, since it runs on store
   // changes; kept cheap, since it runs for every row on each change.
   const rowState = (row: DataTableRow<TData>) => {
     const { editingCell, editingRowId, rowDraft } = getUiState(table)

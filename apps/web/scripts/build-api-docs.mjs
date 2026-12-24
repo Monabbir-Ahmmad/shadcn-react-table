@@ -1,7 +1,7 @@
 // Auto-generates the data-table API reference from the @monabbir/shadcn-react-table source
-// of truth (types.ts / localization.ts / icons.tsx / use-data-table.ts), so the
-// docs tables never drift from the real API. Emits a typed module the docs
-// pages import. Run from the repo root (anchored via import.meta.url):
+// of truth (types.ts / passed-options.ts / localization.ts / icons.tsx /
+// use-data-table.ts), so the docs tables never drift from the real API. Emits a
+// typed module the docs pages import. Run from the repo root (anchored via import.meta.url):
 //   node apps/web/scripts/build-api-docs.mjs
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -23,6 +23,7 @@ const typesSf = project.addSourceFileAtPath(join(DT, "core/types.ts"))
 const localeSf = project.addSourceFileAtPath(join(DT, "core/localization.ts"))
 const iconsSf = project.addSourceFileAtPath(join(DT, "core/icons.tsx"))
 const hookSf = project.addSourceFileAtPath(join(DT, "core/use-data-table.ts"))
+const passedSf = project.addSourceFileAtPath(join(DT, "core/passed-options.ts"))
 const tableSf = project.addSourceFileAtPath(join(DT, "core/data-table.tsx"))
 
 const oneLine = (s) => (s ?? "").replace(/\s+/g, " ").trim()
@@ -34,11 +35,12 @@ function describe(prop) {
   return oneLine(docs.map((d) => d.getDescription()).join(" "))
 }
 
-/** Pull `name = defaultText` pairs out of the `const { … } = options` destructure. */
+/** Pull `name = defaultText` pairs out of the `const { … } = otherOptions`
+ *  destructure. */
 function destructureDefaults(fn) {
   const decl = fn
     .getDescendantsOfKind(SyntaxKind.VariableDeclaration)
-    .find((v) => v.getInitializer()?.getText() === "options")
+    .find((v) => v.getInitializer()?.getText() === "otherOptions")
   const map = {}
   if (!decl) return map
   const pattern = decl.getNameNode().asKind(SyntaxKind.ObjectBindingPattern)
@@ -53,10 +55,11 @@ function destructureDefaults(fn) {
 
 /** Map an object-literal `const X = { … }` to { key: initializerText }. */
 function objectLiteralDefaults(sf, varName) {
-  const decl = sf.getVariableDeclarationOrThrow(varName)
-  const obj = decl.getInitializerIfKindOrThrow(
-    SyntaxKind.ObjectLiteralExpression
-  )
+  const init = sf.getVariableDeclarationOrThrow(varName).getInitializerOrThrow()
+  // `{ … } as const` wraps the literal.
+  const obj = (
+    init.asKind(SyntaxKind.AsExpression)?.getExpression() ?? init
+  ).asKindOrThrow(SyntaxKind.ObjectLiteralExpression)
   const map = {}
   for (const p of obj.getProperties()) {
     const assign = p.asKind(SyntaxKind.PropertyAssignment)
@@ -66,7 +69,7 @@ function objectLiteralDefaults(sf, varName) {
   return map
 }
 
-/** Build API rows from an interface's own properties. */
+/** Build API rows from the own properties of an interface or an object type. */
 function membersOf(iface, { defaults = {}, omit = [] } = {}) {
   return iface
     .getProperties()
@@ -84,9 +87,16 @@ function membersOf(iface, { defaults = {}, omit = [] } = {}) {
 }
 
 // --- useDataTable options (our own additions; TanStack TableOptions pass through)
-const optionDefaults = destructureDefaults(
-  hookSf.getFunctionOrThrow("useDataTable")
-)
+const passedDefaults = objectLiteralDefaults(passedSf, "OPTION_DEFAULTS")
+const optionDefaults = {
+  ...destructureDefaults(hookSf.getFunctionOrThrow("useDataTable")),
+  ...Object.fromEntries(
+    Object.entries(passedDefaults).map(([name, init]) => [
+      name,
+      oneLine(init.getText()),
+    ])
+  ),
+}
 const useDataTableOptions = membersOf(
   typesSf.getInterfaceOrThrow("UseDataTableOptions"),
   { defaults: optionDefaults, omit: [] }
@@ -98,40 +108,62 @@ const colMetaModule = typesSf
   .find((m) => m.getName().includes("@tanstack/react-table"))
 const columnOptions = membersOf(colMetaModule.getInterfaceOrThrow("ColumnMeta"))
 
-// --- `table.dataTable` (resolved options) and the methods on `table`, both
-// from `DataTableConfig`: its key unions in types.ts say which members are
-// methods, UI state (read with `getState()`) or internal. Most members are the
-// resolved form of a same-named option, so an undocumented member borrows
-// that option's description; `setX` setters describe themselves.
-const keyUnion = (name) =>
-  typesSf
-    .getTypeAliasOrThrow(name)
-    .getTypeNodeOrThrow()
-    .getText()
-    .match(/"(\w+)"/g)
-    .map((s) => s.slice(1, -1))
-const methodKeys = new Set(keyUnion("DataTableMethodKey"))
-const hiddenKeys = new Set([
-  ...keyUnion("DataTableUiStateKey"),
-  ...keyUnion("DataTableInternalKey"),
-])
+// --- `table.dataTable` (resolved options) and the methods on `table`. The
+// options that are handed on as they are given (the lists in passed-options.ts)
+// keep their row of the options table. The others are the own members of
+// `DataTableConfig`: most are the resolved form of a same-named option, so an
+// undocumented one borrows that option's description. `setX` setters describe
+// themselves.
+const quotedNames = (text) => text.match(/"(\w+)"/g).map((s) => s.slice(1, -1))
+const internalKeys = new Set(
+  quotedNames(
+    typesSf
+      .getTypeAliasOrThrow("DataTableInternalKey")
+      .getTypeNodeOrThrow()
+      .getText()
+  )
+)
 const optionDescriptions = Object.fromEntries(
   useDataTableOptions.map((o) => [o.name, o.description])
 )
-const configMembers = membersOf(
-  typesSf.getInterfaceOrThrow("DataTableConfig")
-).map((member) => {
+const withDescription = (member) => {
   if (member.description) return member
   const setter = /^set([A-Z]\w*)$/.exec(member.name)
   const description = setter
     ? `Updates \`${setter[1][0].toLowerCase()}${setter[1].slice(1)}\`.`
     : (optionDescriptions[member.name] ?? "")
   return { ...member, description }
-})
-const dataTableOptions = configMembers.filter(
-  (m) => !methodKeys.has(m.name) && !hiddenKeys.has(m.name)
+}
+const ownConfigMembers = membersOf(
+  typesSf.getInterfaceOrThrow("DataTableConfig")
 )
-const tableMethods = configMembers.filter((m) => methodKeys.has(m.name))
+const ownConfigKeys = new Set(ownConfigMembers.map((m) => m.name))
+const optionalKeys = new Set(
+  quotedNames(
+    passedSf
+      .getVariableDeclarationOrThrow("OPTIONAL_OPTION_KEYS")
+      .getInitializerOrThrow()
+      .getText()
+  )
+)
+const dataTableOptions = [
+  ...ownConfigMembers
+    .filter((m) => !internalKeys.has(m.name))
+    .map(withDescription),
+  ...useDataTableOptions
+    .filter(
+      ({ name }) =>
+        (name in passedDefaults || optionalKeys.has(name)) &&
+        !ownConfigKeys.has(name)
+    )
+    .map((o) => ({ ...o, required: o.name in passedDefaults, default: null })),
+]
+const tableMethods = membersOf(
+  typesSf
+    .getTypeAliasOrThrow("DataTableMethods")
+    .getTypeNodeOrThrow()
+    .asKindOrThrow(SyntaxKind.TypeLiteral)
+).map(withDescription)
 
 // --- <DataTable /> component props
 const dataTableProps = membersOf(

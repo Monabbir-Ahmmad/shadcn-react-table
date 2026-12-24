@@ -2,7 +2,13 @@
 
 import * as React from "react"
 
-import { LEAVE_COPY_SLOT, readMotionTokens } from "../core/motion"
+import {
+  canAnimate,
+  cloneLeaving,
+  LEAVE_COPY_SLOT,
+  readMotionTokens,
+  useAnimationSet,
+} from "../core/motion"
 import {
   MAX_ANIMATED_ROWS,
   planRowAnimations,
@@ -66,21 +72,9 @@ const ROWS = ":scope > tbody > tr[data-row-id]"
 // The head's filter row (see `DataTableHeader`).
 const FILTER_ROW = ":scope > thead > tr[data-filter-row]"
 
-// Attributes a leave copy drops so nothing mistakes it for the live row:
-// keys the planner and grid navigation look up, ids, tab stops, and form
-// control names (a copied checked radio would uncheck the live one).
-const COPY_DROPS = [
-  "id",
-  "name",
-  "for",
-  "tabindex",
-  "data-row-id",
-  "data-cell-row",
-  "data-cell-col",
-  "data-index",
-  "aria-rowindex",
-  "aria-colindex",
-]
+// What only a row carries (the keys the planner looks up), dropped from its
+// copy too.
+const ROW_DROPS = ["data-row-id", "data-index", "aria-rowindex"]
 
 // A detail panel opens top-down and closes bottom-up. Only clipped, never
 // resized: the rows below already glide by the panel's height, so a height
@@ -102,11 +96,6 @@ const DROP_IN: Keyframe[] = [
 ]
 
 const isDetail = (tr: HTMLTableRowElement) => tr.dataset.rowKind === "detail"
-
-/** Whether the Web Animations API is there (jsdom has none). */
-const canAnimate = () =>
-  typeof Element !== "undefined" &&
-  typeof Element.prototype.animate === "function"
 
 /**
  * Whether a value of the signal changed. A new list or object is compared by
@@ -189,20 +178,11 @@ function layerClip(layer: HTMLElement, table: HTMLTableElement) {
   return Math.max(bottom, layer.parentElement?.clientHeight ?? 0)
 }
 
-/** An inert copy of a row to fade out in the motion layer. */
-function copyRow(tr: HTMLTableRowElement) {
-  const copy = tr.cloneNode(true) as HTMLTableRowElement
-  for (const el of [copy, ...copy.querySelectorAll("*")]) {
-    for (const name of COPY_DROPS) el.removeAttribute(name)
-  }
-  return copy
-}
-
 /** A leaving row's copy and where it sat, relative to the layer. Reads. */
 function leaveCopy(tr: HTMLTableRowElement, base: DOMRect): Leaving {
   const rect = tr.getBoundingClientRect()
   return {
-    node: copyRow(tr),
+    node: cloneLeaving(tr, ROW_DROPS),
     top: rect.top - base.top,
     left: rect.left - base.left,
     width: rect.width,
@@ -283,15 +263,11 @@ function moveBorder({ tr, line, shadows }: BorderLine, duration: number) {
   return [...lines, tr.animate(CLEAR_BORDER, { duration })]
 }
 
-/** Draws a leave copy at its row's last place and animates it out. */
-function animateOutCopy(
+/** Draws a leave copy at its row's last place, to be animated out. */
+function drawCopy(
   layer: HTMLElement,
   table: HTMLTableElement,
-  { node, top, left, width, widths }: Leaving,
-  keyframes: Keyframe[],
-  options: KeyframeAnimationOptions,
-  ghosts: Set<HTMLElement>,
-  onRemoved: () => void
+  { node, top, left, width, widths }: Leaving
 ) {
   const ghost = document.createElement("table")
   ghost.className = table.className
@@ -316,15 +292,7 @@ function animateOutCopy(
   body.append(node)
   ghost.append(body)
   layer.append(ghost)
-  ghosts.add(ghost)
-  const remove = () => {
-    ghost.remove()
-    ghosts.delete(ghost)
-    onRemoved()
-  }
-  ghost
-    .animate(keyframes, { ...options, fill: "forwards" })
-    .finished.then(remove, remove)
+  return ghost
 }
 
 /**
@@ -360,8 +328,9 @@ export function useRowAnimations({
   const lastRemeasure = React.useRef<unknown>(remeasure?.value)
   const lastMembers = React.useRef<ReadonlySet<string> | null>(null)
   const job = React.useRef<Job | null>(null)
-  const running = React.useRef(new Set<Animation>())
-  const ghosts = React.useRef(new Set<HTMLElement>())
+  const running = useAnimationSet()
+  /** The leave copies fading out. */
+  const ghosts = useAnimationSet()
   /** The motion layer, while it is sized to show copies (see `layerClip`). */
   const sized = React.useRef<HTMLElement | null>(null)
   /** The surface, and its own overflow-y, while it hides the glide's. */
@@ -369,26 +338,22 @@ export function useRowAnimations({
 
   /** Back to an empty, zero-height layer once no copy is left. */
   const unclip = () => {
-    if (ghosts.current.size > 0 || !sized.current) return
+    if (ghosts.live.size > 0 || !sized.current) return
     sized.current.style.removeProperty("height")
     sized.current = null
   }
 
   /** The surface scrolls as it did, once no row glides. */
   const unhide = () => {
-    if (running.current.size > 0 || !hidden.current) return
+    if (running.live.size > 0 || !hidden.current) return
     hidden.current.el.style.overflowY = hidden.current.was
     hidden.current = null
   }
 
   /** Drops the motion in flight, so it never plays against a new layout. */
   const stop = () => {
-    for (const animation of running.current) animation.cancel()
-    running.current.clear()
-    for (const ghost of ghosts.current) ghost.remove()
-    ghosts.current.clear()
-    unclip()
-    unhide()
+    running.stop()
+    ghosts.stop()
   }
 
   // Before React touches the rows: where they sit, and copies of the rows
@@ -408,7 +373,7 @@ export function useRowAnimations({
     // the next change needs a baseline, or an edit just started under motion
     // still in flight.
     if (!isChange && lastMembers.current) {
-      const moving = running.current.size > 0 || ghosts.current.size > 0
+      const moving = running.live.size > 0 || ghosts.live.size > 0
       if (moving && paused()) stop()
       return
     }
@@ -466,7 +431,6 @@ export function useRowAnimations({
     // there. The previous change's leave copies would fade over the new
     // layout: drop them too.
     stop()
-    const live = running.current
 
     sync?.(table)
     const rows = drawnRows(table)
@@ -487,14 +451,7 @@ export function useRowAnimations({
       '[data-slot="data-table-surface"]'
     )
     const fits = !!surface && surface.scrollHeight <= surface.clientHeight
-    const track = (animation: Animation) => {
-      live.add(animation)
-      const done = () => {
-        live.delete(animation)
-        unhide()
-      }
-      animation.finished.then(done, done)
-    }
+    const track = (animation: Animation) => running.track(animation, unhide)
 
     const glides = plan.moves.flatMap(({ key, dy }) => {
       const tr = rows.get(key)
@@ -609,7 +566,7 @@ export function useRowAnimations({
         )
       )
     }
-    if (fits && live.size > 0) {
+    if (fits && running.live.size > 0) {
       hidden.current = { el: surface, was: surface.style.overflowY }
       surface.style.overflowY = "hidden"
     }
@@ -619,26 +576,18 @@ export function useRowAnimations({
     for (const copy of work.leaving) {
       // A panel closes with the glide of the rows below; other rows fade.
       const detail = isDetail(copy.node)
-      animateOutCopy(
-        layer,
-        table,
-        copy,
-        detail ? HIDE : FADE,
-        { duration: detail ? duration : durationFast, easing: ease },
-        ghosts.current,
-        unclip
+      const ghost = drawCopy(layer, table, copy)
+      ghosts.track(
+        ghost.animate(detail ? HIDE : FADE, {
+          duration: detail ? duration : durationFast,
+          easing: ease,
+          fill: "forwards",
+        }),
+        () => {
+          ghost.remove()
+          unclip()
+        }
       )
     }
   })
-
-  React.useEffect(() => {
-    const live = running.current
-    const copies = ghosts.current
-    return () => {
-      for (const animation of live) animation.cancel()
-      live.clear()
-      for (const ghost of copies) ghost.remove()
-      copies.clear()
-    }
-  }, [])
 }

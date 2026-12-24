@@ -1,8 +1,9 @@
 // Verifies the built registry artifact from the consumer's perspective:
 // extracts /r/data-table.json into a fixture laid out exactly as `shadcn add`
 // would install it, then typechecks it with the consumer-standard `@/` aliases
-// mapped onto this repo's shadcn primitives. Catches import-rewrite bugs and
-// rewritten code that no longer compiles. Run after registry:build:
+// mapped onto this repo's shadcn primitives. Catches import-rewrite bugs,
+// rewritten code that no longer compiles, and dependencies that differ from
+// what the files import. Run after registry:build:
 //   node apps/web/scripts/verify-registry.mjs
 import { execSync } from "node:child_process"
 import {
@@ -15,6 +16,8 @@ import {
 import { dirname, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+
+import { findDependencyProblems } from "./registry-imports.mjs"
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..")
 const ITEM = JSON.parse(
@@ -56,6 +59,9 @@ for (const item of [ITEM, ...LOCALE_ITEMS]) {
     if (!/^(@[^/@]+\/)?[^/@]+@\S+$/.test(dep)) {
       problems.push(`${item.name}: dependency without a version: ${dep}`)
     }
+  }
+  for (const problem of findDependencyProblems(item)) {
+    problems.push(`${item.name}: ${problem}`)
   }
 }
 const targets = ITEM.files.map((f) => f.target)

@@ -21,7 +21,11 @@ import {
   getColumnPinningClass,
   getColumnPinningStyle,
 } from "../../utils/column-styles"
-import { getEditableColumns, getSaveButtonProps } from "./row-draft"
+import {
+  getEditableColumns,
+  getSaveButtonProps,
+  saveRowDraft,
+} from "./row-draft"
 
 /**
  * Inline create row for `createDisplayMode: "row"`. Renders an editor per
@@ -91,7 +95,7 @@ function CreateField<TData extends RowData>({
   column: DataTableColumn<TData, unknown>
   table: DataTableInstance<TData>
 }) {
-  const { rowDraft, setRowDraftValue } = dt(table)
+  const { rowDraft, setRowDraftValue, cancelEditing } = dt(table)
   const meta = column.columnDef.meta
   const value = rowDraft[column.id]
   return (
@@ -102,6 +106,9 @@ function CreateField<TData extends RowData>({
       error={meta?.validate?.(value)}
       ariaLabel={getColumnLabel(column)}
       onChange={(next) => setRowDraftValue(column.id, next)}
+      // Enter saves the new row, Escape drops it.
+      onSubmit={() => saveRowDraft(table, undefined)}
+      onCancel={cancelEditing}
       fieldProps={getSlotProps(
         table,
         "editField",

@@ -171,6 +171,7 @@ function CellActionsMenu<TData extends RowData>({
         <span className="block">{children}</span>
       </ContextMenuTrigger>
       <ContextMenuContent
+        aria-label={cn.localization.cellActions}
         onClick={stopPropagation}
         onDoubleClick={stopPropagation}
       >

@@ -27,7 +27,7 @@ import {
 import { toDataTableState } from "../helpers/table-state"
 import type { DataTableCoreTable } from "./table-types"
 import type { DataTableMethodKey } from "./types"
-import { createUiStateFeature, type DataTableUiState } from "./ui-state"
+import { uiStateFeature } from "./ui-state"
 
 // TanStack types `aggregationFns` with a type alias it doesn't export, which
 // declaration emit can't name. A named interface over the same type gives the
@@ -58,9 +58,6 @@ const sortFnRegistry: SortFnRegistry = sortFns
 // base entry is a placeholder that puts the key on `DataTableFeatures`; each
 // table gets the working one from `createDataTableFeatures`.
 const dataTableInstanceFeature: TableFeature = {}
-// Placeholder for the typed feature map; `createDataTableFeatures` supplies
-// the real one (it needs the hook's defaults).
-const dataTableUiFeature: TableFeature = {}
 
 // Filtering and sorting are filled per table with our own factories, each
 // typed for the hook's `TData`. Their slots take TanStack's own declared type
@@ -123,7 +120,7 @@ const facetedMinMaxValues: NonNullable<TableFeatures["facetedMinMaxValues"]> = (
 const baseFeatures = tableFeatures({
   ...stockFeatures,
   dataTableInstanceFeature,
-  dataTableUiFeature,
+  dataTableUiFeature: uiStateFeature,
   filteredRowModel,
   sortedRowModel,
   groupedRowModel: createGroupedRowModel(),
@@ -198,24 +195,25 @@ function liveAggregationFns(
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** Every method the table adds to the TanStack instance. */
-export const DATA_TABLE_METHODS = [
-  "setDensity",
-  "setIsFullscreen",
-  "setShowColumnFilters",
-  "setShowGlobalFilter",
-  "setColumnFilterMode",
-  "setGlobalFilterMode",
-  "setAdvancedFilter",
-  "setShowAdvancedFilterPanel",
-  "setEditingCell",
-  "setRowDraftValue",
-  "beginRowEdit",
-  "beginCreate",
-  "cancelEdit",
-  "autoSizeColumn",
-  "autoSizeAllColumns",
-] as const satisfies readonly DataTableMethodKey[]
+/** Every method the table adds to the TanStack instance: the keys of
+ *  `DataTableMethods`, no more and no less. */
+export const DATA_TABLE_METHODS = Object.keys({
+  setDensity: true,
+  setIsFullscreen: true,
+  setShowColumnFilters: true,
+  setShowGlobalFilter: true,
+  setColumnFilterMode: true,
+  setGlobalFilterMode: true,
+  setAdvancedFilter: true,
+  setShowAdvancedFilterPanel: true,
+  setEditingCell: true,
+  setRowDraftValue: true,
+  beginRowEdit: true,
+  beginCreate: true,
+  cancelEdit: true,
+  autoSizeColumn: true,
+  autoSizeAllColumns: true,
+} satisfies Record<DataTableMethodKey, true>) as DataTableMethodKey[]
 
 /**
  * The per-table feature set. TanStack builds each row model once, on first
@@ -229,7 +227,6 @@ export function createDataTableFeatures({
   getTableInstance,
   filteredRowModel,
   sortedRowModel,
-  uiDefaults,
   getCustomFns,
 }: {
   /** The consumer's `filterFns` / `sortFns` / `aggregationFns`, added to the
@@ -237,8 +234,6 @@ export function createDataTableFeatures({
    *  each registered function calls the latest version. */
   getCustomFns: () => CustomFns
   gates: () => RowModelGates
-  /** Starting values of the UI state slices (see `ui-state.ts`). */
-  uiDefaults: () => DataTableUiState
   /** The hook's `dataTable` config, read lazily. */
   getTableInstance: () => unknown
   filteredRowModel: DataTableFeatures["filteredRowModel"]
@@ -272,7 +267,6 @@ export function createDataTableFeatures({
         })
       },
     },
-    dataTableUiFeature: createUiStateFeature(uiDefaults),
     filterFns: {
       ...baseFeatures.filterFns,
       ...liveFns(getCustomFns, "filterFns"),

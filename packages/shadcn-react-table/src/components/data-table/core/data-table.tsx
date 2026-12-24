@@ -71,13 +71,6 @@ import {
 } from "./motion"
 import { usePresence } from "../hooks/use-presence"
 
-/**
- * Body wrapper that freezes during an active column resize. With
- * `columnResizeMode: "onChange"` the table re-renders on every mousemove;
- * skipping the body's re-render keeps drags smooth, since column widths come
- * from the CSS size vars on `<table>` and update without React. Outside of a
- * resize the comparator returns false, so normal re-rendering is unchanged.
- */
 // The parts around the body re-render on their own state, not on every change
 // to the table (see components/region.tsx). The edit modal shows the edit
 // draft, so it is not one of them.
@@ -99,6 +92,13 @@ const ROW_STATE = new Set([
   "editingRowId",
 ])
 
+/**
+ * Body wrapper that freezes during an active column resize. With
+ * `columnResizeMode: "onChange"` the table re-renders on every mousemove;
+ * skipping the body's re-render keeps drags smooth, since column widths come
+ * from the CSS size vars on `<table>` and update without React. Outside of a
+ * resize the comparator returns false, so normal re-rendering is unchanged.
+ */
 const MemoizedDataTableBody = React.memo(
   DataTableBody,
   (_prev, next) =>
@@ -118,7 +118,7 @@ function DropTargetCard({
   return <Card data-drop-target={isDropTarget || undefined} {...props} />
 }
 
-interface DataTableProps<
+export interface DataTableProps<
   TData extends RowData,
 > extends React.ComponentProps<"div"> {
   /** The instance returned by `useDataTable`. */

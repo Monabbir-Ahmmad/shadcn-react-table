@@ -4,10 +4,8 @@
 import * as React from "react"
 
 import { GridSyncContext } from "../../hooks/use-grid-navigation"
+import { shallowEqual } from "../../hooks/use-table-state"
 import { useRowState } from "./row-state-hub"
-
-const sameItems = (a: readonly unknown[], b: readonly unknown[]) =>
-  a.length === b.length && a.every((value, i) => Object.is(value, b[i]))
 
 interface MemoRowProps {
   /** Identifies the rendered row for its state subscription. */
@@ -44,6 +42,6 @@ export const MemoRow = React.memo(
     return <>{render()}</>
   },
   (prev, next) =>
-    sameItems(prev.rowKey, next.rowKey) &&
-    sameItems(prev.tableDeps, next.tableDeps)
+    shallowEqual(prev.rowKey, next.rowKey) &&
+    shallowEqual(prev.tableDeps, next.tableDeps)
 )
