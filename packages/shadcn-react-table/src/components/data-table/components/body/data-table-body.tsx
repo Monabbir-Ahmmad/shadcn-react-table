@@ -48,7 +48,7 @@ import { RowStateHubContext, useRowStateHub } from "./row-state-hub"
 import { getUiState } from "../../core/ui-state"
 import {
   DefaultAggregatedCell,
-  getCellRenderState,
+  useCellRenderState,
   renderBodyCell,
 } from "./render-body-cell"
 import { SkeletonBar, SkeletonRows } from "./skeleton-rows"
@@ -410,7 +410,7 @@ export function DataTableBody<TData extends RowData>({
   const headerRowCount = getHeaderRowCount(table)
   const { expanded } = table.getState()
   // Changes to it re-render the body, so rows always see the current value.
-  const cellRenderState = getCellRenderState(table)
+  const cellRenderState = useCellRenderState(table)
 
   // Event handlers read the latest options, so a row that skipped re-rendering
   // still calls the consumer's current (often inline) callback.

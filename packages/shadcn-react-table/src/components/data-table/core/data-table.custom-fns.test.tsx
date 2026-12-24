@@ -169,6 +169,19 @@ describe("custom filter functions", () => {
     ).toBeNull()
   })
 
+  it("keeps that menu when a server does the filtering", () => {
+    const { table } = mount({
+      columns: [
+        { accessorKey: "name", header: "Name", filterFn: "includesString" },
+      ],
+      manualFiltering: true,
+      initialState: { showColumnFilters: true },
+    })
+    openMenu("Change filter mode")
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Starts with" }))
+    expect(table().getState().columnFilterModes.name).toBe("startsWith")
+  })
+
   it("lets the global search use a custom function, limited by globalFilterModeOptions", () => {
     const { table } = mount({
       columns: [{ accessorKey: "name", header: "Name" }],

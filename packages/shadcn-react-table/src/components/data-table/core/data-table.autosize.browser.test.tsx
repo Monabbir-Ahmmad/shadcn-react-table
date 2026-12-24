@@ -82,6 +82,20 @@ describe("fitting a column to its values", () => {
     }
   })
 
+  it("still fits its values when a search marks them", async () => {
+    const table = mount()
+    await fit(table)
+    act(() => table.setGlobalFilterMode("contains"))
+    act(() => table.setGlobalFilter("a value"))
+    await nextFrame()
+    const marks = document.querySelectorAll("tbody mark")
+    expect(marks).toHaveLength(2)
+    for (const mark of marks) {
+      const cell = mark.closest("td")!
+      expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth)
+    }
+  })
+
   it.each<Density>(["compact", "comfortable", "spacious"])(
     "never clips a header that is wider than the values: %s",
     async (density) => {

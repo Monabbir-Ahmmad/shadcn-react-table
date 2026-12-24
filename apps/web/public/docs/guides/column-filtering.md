@@ -35,9 +35,13 @@ The UI for each filter is chosen by the column's `meta.filterVariant`:
 | `"datetime"` / `"datetime-range"` | Date-time box | Dates, compared to the minute |
 | `"time"` / `"time-range"` | Time box | `"HH:mm"` strings or Dates, compared by time of day |
 
+The slider picks a range. In a mode that compares with one number (Equals, Less than…), a `"range-slider"` column shows a number box. A thumb at the end of the slider sets no limit on that side: the filter value has `""` there. With your own filter function or `manualFiltering`, the value is always two numbers.
+
 The date, date-time and time variants share the same modes (equals, before, after, between, empty…); the `-range` variants start in "between".
 
-For `select`, `multi-select` and `autocomplete`, supply `meta.filterSelectOptions` as an array of `{ label, value }`. If you omit them, the options are derived from the column's faceted unique values.
+For `select`, `multi-select` and `autocomplete`, supply `meta.filterSelectOptions` as an array of `{ label, value }`. If you omit them, the options are derived from the column's faceted unique values. When a cell holds a list (tags, say), return its entries from the column's `getUniqueValues`: each one becomes an option, and a row matches when its list has a picked one.
+
+An `autocomplete` filter suggests up to 100 values at a time. When the column has more, typing brings up the ones that contain the text.
 
 ```tsx
 import { DataTable, useDataTable } from "@/components/ui/data-table"

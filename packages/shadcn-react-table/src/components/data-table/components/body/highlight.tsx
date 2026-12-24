@@ -40,7 +40,9 @@ export const Highlight = React.memo(function Highlight({
           <mark
             key={index}
             className={cn(
-              "rounded-xs bg-highlight px-0.5 text-highlight-foreground",
+              // The margin takes the padding back, so a marked value is as wide
+              // as before and still fits a column that was sized to it.
+              "-mx-0.5 rounded-xs bg-highlight px-0.5 text-highlight-foreground",
               className
             )}
           >

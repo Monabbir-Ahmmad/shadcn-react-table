@@ -80,7 +80,9 @@ export function DataTableFilterModeMenu<TData extends RowData, TValue>({
   if (
     !enabled ||
     modes.length === 0 ||
-    !isModeFilterFn(column.columnDef.filterFn)
+    // A column's own function ignores the mode, but a server can read it.
+    (!table.options.manualFiltering &&
+      !isModeFilterFn(column.columnDef.filterFn))
   ) {
     return null
   }

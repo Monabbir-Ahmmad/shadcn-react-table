@@ -29,7 +29,7 @@ export interface CellRenderState {
 
 const NO_COLUMNS: ReadonlySet<string> = new Set()
 
-export function getCellRenderState<TData extends RowData>(
+export function useCellRenderState<TData extends RowData>(
   table: DataTableInstance<TData>
 ): CellRenderState {
   const { grouping, globalFilter } = table.getState()
@@ -40,19 +40,44 @@ export function getCellRenderState<TData extends RowData>(
     SUBSTRING_MODES.has(dt(table).globalFilterMode)
       ? globalFilter
       : null
+
+  // `getCanGlobalFilter` looks through the rows for a value, all of them when
+  // the column has none. So columns without data are not asked, and the answers
+  // are kept while the rows scroll.
+  const isSearching = searchQuery !== null
+  const rows = table.getCoreRowModel()
+  const columns = table.getVisibleLeafColumns()
+  const { enableFilters, enableGlobalFilter, getColumnCanGlobalFilter } =
+    table.options
+  const searchedColumnIds = React.useMemo(
+    () =>
+      isSearching
+        ? new Set(
+            columns
+              .filter(
+                (column) => column.accessorFn && column.getCanGlobalFilter()
+              )
+              .map((column) => column.id)
+          )
+        : NO_COLUMNS,
+    // The options and the rows are what `getCanGlobalFilter` reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      isSearching,
+      columns,
+      rows,
+      enableFilters,
+      enableGlobalFilter,
+      getColumnCanGlobalFilter,
+    ]
+  )
+
   return {
     // The `grouping` state outlives `enableGrouping` (switched off, or saved
     // state restored without it), but then no row is grouped.
     isGrouping: dt(table).enableGrouping && grouping.length > 0,
     searchQuery,
-    searchedColumnIds: searchQuery
-      ? new Set(
-          table
-            .getVisibleLeafColumns()
-            .filter((column) => column.getCanGlobalFilter())
-            .map((column) => column.id)
-        )
-      : NO_COLUMNS,
+    searchedColumnIds,
   }
 }
 
@@ -66,7 +91,7 @@ export function renderBodyCell<TData extends RowData>(
   enableHighlight: boolean,
   columnsWithCustomCell: ReadonlySet<string>,
   localization: DataTableInstance<TData>["dataTable"]["localization"],
-  shared: CellRenderState = getCellRenderState(table)
+  shared: CellRenderState
 ): React.ReactNode {
   const { row, column } = cell
   const icons = dt(table).icons

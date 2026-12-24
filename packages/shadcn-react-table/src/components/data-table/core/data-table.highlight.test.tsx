@@ -1,10 +1,10 @@
-import { cleanup, render } from "@testing-library/react"
+import { act, cleanup, render } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { DataTable } from "./data-table"
 import type { DataTableColumnDef } from "./table-types"
-import type { UseDataTableOptions } from "./types"
+import type { DataTableInstance, UseDataTableOptions } from "./types"
 import { useDataTable } from "./use-data-table"
 
 // Vitest globals are off, so Testing Library does not auto-unmount.
@@ -175,5 +175,32 @@ describe("renderedCellValue", () => {
         (b) => b.textContent
       )
     ).toEqual(["Mason", "Lily"])
+  })
+
+  // Asking a column whether the search covers it can look through every row.
+  it("does not ask the columns again when only the body draws again", () => {
+    let table!: DataTableInstance<Person>
+    const onTable = (instance: DataTableInstance<Person>) => {
+      table = instance
+    }
+    function Searched() {
+      const instance = useDataTable<Person>({
+        columns,
+        data: people,
+        getRowId: (row) => row.id,
+        enableRowSelection: true,
+        initialState: { globalFilter: "ma" },
+      })
+      onTable(instance)
+      return <DataTable table={instance} />
+    }
+    const { container } = render(<Searched />)
+    const columnPrototype = Object.getPrototypeOf(table.getColumn("name"))
+    const asked = vi.spyOn(columnPrototype, "getCanGlobalFilter")
+    act(() => table.setDensity("compact"))
+    expect(asked).not.toHaveBeenCalled()
+
+    expect(marks(container)).toEqual(["Ma"])
+    asked.mockRestore()
   })
 })

@@ -54,7 +54,7 @@ function ColumnDragExample() {
 ```
 
 ## Initial order
-Provide the starting order with `initialState.columnOrder`, an array of column ids.
+Provide the starting order with `initialState.columnOrder`, an array of column ids. Columns you leave out come after the ones you name.
 
 ```tsx
 const table = useDataTable({
@@ -67,7 +67,7 @@ const table = useDataTable({
 })
 ```
 
-> **Pair with pinning:** Pinned columns stay anchored while the rest reorder. Combine ordering with pinning to keep key columns in view.
+> **Pair with pinning:** Pinned columns stay anchored while the rest reorder. A column dropped on a pinned one stays where it was. Combine ordering with pinning to keep key columns in view.
 
 ## Related
 

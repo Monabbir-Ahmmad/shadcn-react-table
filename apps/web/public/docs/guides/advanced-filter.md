@@ -42,7 +42,11 @@ Each rule is a `{ columnId, operator, value }`. The available operators adapt to
 | `date` / `date-range`     | equals, not equals, `>`, `<`, between, is empty, is not empty                                  |
 | `checkbox`                | equals                                                                                         |
 
-Build your rules in the dialog, then click **Apply** to filter the table. Closing or cancelling the dialog discards unapplied edits.
+The date-time and time variants have the operators of the date variants. Like the column filters, dates compare by day, date-times to the minute and times by time of day.
+
+Build your rules in the dialog, then click **Apply** to filter the table. Closing or cancelling the dialog discards unapplied edits. A rule whose value is still missing filters nothing, and the badge leaves it out.
+
+In [tree data](/docs/guides/tree), rules test the child rows too and follow TanStack's `filterFromLeafRows` and `maxLeafRowFilterDepth`, as the column filters do.
 
 > **Additive to column filters:** The advanced filter is independent of the per-column filter row and global
 >   search: a row must pass <em>all</em> active filter systems to be shown. Clear
