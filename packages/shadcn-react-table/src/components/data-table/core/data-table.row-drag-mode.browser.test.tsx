@@ -29,10 +29,10 @@ const TOUCH_HOLD_WAIT_MS = 400
 // preview by its width difference only.
 const PREVIEW_HEIGHT_PX = 38
 
-// Short enough that a table of ten rows scrolls.
+// Short enough that the table scrolls.
 const TABLE_HEIGHT_PX = 260
 
-const manyRows: Row[] = Array.from({ length: 10 }, (_, index) => ({
+const manyRows: Row[] = Array.from({ length: 60 }, (_, index) => ({
   id: `row-${index + 1}`,
   name: `Name ${index + 1}`,
 }))
@@ -616,6 +616,9 @@ describe("rows dragged by themselves", () => {
 
   it("does not drop a row on a row that is hidden under the sticky header", async () => {
     const onRowOrderChange = vi.fn()
+    // dnd-kit scrolls the surface while the pointer is near its top, further
+    // the longer the drag takes. The list is long and starts far down, so a row
+    // is under the header all the same.
     render(
       <RowTable
         data={manyRows}
@@ -629,11 +632,11 @@ describe("rows dragged by themselves", () => {
       '[data-slot="data-table-surface"]'
     )!
     const rowHeight = cellOf("Name 1").closest("tr")!.offsetHeight
-    // Row 2 is half under the header, row 1 is gone under it.
-    surface.scrollTop = rowHeight * 1.5
+    // Row 42 is half under the header, the rows before it are gone under it.
+    surface.scrollTop = rowHeight * 41.5
     await nextFrame()
     const header = surface.querySelector("thead")!.getBoundingClientRect()
-    const cell = cellOf("Name 4")
+    const cell = cellOf("Name 44")
     const cellMiddle = cell.getBoundingClientRect()
 
     await dragPointer(cell, {
@@ -644,9 +647,8 @@ describe("rows dragged by themselves", () => {
         (cellMiddle.top + cellMiddle.height / 2),
     })
 
-    // dnd-kit may scroll the surface during the drag (the pointer is near its
-    // top). The drop point, in the middle of the header, must still be over
-    // a row hidden under the header, or the test would prove nothing.
+    // The drop point, in the middle of the header, must still be over a row
+    // hidden under the header, or the test would prove nothing.
     expect(surface.scrollTop).toBeGreaterThan(header.height / 2)
     expect(onRowOrderChange).not.toHaveBeenCalled()
   })
