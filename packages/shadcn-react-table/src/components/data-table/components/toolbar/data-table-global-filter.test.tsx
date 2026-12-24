@@ -164,6 +164,41 @@ describe("global filter input", () => {
       vi.useRealTimers()
     }
   })
+
+  it("waits for a pause in typing under manualFiltering", () => {
+    vi.useFakeTimers()
+    try {
+      const onGlobalFilterChange = vi.fn()
+      mount({ manualFiltering: true, onGlobalFilterChange })
+      fireEvent.click(screen.getByRole("button", { name: "Search" }))
+      for (const value of ["M", "Ma", "Mas"]) {
+        fireEvent.change(screen.getByRole("textbox"), { target: { value } })
+        act(() => vi.advanceTimersByTime(299))
+      }
+      expect(onGlobalFilterChange).not.toHaveBeenCalled()
+      act(() => vi.advanceTimersByTime(1))
+      expect(onGlobalFilterChange).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe("fuzzy global search", () => {
+  it.each(["null", "undefined", "fine", "ll"])(
+    "does not find blank cells for %j",
+    (search) => {
+      const { table } = mount({
+        data: [
+          { id: "1", name: "Mason", status: "a" },
+          { id: "2", name: "Jack", status: null as never },
+          { id: "3", name: "Mia", status: undefined as never },
+        ],
+        initialState: { globalFilter: search },
+      })
+      expect(table().getRowModel().rows).toHaveLength(0)
+    }
+  )
 })
 
 describe("global filter input group", () => {

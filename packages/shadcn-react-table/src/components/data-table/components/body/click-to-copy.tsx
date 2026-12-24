@@ -31,6 +31,9 @@ export function ClickToCopy({
   // Always controlled (switching between the two warns): open on hover or
   // focus as usual, and held open while "Copied" shows.
   const [open, setOpen] = React.useState(false)
+  // The button is named by its content and then by its own label, so a screen
+  // reader hears the value and what the button does.
+  const id = React.useId()
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   )
@@ -55,12 +58,16 @@ export function ClickToCopy({
             void copy()
           }}
           onDoubleClick={stopPropagation}
+          id={`${id}-copy`}
           aria-label={copyLabel}
+          aria-labelledby={`${id}-value ${id}-copy`}
           className={cn(
             "-mx-1 rounded-sm px-1 text-start transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
           )}
         >
-          {children}
+          <span id={`${id}-value`} className="contents">
+            {children}
+          </span>
         </button>
       </TooltipTrigger>
       <TooltipContent>{copied ? copiedLabel : copyLabel}</TooltipContent>

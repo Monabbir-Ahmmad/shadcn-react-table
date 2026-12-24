@@ -19,6 +19,7 @@ import {
   MOTION_TIMING_CLASS,
   useAnimationsActive,
 } from "../../core/motion"
+import { hasFilterableColumn } from "../../helpers/grid-rows"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { useLayoutGlide } from "../../hooks/use-layout-glide"
 
@@ -83,14 +84,10 @@ export function DataTableToolbar<TData extends RowData>({
     useAnimationsActive(enableAnimations) &&
     !isEditingOrCreating(table.getState())
 
-  const anyFilterable = table
-    .getAllColumns()
-    .some((column) => column.getCanFilter())
-
   const showGlobalFilter = enableGlobalFilter && positionGlobalFilter !== "none"
   const showFilterToggle =
     enableColumnFilters &&
-    anyFilterable &&
+    hasFilterableColumn(table) &&
     columnFilterDisplayMode === "subheader"
 
   return (

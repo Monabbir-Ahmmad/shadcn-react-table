@@ -4,7 +4,6 @@ import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
 
 import { VALUELESS_MODES } from "../../../fns/filter-fns"
-import { getColumnLabel } from "../../../helpers/column-label"
 import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
 import {
   ClearableInput,
@@ -33,18 +32,9 @@ export function AutocompleteFilterField<TData extends RowData, TValue>({
       />
     )
   }
-  const value = (column.getFilterValue() ?? "") as string
   return (
     <>
-      <ClearableInput
-        column={column}
-        table={table}
-        list={listId}
-        value={value}
-        onChange={(next) => column.setFilterValue(next || undefined)}
-        placeholder={localization.filterPlaceholder(getColumnLabel(column))}
-        ariaLabel={localization.filterByColumn(getColumnLabel(column))}
-      />
+      <ClearableInput column={column} table={table} mode={mode} list={listId} />
       <datalist id={listId}>
         {options.map((option) => (
           <option

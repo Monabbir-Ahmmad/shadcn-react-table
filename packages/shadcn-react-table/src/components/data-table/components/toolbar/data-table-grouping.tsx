@@ -14,6 +14,8 @@ import { dt } from "../../core/internal"
 import { DndKeyContext, useDndId } from "../../core/dnd-scope"
 import { mergeProps } from "../../helpers/slot-props"
 
+/** What the drag id of every group zone starts with. The drag handlers find a
+ *  zone by its `data.type`, not by its id. */
 export const GROUP_DROPZONE_ID = "cn-group-dropzone"
 
 /**
@@ -44,8 +46,11 @@ export function DataTableDropToGroupZone<TData extends RowData>({
   const grouping = table.getState().grouping
   const tableKey = React.useContext(DndKeyContext)
   const dndId = useDndId()
+  // A table can show two zones (`positionToolbarDropZone: "both"`), and the
+  // drag context keeps one drop target per id.
+  const zoneId = React.useId()
   const { setNodeRef, isOver } = useDroppable({
-    id: dndId(GROUP_DROPZONE_ID),
+    id: dndId(`${GROUP_DROPZONE_ID}-${zoneId}`),
     data: { type: "group-zone", tableKey },
     disabled: leaving,
   })

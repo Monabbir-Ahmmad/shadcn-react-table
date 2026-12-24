@@ -3,6 +3,14 @@ import type { RowData } from "@tanstack/react-table"
 import type { DataTableInstance } from "../core/types"
 import { dt } from "../core/internal"
 
+/** Whether any column can be filtered, also one under a header group (the
+ *  group itself has no data to filter by). */
+export function hasFilterableColumn<TData extends RowData>(
+  table: DataTableInstance<TData>
+): boolean {
+  return table.getAllLeafColumns().some((column) => column.getCanFilter())
+}
+
 /** Whether the per-column filter row renders under the headers. */
 export function isFilterRowVisible<TData extends RowData>(
   table: DataTableInstance<TData>
@@ -13,7 +21,7 @@ export function isFilterRowVisible<TData extends RowData>(
     enableColumnFilters &&
     showColumnFilters &&
     columnFilterDisplayMode === "subheader" &&
-    table.getAllColumns().some((column) => column.getCanFilter())
+    hasFilterableColumn(table)
   )
 }
 

@@ -30,7 +30,12 @@ export function getCellRenderState<TData extends RowData>(
   table: DataTableInstance<TData>
 ): CellRenderState {
   const { grouping, globalFilter } = table.getState()
-  return { isGrouping: grouping.length > 0, globalFilter }
+  return {
+    // The `grouping` state outlives `enableGrouping` (switched off, or saved
+    // state restored without it), but then no row is grouped.
+    isGrouping: dt(table).enableGrouping && grouping.length > 0,
+    globalFilter,
+  }
 }
 
 /**

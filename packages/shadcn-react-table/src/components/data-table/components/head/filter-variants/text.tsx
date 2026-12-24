@@ -3,7 +3,6 @@
 import type { RowData } from "@tanstack/react-table"
 
 import { VALUELESS_MODES } from "../../../fns/filter-fns"
-import { getColumnLabel } from "../../../helpers/column-label"
 import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
 import { ClearableInput, ValuelessLabel, type FilterFieldProps } from "./shared"
 import { dt } from "../../../core/internal"
@@ -23,15 +22,5 @@ export function TextFilterField<TData extends RowData, TValue>({
       />
     )
   }
-  const value = (column.getFilterValue() ?? "") as string
-  return (
-    <ClearableInput
-      column={column}
-      table={table}
-      value={value}
-      onChange={(next) => column.setFilterValue(next || undefined)}
-      placeholder={localization.filterPlaceholder(getColumnLabel(column))}
-      ariaLabel={localization.filterByColumn(getColumnLabel(column))}
-    />
-  )
+  return <ClearableInput column={column} table={table} mode={mode} />
 }

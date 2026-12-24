@@ -8,17 +8,17 @@ The table is built to be used without a mouse and with a screen reader. Its part
 
 With `enableKeyboardNavigation` (on by default) the table is an ARIA grid: one Tab stop for the whole body, `aria-rowcount` / `aria-colcount` for the full data (also when rows or columns are virtualized), and `aria-rowindex` / `aria-colindex` on every row and cell. Turn it off and the table is a plain `<table>`.
 
-| Keys | What they do |
-| --- | --- |
-| Arrow keys | Move between cells (left and right are mirrored in right-to-left tables) |
-| Right / Left arrow (on the tree cell of an inline tree) | Open a closed row, or close an open one, when the key can do so; otherwise they move the focus (mirrored in right-to-left tables) |
-| Home / End | First / last cell in the row |
-| Ctrl + Home / Ctrl + End | First / last cell in the table |
-| Page Up / Page Down | Up / down a screenful of rows |
-| Enter or F2 | Activate the cell: open its editor, toggle its checkbox, follow its link. Moves into the cell instead when it holds a menu button, a drag handle or several controls |
-| Tab / Shift + Tab (inside a cell) | Next / previous control of the cell |
-| Ctrl + C (Cmd + C) | Copy the focused cell's text |
-| Escape | Cancel an edit; go back from a control to its cell; leave full screen |
+| Keys                                                    | What they do                                                                                                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arrow keys                                              | Move between cells (left and right are mirrored in right-to-left tables)                                                                                             |
+| Right / Left arrow (on the tree cell of an inline tree) | Open a closed row, or close an open one, when the key can do so; otherwise they move the focus (mirrored in right-to-left tables)                                    |
+| Home / End                                              | First / last cell in the row                                                                                                                                         |
+| Ctrl + Home / Ctrl + End                                | First / last cell in the table                                                                                                                                       |
+| Page Up / Page Down                                     | Up / down a screenful of rows                                                                                                                                        |
+| Enter or F2                                             | Activate the cell: open its editor, toggle its checkbox, follow its link. Moves into the cell instead when it holds a menu button, a drag handle or several controls |
+| Tab / Shift + Tab (inside a cell)                       | Next / previous control of the cell                                                                                                                                  |
+| Ctrl + C (Cmd + C)                                      | Copy the focused cell's text                                                                                                                                         |
+| Escape                                                  | Cancel an edit; go back from a control to its cell; leave full screen                                                                                                |
 
 Rows and columns that aren't rendered (virtualization) are scrolled into view as you reach them. Focus comes back to the same cell after an edit is saved or cancelled, and to the nearest cell when its row is deleted.
 
@@ -36,7 +36,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 ## State changes
 
 - Selecting rows updates a polite status banner; loading is announced the same way.
-- Full screen is a modal dialog: focus stays inside, the page doesn't scroll behind it, and Escape leaves it with focus still in the table.
+- Full screen is a modal dialog: focus stays inside, the page doesn't scroll behind it, and Escape leaves it. Opened from outside the table (`table.setIsFullscreen(true)` in your own button), it takes the focus and gives it back when it closes; opened from the table, focus stays in the table. A table that starts in full screen leaves the focus of the loading page alone.
 - Selection uses checkboxes, with a mixed state on select-all for "some selected". With single selection, checking a row unchecks the one before it.
 
 ## Motion and language

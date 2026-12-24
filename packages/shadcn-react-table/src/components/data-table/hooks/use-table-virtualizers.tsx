@@ -15,6 +15,7 @@ import {
   withKeptIndexes,
 } from "../helpers/pinned-range-extractor"
 import { resolveRowHeight } from "../helpers/resolve-row-height"
+import { useRowListOffsets } from "./use-row-list-offsets"
 import { getVirtualHeaderRuns } from "../helpers/virtual-header-runs"
 import type { DataTableRow } from "../core/table-types"
 import { dt } from "../core/internal"
@@ -59,6 +60,7 @@ export type WithHeaderSpacers = <H extends { id: string; colSpan: number }>(
 export function useTableVirtualizers<TData extends RowData>(
   table: DataTableInstance<TData>,
   gridRef: React.RefObject<HTMLDivElement | null>,
+  tableRef: React.RefObject<HTMLTableElement | null>,
   draggedRowId: string | null = null
 ) {
   const {
@@ -73,6 +75,8 @@ export function useTableVirtualizers<TData extends RowData>(
     columnVirtualizerOptions,
     rowVirtualizerInstanceRef,
     columnVirtualizerInstanceRef,
+    enableStickyHeader,
+    enableStickyFooter,
     direction,
   } = dt(table)
 
@@ -135,6 +139,14 @@ export function useTableVirtualizers<TData extends RowData>(
     [userRowRangeExtractor, draggedIndex]
   )
 
+  const offsets = useRowListOffsets({
+    enabled: !!enableRowVirtualization,
+    surfaceRef: gridRef,
+    tableRef,
+    stickyHeader: enableStickyHeader,
+    stickyFooter: enableStickyFooter,
+  })
+
   // The React Compiler bails on TanStack Virtual's mutable instance; expected.
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
@@ -155,8 +167,42 @@ export function useTableVirtualizers<TData extends RowData>(
         ? (el) => el?.getBoundingClientRect().height ?? 0
         : undefined,
     ...rowVOptions,
+    scrollMargin: rowVOptions.scrollMargin ?? offsets.scrollMargin,
+    scrollPaddingStart:
+      rowVOptions.scrollPaddingStart ?? offsets.scrollPaddingStart,
+    scrollPaddingEnd: rowVOptions.scrollPaddingEnd ?? offsets.scrollPaddingEnd,
     rangeExtractor: rowRangeExtractor,
   })
+
+  // With `align: "center"` the virtualizer centers a row in the whole
+  // surface and moves it down by the start padding only, which can put it
+  // behind a sticky footer. Center it in the part the paddings leave free.
+  React.useLayoutEffect(() => {
+    const getOffsetForIndex = rowVirtualizer.getOffsetForIndex
+    // The instance's own method, which `scrollToIndex` asks for its target.
+    rowVirtualizer.getOffsetForIndex = (index, align) => {
+      const { count, scrollPaddingStart, scrollPaddingEnd } =
+        rowVirtualizer.options
+      const row =
+        align === "center"
+          ? rowVirtualizer.measurementsCache[
+              Math.max(0, Math.min(index, count - 1))
+            ]
+          : undefined
+      if (!row) return getOffsetForIndex(index, align)
+      return [
+        rowVirtualizer.getOffsetForAlignment(
+          row.start + (scrollPaddingEnd - scrollPaddingStart) / 2,
+          "center",
+          row.size
+        ),
+        "center",
+      ] as const
+    }
+    return () => {
+      rowVirtualizer.getOffsetForIndex = getOffsetForIndex
+    }
+  }, [rowVirtualizer])
 
   // Horizontal virtualizer for wide tables. When off, count is 0 and the
   // helpers below fall through to rendering all columns. Leaf columns are taken

@@ -120,6 +120,26 @@ describe("keyboard navigation", () => {
     expect(document.activeElement?.textContent).toBe("after")
   })
 
+  it("is a single Tab stop inside a form", async () => {
+    // Radix gives each checkbox a hidden input there.
+    render(
+      <form>
+        <Table rowCount={3} colCount={2} enableRowSelection />
+      </form>
+    )
+    await settle()
+    const boxes = screen.getAllByRole("checkbox", { name: "Select row" })
+    expect(
+      document.querySelectorAll('tbody input[type="checkbox"]')
+    ).toHaveLength(3)
+    expect(boxes.map((box) => box.tabIndex)).toEqual([-1, -1, -1])
+    const cell = boxes[0]!.closest("td")!
+    cell.focus()
+    await userEvent.keyboard("{Enter}")
+    expect(boxes[0]!.getAttribute("aria-checked")).toBe("true")
+    expect(document.activeElement).toBe(cell)
+  })
+
   it("outlines the focused cell inside its own edges", async () => {
     render(<Table rowCount={3} colCount={3} />)
     await settle()

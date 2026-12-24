@@ -50,8 +50,10 @@ function SelectionCheckbox({
 }: SelectionCheckboxProps) {
   const [seen, setSeen] = React.useState(library)
   const detect = React.useCallback((el: HTMLElement | null) => {
-    if (!el || library) return
-    library = el.tagName === "SPAN" ? "base" : "radix"
+    if (!el) return
+    library ??= el.tagName === "SPAN" ? "base" : "radix"
+    // Also when another checkbox of the same commit found it first: this one
+    // rendered before that.
     setSeen(library)
   }, [])
 

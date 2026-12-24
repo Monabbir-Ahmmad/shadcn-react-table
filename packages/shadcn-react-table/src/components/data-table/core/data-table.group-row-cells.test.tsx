@@ -87,3 +87,43 @@ describe("a group row's grouped cell", () => {
     expect(groupRow().querySelector("b")?.textContent).toBe("Fruit")
   })
 })
+
+describe("a `grouping` state with grouping switched off", () => {
+  function Table({ enableGrouping }: { enableGrouping?: boolean }) {
+    const table = useDataTable<Item>({
+      columns: [
+        { accessorKey: "label", header: "Label" },
+        { accessorKey: "group", header: "Group" },
+      ],
+      data: items,
+      getRowId: (row) => row.id,
+      enableAnimations: false,
+      enableGrouping,
+      initialState: { grouping: ["group"] },
+    })
+    return <DataTable table={table} />
+  }
+  const cells = () =>
+    [...document.querySelectorAll("tbody tr")].map((tr) =>
+      [...tr.querySelectorAll("td")].map((td) => td.textContent)
+    )
+  const ungrouped = [
+    ["Apple", "Fruit"],
+    ["Banana", "Fruit"],
+  ]
+
+  it("shows the column's values in their place when it never was on", () => {
+    render(<Table />)
+    expect(cells()).toEqual(ungrouped)
+  })
+
+  it("does so when it is turned off, and groups again when turned on", () => {
+    const { rerender } = render(<Table enableGrouping />)
+    const grouped = cells()
+    expect(grouped).toHaveLength(1)
+    rerender(<Table enableGrouping={false} />)
+    expect(cells()).toEqual(ungrouped)
+    rerender(<Table enableGrouping />)
+    expect(cells()).toEqual(grouped)
+  })
+})

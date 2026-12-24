@@ -22,8 +22,8 @@ export function SelectFilterField<TData extends RowData, TValue>({
   table,
 }: FilterFieldProps<TData, TValue>) {
   const { localization, icons } = dt(table)
-  const { options } = useSelectOptions(column)
-  const value = (column.getFilterValue() as string) || ""
+  const value = String(column.getFilterValue() ?? "")
+  const { options } = useSelectOptions(column, value)
   return (
     <div className="flex items-center gap-1">
       <Select

@@ -29,6 +29,10 @@ import type { DataTableInstance } from "../../core/types"
 import type { GlobalFilterMode } from "../../fns/filter-fns"
 import { dt } from "../../core/internal"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
+import {
+  MANUAL_FILTER_DELAY,
+  useFilterDraft,
+} from "../../hooks/use-filter-draft"
 import { cn } from "@workspace/ui/lib/utils"
 import {
   isEditingOrCreating,
@@ -85,47 +89,25 @@ export function DataTableGlobalFilter<TData extends RowData>({
     setOpenedFor(external)
     setExpanded(true)
   }
-  const [value, setValue] = React.useState(external)
 
-  // Values this box committed that the table state has not reflected yet.
-  // Controlled state that stores them late (router / async state) echoes them
-  // back while the user types on; an echo must not replace the newer draft.
-  const [inFlight, setInFlight] = React.useState<string[]>([])
+  const {
+    draft: value,
+    change,
+    commitNow,
+  } = useFilterDraft({
+    value: external,
+    commit: (next) => table.setGlobalFilter(next || undefined),
+    delay: table.options.manualFiltering ? MANUAL_FILTER_DELAY : 0,
+    onExternalChange: (next) => {
+      if (next.length > 0) setExpanded(true)
+    },
+  })
 
-  // Outside changes (`setGlobalFilter`, `resetGlobalFilter`, controlled state)
-  // win over the local draft. Adjusted during render (React's "derive state
-  // from a prop change" pattern) rather than in an effect, which lint forbids.
-  // While typing with a debounce, `external` is unchanged, so the draft is kept:
-  // `value` only resets when `external` itself changes to something new.
-  const [prevExternal, setPrevExternal] = React.useState(external)
-  if (external !== prevExternal) {
-    setPrevExternal(external)
-    const echo = inFlight.indexOf(external)
-    if (echo >= 0) {
-      setInFlight(inFlight.slice(echo + 1))
-    } else {
-      setInFlight([])
-      setValue(external)
-      if (external.length > 0) setExpanded(true)
-    }
-  }
   // Drive focus-on-expand and let consumers focus the box. Use the forwarded
   // ref when provided (so `DataTable` shares its `searchInputRef`), else a
   // local one. React assigns it directly — no manual `.current` mutation.
   const localRef = React.useRef<HTMLInputElement>(null)
   const inputRef = searchInputRef ?? localRef
-
-  const debounceMs = table.options.manualFiltering ? 300 : 0
-
-  React.useEffect(() => {
-    if (value === (table.getState().globalFilter ?? "")) return
-    const id = setTimeout(() => {
-      setInFlight((prev) => [...prev.slice(-19), value])
-      table.setGlobalFilter(value || undefined)
-    }, debounceMs)
-    return () => clearTimeout(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, debounceMs])
 
   // The box stays mounted while it slides back into the button. Derived
   // during render: it shows at once, and without motion it goes at once.
@@ -209,16 +191,14 @@ export function DataTableGlobalFilter<TData extends RowData>({
   if (!enableGlobalFilter) return null
 
   const clear = () => {
-    setValue("")
-    table.setGlobalFilter(undefined)
+    commitNow("")
     inputRef.current?.focus()
   }
 
   const toggle = () => {
     if (expanded) {
       // Hiding the box drops its search too, so no filter hides out of sight.
-      setValue("")
-      if (table.getState().globalFilter) table.setGlobalFilter(undefined)
+      commitNow("")
       setExpanded(false)
       return
     }
@@ -335,7 +315,7 @@ export function DataTableGlobalFilter<TData extends RowData>({
               ref: inputRef,
               value,
               onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                setValue(e.target.value),
+                change(e.target.value),
               placeholder: localization.searchPlaceholder,
               "aria-label": localization.search,
               className: "w-40 flex-none sm:w-56",

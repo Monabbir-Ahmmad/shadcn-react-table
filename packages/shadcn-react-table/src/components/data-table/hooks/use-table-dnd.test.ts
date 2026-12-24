@@ -1,13 +1,17 @@
 import type {
   ClientRect,
   CollisionDetection,
+  DragEndEvent,
   DroppableContainer,
 } from "@dnd-kit/core"
-import { renderHook } from "@testing-library/react"
+import { act, renderHook } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { GROUP_DROPZONE_ID } from "../components/toolbar/data-table-grouping"
-import type { DataTableInstance } from "../core/types"
+import type { DataTableColumnDef } from "../core/table-types"
+import type { DataTableInstance, UseDataTableOptions } from "../core/types"
+import { useDataTable } from "../core/use-data-table"
+import { SELECTION_COLUMN_ID } from "../injected-columns/selection-column"
 import { useTableDnd } from "./use-table-dnd"
 
 const rect = (left: number, top: number, size = 10): ClientRect => ({
@@ -27,7 +31,7 @@ const container = (
   ({
     id,
     key: id,
-    data: { current: type ? { type } : undefined },
+    data: { current: type ? { type, columnId: id } : undefined },
     disabled: false,
     node: { current: null },
     rect: { current: r },
@@ -44,24 +48,29 @@ const detect = (
   collisionDetection: CollisionDetection,
   activeType: "row" | "column",
   at: ClientRect,
-  pointer: { x: number; y: number } | null = null
+  pointer: { x: number; y: number } | null = null,
+  containers = targets
 ) =>
   collisionDetection({
     active: {
       id: "dragged",
-      data: { current: { type: activeType } },
+      data: { current: { type: activeType, columnId: "dragged" } },
       rect: { current: { initial: at, translated: at } },
     },
     collisionRect: at,
-    droppableRects: new Map(targets.map((c) => [c.id, c.rect.current!])),
-    droppableContainers: targets,
+    droppableRects: new Map(containers.map((c) => [c.id, c.rect.current!])),
+    droppableContainers: containers,
     pointerCoordinates: pointer,
   } as Parameters<CollisionDetection>[0]).map((c) => c.id)
 
-const setup = (enableRowOrdering = true) =>
+const setup = (enableRowOrdering = true, canGroup = true) =>
   renderHook(() =>
     useTableDnd({
       dataTable: { enableRowOrdering },
+      getColumn: () => ({ getCanGroup: () => canGroup }),
+      getStartVisibleLeafColumns: () => [{ id: "pinned" }],
+      getCenterVisibleLeafColumns: () => [{ id: "dragged" }, { id: "name" }],
+      getEndVisibleLeafColumns: () => [],
     } as unknown as DataTableInstance)
   ).result.current.collisionDetection
 
@@ -103,5 +112,87 @@ describe("useTableDnd collisionDetection", () => {
     const ids = detect(setup(), "column", rect(200, 150))
     expect(ids[0]).toBe("name")
     expect(ids).not.toContain("row-1")
+  })
+
+  it("a column that cannot be grouped never reaches the group zone", () => {
+    expect(detect(setup(true, false), "column", rect(45, 45))).toEqual(["name"])
+    expect(
+      detect(setup(true, false), "column", rect(45, 45), { x: 50, y: 50 })
+    ).toEqual(["name"])
+  })
+
+  it("column drag never resolves to a pinned column or a column group", () => {
+    const containers = [
+      ...targets,
+      container("pinned", "column", rect(300, 0)),
+      container("group", "column", rect(300, 20)),
+    ]
+    expect(
+      detect(setup(true, false), "column", rect(300, 0), null, containers)
+    ).toEqual(["name"])
+  })
+})
+
+type Row = { a: string }
+const columns: DataTableColumnDef<Row>[] = ["a", "b", "c", "d"].map((id) => ({
+  id,
+  accessorFn: (row) => row.a,
+}))
+
+describe("useTableDnd column order", () => {
+  const drop = (
+    options: Partial<UseDataTableOptions<Row>>,
+    from: string,
+    to: string
+  ) => {
+    const { result } = renderHook(() => {
+      const table = useDataTable<Row>({
+        columns,
+        data: [{ a: "1" }],
+        enableColumnOrdering: true,
+        ...options,
+      })
+      return { table, dnd: useTableDnd(table) }
+    })
+    act(() =>
+      result.current.dnd.handleDragEnd({
+        active: container(from, "column", rect(0, 0)),
+        over: container(to, "column", rect(0, 0)),
+      } as unknown as DragEndEvent)
+    )
+    return result.current.table.getState().columnOrder
+  }
+
+  it("moves a column that the order does not name", () => {
+    const initialState = { columnOrder: ["b", "a"] }
+    expect(drop({ initialState }, "d", "b")).toEqual(["d", "b", "a", "c"])
+    expect(drop({ initialState }, "b", "d")).toEqual(["a", "c", "d", "b"])
+  })
+
+  it("keeps hidden and injected columns in their places", () => {
+    expect(
+      drop(
+        {
+          enableRowSelection: true,
+          initialState: {
+            columnOrder: ["b", "a"],
+            columnVisibility: { c: false },
+          },
+        },
+        "d",
+        "a"
+      )
+    ).toEqual(["b", "d", "a", SELECTION_COLUMN_ID, "c"])
+  })
+
+  it("keeps the ids of columns the table does not have", () => {
+    const initialState = { columnOrder: ["gone", "b", "a"] }
+    expect(drop({ initialState }, "c", "a")).toEqual([
+      "gone",
+      "b",
+      "c",
+      "a",
+      "d",
+    ])
   })
 })

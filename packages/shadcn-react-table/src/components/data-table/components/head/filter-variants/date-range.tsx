@@ -13,6 +13,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { isInactive } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
+import { setFieldFilterValue } from "../../../helpers/effective-filter-mode"
 import { parseDate } from "../../../helpers/parse-date"
 import {
   calendarFormatters,
@@ -75,7 +76,9 @@ export function DateRangeFilterField<TData extends RowData, TValue>({
             // Open on the range's month, not today's.
             defaultMonth={from ?? to}
             onSelect={(range) =>
-              column.setFilterValue(
+              setFieldFilterValue(
+                column,
+                table,
                 range?.from || range?.to ? [range?.from, range?.to] : undefined
               )
             }

@@ -71,7 +71,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: "false",
     description:
-      "Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons.",
+      "Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons, and turns Save off in the row and create forms.",
   },
   {
     name: "showProgressBars",
@@ -575,7 +575,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds.",
+      "Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. It closes only the form this save came from, not one opened since.",
   },
   {
     name: "onCreatingRowSave",
@@ -583,7 +583,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it.",
+      "Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it; it closes only the form this save came from.",
   },
   {
     name: "onEditingRowCancel",
@@ -754,7 +754,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. Accepts an object or a `({ table }) => options` function.",
+      "Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. `scrollMargin` and the `scrollPadding*` options default to the heights of the header, footer and pinned rows around the rows. Accepts an object or a `({ table }) => options` function.",
   },
   {
     name: "columnVirtualizerOptions",
@@ -810,7 +810,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called to request the next chunk, once each time the bottom comes near. Append the result to `data`.",
+      "Called to request the next chunk, once each time the bottom comes near. Append the result to `data`. After a load that added no rows (it failed), it is called again when the user scrolls away and back.",
   },
   {
     name: "hasNextPage",
@@ -1293,7 +1293,7 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description:
-      "Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons.",
+      "Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons, and turns Save off in the row and create forms.",
   },
   {
     name: "showProgressBars",
@@ -1678,7 +1678,7 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds.",
+      "Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. It closes only the form this save came from, not one opened since.",
   },
   {
     name: "onCreatingRowSave",
@@ -1686,7 +1686,7 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it.",
+      "Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it; it closes only the form this save came from.",
   },
   {
     name: "renderRowActions",
@@ -1825,7 +1825,7 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. Accepts an object or a `({ table }) => options` function.",
+      "Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. `scrollMargin` and the `scrollPadding*` options default to the heights of the header, footer and pinned rows around the rows. Accepts an object or a `({ table }) => options` function.",
   },
   {
     name: "columnVirtualizerOptions",

@@ -12,6 +12,11 @@ import {
 } from "@workspace/ui/components/select"
 
 import type { DataTableFilterOption, EditVariant } from "../../core/types"
+import {
+  getOpenChangeKey,
+  isComposingKey,
+  type OpenChangeDetails,
+} from "../../helpers/key-press"
 import { stopPropagation } from "../../helpers/stop-propagation"
 import { mergeProps } from "../../helpers/slot-props"
 import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
@@ -23,7 +28,7 @@ const toNumber = (text: string): number | "" =>
 /**
  * A controlled inline edit field (text / number / select). The parent owns the
  * draft value; this renders the input, surfaces validation errors, and wires
- * Enter (commit) / Escape (cancel) / blur (commit) for text inputs; select
+ * Enter (commit) / Escape (cancel) / blur (leave) for text inputs; select
  * commits on pick with the picked value. A field among several (a row or a
  * dialog) takes `onSubmit` instead of `onCommit`: Enter submits them all,
  * while moving between them or picking an option does not.
@@ -33,6 +38,7 @@ export function DataTableEditField({
   onChange,
   onCommit,
   onSubmit,
+  onLeave,
   onCancel,
   variant = "text",
   options,
@@ -47,9 +53,11 @@ export function DataTableEditField({
   value: unknown
   onChange: (value: unknown) => void
   onCommit?: (value?: unknown) => void
-  /** Enter in a text field, without committing on blur: saves the row or
-   *  dialog this field is one of. */
+  /** Enter in a text field: saves the row or dialog this field is one of. */
   onSubmit?: () => void
+  /** The focus left the field. For a select also: its list closed with
+   *  nothing picked, or Escape was pressed while it was closed. */
+  onLeave?: () => void
   onCancel?: () => void
   variant?: EditVariant
   options?: DataTableFilterOption[]
@@ -70,7 +78,25 @@ export function DataTableEditField({
         ? ""
         : String(value)
 
+  // The list's open state is controlled so that Radix, too, reports a change
+  // while its event is being handled (see `getOpenChangeKey`).
+  const [listOpen, setListOpen] = React.useState(false)
+  const pickedRef = React.useRef(false)
+
   if (variant === "select") {
+    const selected = value == null ? "" : String(value)
+    const onListOpenChange = (open: boolean, details?: OpenChangeDetails) => {
+      setListOpen(open)
+      if (open) pickedRef.current = false
+      // Escape closes the list only: the focus goes back to the trigger, where
+      // a second Escape leaves the field.
+      else if (
+        !pickedRef.current &&
+        getOpenChangeKey(details)?.key !== "Escape"
+      ) {
+        onLeave?.()
+      }
+    }
     return (
       <div
         className="flex flex-col gap-0.5"
@@ -80,8 +106,14 @@ export function DataTableEditField({
         <Select
           // Always controlled: "" shows the placeholder in both Radix and
           // Base UI, while `undefined` would flip to uncontrolled.
-          value={value == null ? "" : String(value)}
+          value={selected}
+          open={listOpen}
+          onOpenChange={onListOpenChange}
           onValueChange={(picked) => {
+            // Picking the current value again changes nothing. Radix does not
+            // report it, Base UI does.
+            if (picked === selected) return
+            pickedRef.current = true
             // Options carry strings; a numeric value stays a number.
             const next =
               typeof value === "number" &&
@@ -103,6 +135,21 @@ export function DataTableEditField({
                 id,
                 "aria-label": ariaLabel,
                 "aria-invalid": !!error,
+                autoFocus,
+                // The focus moves into the list while it is open.
+                onBlur: () => {
+                  if (!listOpen) onLeave?.()
+                },
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  // Prevented: this key press has just closed the list.
+                  if (e.key !== "Escape" || listOpen || e.defaultPrevented)
+                    return
+                  if (!onLeave) return
+                  e.preventDefault()
+                  // Not also an Escape for the table around it (full screen).
+                  e.stopPropagation()
+                  onLeave()
+                },
               } as React.ComponentProps<typeof SelectTrigger>,
               fieldProps
             )}
@@ -144,6 +191,7 @@ export function DataTableEditField({
               onChange(toNumber(e.target.value))
             },
             onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+              if (isComposingKey(e.nativeEvent)) return
               if (e.key === "Enter") {
                 e.preventDefault()
                 onCommit?.()
@@ -155,7 +203,7 @@ export function DataTableEditField({
             },
             onBlur: () => {
               setTyped(null)
-              onCommit?.()
+              onLeave?.()
             },
           } as React.ComponentProps<"input">,
           fieldProps

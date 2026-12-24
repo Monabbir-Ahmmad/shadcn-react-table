@@ -23,7 +23,8 @@ export interface ColumnFilterModes<TData extends RowData> {
 /**
  * The dynamic filter function behind per-column filter modes. The chosen modes
  * are table state (`columnFilterModes`, read through `getModes` at filter
- * time); defaults come from each column's `meta.filterMode` / `meta.filterVariant`.
+ * time); defaults come from each column's `meta.filterMode` / `meta.filterVariant`,
+ * with a column's own `meta` replacing the one of `defaultColumn`.
  * The filter fn keeps a stable identity (changing it would thrash the filtered
  * row model every render).
  *
@@ -35,7 +36,9 @@ export function useColumnFilterModes<TData extends RowData>(
   columns: ReadonlyArray<DataTableColumnDef<TData, unknown>>,
   getModes: () => Record<string, FilterMode>,
   /** The consumer's `filterFns`, read when filtering. */
-  getCustomFns: () => CustomFilterFns<TData>
+  getCustomFns: () => CustomFilterFns<TData>,
+  /** `defaultColumn.meta`, for columns with no `meta` of their own. */
+  defaultMeta?: DataTableColumnDef<TData, unknown>["meta"]
 ): ColumnFilterModes<TData> {
   // Per-column default mode derived from `meta.filterMode` / `meta.filterVariant`.
   const { defaultModes, variants } = React.useMemo(() => {
@@ -44,13 +47,14 @@ export function useColumnFilterModes<TData extends RowData>(
     for (const def of flattenLeafColumns(columns)) {
       const key = getColumnDefId(def)
       if (!key) continue
-      const meta = def.meta
+      // Merged as TanStack builds the column, whose meta the filter UI reads.
+      const { meta } = { meta: defaultMeta, ...def }
       const variant = meta?.filterVariant ?? "text"
       defaultModes[key] = meta?.filterMode ?? defaultModeForVariant(variant)
       variants[key] = variant
     }
     return { defaultModes, variants }
-  }, [columns])
+  }, [columns, defaultMeta])
 
   // Refs let the dynamic filterFn read current modes without re-creating its
   // identity (which would thrash the filtered row model on every render).

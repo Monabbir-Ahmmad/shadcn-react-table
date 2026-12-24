@@ -34,11 +34,21 @@ export function pinColumn<TData extends RowData, TValue>(
   column.pin(side === "left" ? "start" : side === "right" ? "end" : false)
 }
 
-/** Sticky offset from the pinned edge, so stacked pinned columns line up. */
+/** Sticky offset from the pinned edge, so stacked pinned columns line up. A
+ *  group column sticks where its outermost pinned leaf does; TanStack only has
+ *  offsets of leaves. */
 export function getPinOffset<TData extends RowData, TValue>(
   column: DataTableColumn<TData, TValue>,
   side: PinSide
 ): number {
+  if (column.columns.length) {
+    const leaves = column
+      .getLeafColumns()
+      .filter((leaf) => leaf.getIsVisible() && getPinSide(leaf) === side)
+    return leaves.length
+      ? Math.min(...leaves.map((leaf) => getPinOffset(leaf, side)))
+      : 0
+  }
   return side === "left" ? column.getStart("start") : column.getAfter("end")
 }
 

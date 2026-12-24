@@ -258,4 +258,50 @@ describe("table mode text editor", () => {
     fireEvent.blur(field("Mason"))
     expect(saved()).toEqual(["Maya"])
   })
+
+  it("does not save again on blur what Enter has just saved", () => {
+    const { saved } = mountTable()
+    fireEvent.change(field("Mason"), { target: { value: "Maya" } })
+    fireEvent.keyDown(field("Maya"), { key: "Enter" })
+    fireEvent.blur(field("Maya"))
+    fireEvent.focus(field("Maya"))
+    fireEvent.blur(field("Maya"))
+    expect(saved()).toEqual(["Maya"])
+  })
+
+  it("saves again on a second Enter, and what is typed after a save", () => {
+    const { saved } = mountTable()
+    fireEvent.change(field("Mason"), { target: { value: "Maya" } })
+    fireEvent.blur(field("Maya"))
+    fireEvent.keyDown(field("Maya"), { key: "Enter" })
+    expect(saved()).toEqual(["Maya", "Maya"])
+    fireEvent.change(field("Maya"), { target: { value: "Mia" } })
+    fireEvent.blur(field("Mia"))
+    expect(saved()).toEqual(["Maya", "Maya", "Mia"])
+  })
+})
+
+describe("keys of an input method", () => {
+  // Safari ends the composition before the key press, which then only has the
+  // key code.
+  it.each([
+    ["isComposing", { isComposing: true }],
+    ["key code 229", { keyCode: 229 }],
+  ])("neither save nor cancel a cell (%s)", (_, composing) => {
+    const onEditingCellSave = vi.fn()
+    const { table } = mount({
+      enableEditing: true,
+      editDisplayMode: "cell",
+      onEditingCellSave,
+    })
+    act(() => table().setEditingCell({ rowId: "1", columnId: "name" }))
+    const input = screen.getByDisplayValue("Mason")
+    fireEvent.change(input, { target: { value: "\u307e" } })
+    fireEvent.keyDown(input, { key: "Enter", ...composing })
+    fireEvent.keyDown(input, { key: "Escape", ...composing })
+    expect(onEditingCellSave).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue("\u307e")).toBeTruthy()
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onEditingCellSave.mock.calls[0]![0].value).toBe("\u307e")
+  })
 })

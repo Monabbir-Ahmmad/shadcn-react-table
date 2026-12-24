@@ -40,6 +40,8 @@ interface DndScope {
   /** A table whose rows are dragged by themselves (`rowDragMode: "row"`)
    *  asks for the touch hold while it is shown. */
   requestTouchHold: () => () => void
+  /** The table registered under this key, to name what a row is dropped on. */
+  getTable: (key: string) => DataTableInstance<never> | undefined
   /** The table key or drop zone a row from another table is over. */
   overTarget: string | null
 }
@@ -83,12 +85,13 @@ const ZONE_PREFIX = `zone${SEPARATOR}`
  * A drop target for rows dragged out of tables in the same
  * {@link DataTableDndProvider}. Attach `setNodeRef` to the element; `isOver`
  * is true while a row is over it. The source table's `onRowDragEnd` receives
- * `{ type: "zone", id }` when a row is dropped there.
+ * `{ type: "zone", id }` when a row is dropped there. Screen readers name the
+ * zone by `label`, or by its id.
  */
-export function useDataTableDropZone(id: string) {
+export function useDataTableDropZone(id: string, label: string = id) {
   const { setNodeRef, isOver, active } = useDroppable({
     id: `${ZONE_PREFIX}${id}`,
-    data: { type: "zone", zoneId: id },
+    data: { type: "zone", zoneId: id, label },
   })
   return {
     setNodeRef,
@@ -137,6 +140,11 @@ export function DataTableDndProvider({
       entries.current.delete(key)
     }
   }, [])
+
+  const getTable = React.useCallback(
+    (key: string) => entries.current.get(key)?.table,
+    []
+  )
 
   // The number of shown tables that drag their rows by themselves. The touch
   // hold is on while there is at least one.
@@ -287,7 +295,7 @@ export function DataTableDndProvider({
 
   return (
     <DndScopeContext.Provider
-      value={{ register, requestTouchHold, overTarget }}
+      value={{ register, requestTouchHold, getTable, overTarget }}
     >
       <DndContext
         sensors={sensors}

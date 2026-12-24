@@ -187,4 +187,39 @@ describe("infinite scroll", () => {
       })
       .toBeGreaterThanOrEqual(3)
   })
+
+  it("does not repeat a failed load until the user scrolls back", async () => {
+    const onLoadMore = vi.fn()
+    function FailingTable() {
+      const [rows] = React.useState(() => makeRows(50))
+      const [isFetchingNextPage, setIsFetchingNextPage] = React.useState(false)
+      return (
+        <Table
+          rows={rows}
+          enableInfiniteScroll
+          hasNextPage
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => {
+            onLoadMore()
+            setIsFetchingNextPage(true)
+            setTimeout(() => setIsFetchingNextPage(false), 20)
+          }}
+          surfaceClassName="max-h-[300px]"
+        />
+      )
+    }
+    render(<FailingTable />)
+    await nextFrame()
+
+    surface().scrollTop = surface().scrollHeight
+    await settle()
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+
+    surface().scrollTop = 0
+    await settle()
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+    surface().scrollTop = surface().scrollHeight
+    await settle()
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
 })

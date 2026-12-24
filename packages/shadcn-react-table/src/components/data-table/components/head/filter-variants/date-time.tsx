@@ -7,7 +7,10 @@ import { InputGroupInput } from "@workspace/ui/components/input-group"
 
 import { VALUELESS_MODES } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
-import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
+import {
+  getEffectiveMode,
+  setFieldFilterValue,
+} from "../../../helpers/effective-filter-mode"
 import { parseDate } from "../../../helpers/parse-date"
 import {
   FilterInputGroup,
@@ -61,7 +64,9 @@ export function DateTimeFilterField<TData extends RowData, TValue>({
     const setBound = (index: 0 | 1, next: string) => {
       const draft = [value[0], value[1]]
       draft[index] = fromInputValue(kind, next)
-      column.setFilterValue(
+      setFieldFilterValue(
+        column,
+        table,
         draft[0] == null && draft[1] == null ? undefined : draft
       )
     }
@@ -116,7 +121,11 @@ export function DateTimeFilterField<TData extends RowData, TValue>({
         type={type}
         value={toInputValue(kind, value)}
         onChange={(e) =>
-          column.setFilterValue(fromInputValue(kind, e.target.value))
+          setFieldFilterValue(
+            column,
+            table,
+            fromInputValue(kind, e.target.value)
+          )
         }
         aria-label={label}
         className={GROUP_CONTROL_CLASS}

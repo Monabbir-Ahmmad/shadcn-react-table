@@ -90,7 +90,20 @@ describe("grid layout styles", () => {
       enableColumnPinning: true,
       initialState: { columnPinning: { left: ["a", "b"] } },
     })
+    // Automatic layout: the measured offset, with the sizes until it is known.
     expect(getColumnPinningStyle(semantic.getColumn("b")!)).toMatchObject({
+      insetInlineStart: "var(--col-b-pin-offset, 200px)",
+    })
+    expect(getColumnPinningStyle(semantic.getColumn("a")!)).toMatchObject({
+      insetInlineStart: 0,
+    })
+    const resizable = setup({
+      layoutMode: "semantic",
+      enableColumnPinning: true,
+      enableColumnResizing: true,
+      initialState: { columnPinning: { left: ["a", "b"] } },
+    })
+    expect(getColumnPinningStyle(resizable.getColumn("b")!)).toMatchObject({
       insetInlineStart: 200,
     })
   })

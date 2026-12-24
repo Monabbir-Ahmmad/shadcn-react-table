@@ -16,12 +16,21 @@ import { Label } from "@workspace/ui/components/label"
 import type { DataTableInstance } from "../../core/types"
 import { useTableState } from "../../hooks/use-table-state"
 import { getColumnLabel } from "../../helpers/column-label"
-import { isColumnEditable } from "../../helpers/is-column-editable"
+import {
+  getOpenChangeKey,
+  isComposingKey,
+  type OpenChangeDetails,
+} from "../../helpers/key-press"
 import { DataTableEditField } from "./data-table-edit-field"
 import { dt } from "../../core/internal"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { getEditSelectOptions } from "../../helpers/edit-select-options"
-import { hasRowDraftErrors } from "./row-draft"
+import {
+  canSaveRowDraft,
+  getEditableColumns,
+  hasRowDraftErrors,
+  saveRowDraft,
+} from "./row-draft"
 
 /**
  * Edit/create dialog for `editDisplayMode: "modal"` (and the create form in any
@@ -43,8 +52,6 @@ export function DataTableEditModal<TData extends RowData>({
     setRowDraftValue,
     cancelEdit,
     cancelEditing,
-    onEditingRowSave,
-    onCreatingRowSave,
     renderEditRowDialogContent,
     renderCreateRowDialogContent,
     getCanEditRow,
@@ -76,25 +83,9 @@ export function DataTableEditModal<TData extends RowData>({
       getCanEditRow(editingRow))
   if (!open) return null
 
-  const editableColumns = table
-    .getAllLeafColumns()
-    .filter((column) => isColumnEditable(column, editingRow ?? undefined))
-
+  const editableColumns = getEditableColumns(table, editingRow)
   const hasErrors = hasRowDraftErrors(table, editingRow)
-
-  const submit = () => {
-    if (hasErrors) return
-    if (isCreating) {
-      onCreatingRowSave?.({ values: rowDraft, table, exit: cancelEdit })
-    } else if (editingRow) {
-      onEditingRowSave?.({
-        row: editingRow,
-        values: rowDraft,
-        table,
-        exit: cancelEdit,
-      })
-    }
-  }
+  const submit = () => saveRowDraft(table, isCreating ? undefined : editingRow)
 
   const internalEditComponents = editableColumns.map((column) => {
     const meta = column.columnDef.meta
@@ -128,6 +119,7 @@ export function DataTableEditModal<TData extends RowData>({
     )
   })
 
+  const canSave = canSaveRowDraft(table, editingRow)
   const contentProps = {
     table,
     internalEditComponents,
@@ -150,14 +142,27 @@ export function DataTableEditModal<TData extends RowData>({
     return !Object.is(rowDraft[column.id] ?? "", original ?? "")
   })
 
+  const onOpenChange = (next: boolean, details?: OpenChangeDetails) => {
+    if (next) return
+    // Base UI's form of `onInteractOutside` below.
+    const isOutside =
+      details?.reason === "outside-press" || details?.reason === "focus-out"
+    if (isOutside && isDirty) return
+    // The Escape that drops an input method's composition is not for the
+    // dialog.
+    const key = getOpenChangeKey(details)
+    if (key && isComposingKey(key)) return
+    cancelEditing()
+  }
+
   return (
-    <Dialog open onOpenChange={(next) => !next && cancelEditing()}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
         {...mergeProps(
           {
             className: "sm:max-w-lg",
             // A stray click outside does not throw changes away; Cancel and
-            // Escape still do.
+            // Escape still do. This is Radix's prop.
             onInteractOutside: (event: Event) => {
               if (isDirty) event.preventDefault()
             },
@@ -182,7 +187,7 @@ export function DataTableEditModal<TData extends RowData>({
               <Button variant="outline" size="sm" onClick={cancelEditing}>
                 {localization.cancel}
               </Button>
-              <Button size="sm" onClick={submit} disabled={hasErrors}>
+              <Button size="sm" onClick={submit} disabled={!canSave}>
                 {localization.save}
               </Button>
             </DialogFooter>

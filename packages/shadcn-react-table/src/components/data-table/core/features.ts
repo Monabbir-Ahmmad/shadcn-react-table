@@ -2,7 +2,6 @@ import type { RankingInfo } from "@tanstack/match-sorter-utils"
 import {
   aggregationFns,
   createExpandedRowModel,
-  createFacetedMinMaxValues,
   createFacetedRowModel,
   createFacetedUniqueValues,
   createFilteredRowModel,
@@ -74,6 +73,49 @@ type SortedRowModelSlot = NonNullable<TableFeatures["sortedRowModel"]>
 const filteredRowModel: FilteredRowModelSlot = createFilteredRowModel()
 const sortedRowModel: SortedRowModelSlot = createSortedRowModel()
 
+/**
+ * The lowest and highest number among a column's rows (all searchable columns
+ * for `getGlobalFacetedMinMaxValues()`). TanStack's own reads a
+ * blank cell as 0 and lets an infinite one through; here both are skipped, so
+ * a range filter runs over the numbers the column shows.
+ */
+const facetedMinMaxValues: NonNullable<TableFeatures["facetedMinMaxValues"]> = (
+  table: DataTableCoreTable<RowData>,
+  columnId
+) => {
+  const isGlobal = columnId === "__global__"
+  let cachedFor: unknown = null
+  let cached: [number, number] | undefined
+  return () => {
+    const { flatRows } = isGlobal
+      ? table.getGlobalFacetedRowModel()
+      : (table.getColumn(columnId)?.getFacetedRowModel() ??
+        table.getPreFilteredRowModel())
+    if (cachedFor === flatRows) return cached
+    const columnIds = isGlobal
+      ? table
+          .getAllLeafColumns()
+          .filter((column) => column.getCanGlobalFilter())
+          .map((column) => column.id)
+      : [columnId]
+    let min = Infinity
+    let max = -Infinity
+    for (const row of flatRows) {
+      for (const id of columnIds) {
+        const value: unknown = row.getValue(id)
+        if (value == null || String(value).trim() === "") continue
+        const n = Number(value)
+        if (!Number.isFinite(n)) continue
+        if (n < min) min = n
+        if (n > max) max = n
+      }
+    }
+    cached = min <= max ? [min, max] : undefined
+    cachedFor = flatRows
+    return cached
+  }
+}
+
 // Every built-in feature (MRT parity) plus every row model and the full fn
 // registries, so string fns like "sum" / "mean" / "includesString" and the
 // "auto" defaults resolve as they did on TanStack v8. `filterMeta` types what
@@ -89,7 +131,7 @@ const baseFeatures = tableFeatures({
   paginatedRowModel: createPaginatedRowModel(),
   facetedRowModel: createFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),
-  facetedMinMaxValues: createFacetedMinMaxValues(),
+  facetedMinMaxValues,
   filterFns: filterFnRegistry,
   sortFns: sortFnRegistry,
   aggregationFns: builtInAggregationFns,

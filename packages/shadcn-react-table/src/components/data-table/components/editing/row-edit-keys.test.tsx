@@ -112,6 +112,25 @@ describe("edit dialog keys", () => {
   })
 })
 
+describe("keys of an input method", () => {
+  it.each(["row", "modal"] as const)(
+    "leave a form in %s mode open and unsaved",
+    (editDisplayMode) => {
+      const onEditingRowSave = vi.fn()
+      editRow({ editDisplayMode, onEditingRowSave })
+      fireEvent.change(field("Mason"), { target: { value: "Max" } })
+      for (const key of ["Enter", "Escape"]) {
+        fireEvent.keyDown(field("Max"), { key, isComposing: true })
+        fireEvent.keyDown(field("Max"), { key, keyCode: 229 })
+      }
+      expect(onEditingRowSave).not.toHaveBeenCalled()
+      expect(field("Max")).toBeTruthy()
+      fireEvent.keyDown(field("Max"), { key: "Escape" })
+      expect(screen.queryByDisplayValue("Max")).toBeNull()
+    }
+  )
+})
+
 describe("edit dialog", () => {
   it("ties each label to its field", () => {
     editRow({ editDisplayMode: "modal" })

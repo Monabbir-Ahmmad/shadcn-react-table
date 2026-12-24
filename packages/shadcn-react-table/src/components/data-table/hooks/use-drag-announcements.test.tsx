@@ -7,6 +7,7 @@ import type { DataTableColumnDef } from "../core/table-types"
 import type { UseDataTableOptions } from "../core/types"
 import { useDataTable } from "../core/use-data-table"
 import { GROUP_DROPZONE_ID } from "../components/toolbar/data-table-grouping"
+import { SELECTION_COLUMN_ID } from "../injected-columns/selection-column"
 import { recordRowDrop } from "../helpers/can-drop-row"
 import { useDragAnnouncements } from "./use-drag-announcements"
 
@@ -161,12 +162,10 @@ describe("useDragAnnouncements", () => {
           args(dragged, item("a", "row", { rowId: "a", tableKey: "k" }))
         )
       ).toBe(defaultLocalization.dragEnd(first, first))
-      // A drop on another table is that table's business, and is still
-      // announced as a drop.
+      // A drop on another table is that table's business: it is no cancelled
+      // drag, and a table that has no name is not called by its drag id.
       const other = item("t2::table", "table", { tableKey: "t2" })
-      expect(ann.onDragEnd!(args(dragged, other))).toBe(
-        defaultLocalization.dragEnd(first, "t2::table")
-      )
+      expect(ann.onDragEnd!(args(dragged, other))).toBeUndefined()
     }
   )
 
@@ -268,6 +267,39 @@ describe("useDragAnnouncements", () => {
     expect(
       result.current.announcements.onDragStart!(args(item("p11", "row")))
     ).toBe(defaultLocalization.dragStart("Row 11"))
+  })
+
+  it("names an injected column by what it does", () => {
+    const { result } = setup([a, b], { enableRowSelection: true })
+    const { announcements: ann } = result.current
+    expect(
+      ann.onDragOver!(
+        args(item("name", "column"), item(SELECTION_COLUMN_ID, "column"))
+      )
+    ).toBe(defaultLocalization.dragOver("Name", defaultLocalization.selectRow))
+  })
+
+  it("names a pinned row of another page by its first cell", () => {
+    const { result } = setup([a, b], {
+      enableRowPinning: true,
+      initialState: {
+        pagination: { pageIndex: 1, pageSize: 1 },
+        rowPinning: { top: ["a"], bottom: [] },
+      },
+    })
+    const { announcements: ann } = result.current
+    expect(ann.onDragOver!(args(item("b", "row"), item("a", "row")))).toBe(
+      defaultLocalization.dragOver(defaultLocalization.dragRowLabel(2), "Ann")
+    )
+  })
+
+  it("names a drop zone by its label", () => {
+    const { result } = setup([a, b])
+    const { announcements: ann } = result.current
+    const zone = item("zone::trash", "zone", { zoneId: "trash", label: "Bin" })
+    expect(ann.onDragOver!(args(item("a", "row"), zone))).toBe(
+      defaultLocalization.dragOver(defaultLocalization.dragRowLabel(1), "Bin")
+    )
   })
 
   it("names the group drop zone by the grouping it would make", () => {

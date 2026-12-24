@@ -67,7 +67,7 @@ const table = useDataTable({
 })
 ```
 
-With manual filtering, the search box waits for a pause in typing before it sets `globalFilter`, so each keystroke doesn't send a request.
+With manual filtering, the search box and the text and number column filters wait for a pause in typing before they set `globalFilter` / `columnFilters`, so each keystroke doesn't send a request.
 
 ## 4. Save edits through a mutation
 
@@ -89,7 +89,7 @@ useDataTable({
 })
 ```
 
-`isSaving` shows the progress bar while the request runs; `exit()` closes the editor only once the save succeeds.
+`isSaving` shows the progress bar and turns Save off while the request runs; `exit()` closes the editor only once the save succeeds. If the user has cancelled and opened another form by then, that one stays open.
 
 ## Checklist
 

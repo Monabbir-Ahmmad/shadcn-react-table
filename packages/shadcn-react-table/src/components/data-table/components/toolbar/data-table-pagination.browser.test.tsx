@@ -96,3 +96,15 @@ describe("rows per page list", () => {
     })
   })
 })
+
+describe("page size", () => {
+  it("shows a size that is not one of the options, and offers it", async () => {
+    render(<Harness edge="top" pageSize={30} />)
+    const trigger = screen.getByRole("combobox", { name: "Rows per page" })
+    expect(trigger.textContent).toBe("30")
+    await openPageSizes()
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent)
+    ).toEqual(["20", "25", "30", "50", "100"])
+  })
+})

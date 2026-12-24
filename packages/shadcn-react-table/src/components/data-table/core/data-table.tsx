@@ -58,6 +58,7 @@ import { useRowPinningDisplay } from "../hooks/use-row-pinning-display"
 import { getDataRowCount, getHeaderRowCount } from "../helpers/grid-rows"
 import { getColumnSizeVars, TABLE_GROW_VAR } from "../utils/column-styles"
 import { useColumnGrow } from "../hooks/use-column-grow"
+import { usePinnedOffsets } from "../hooks/use-pinned-offsets"
 import { type DataTableInstance } from "./types"
 import { dt } from "./internal"
 import { DataTableProvider } from "./table-context"
@@ -315,7 +316,7 @@ function DataTableRoot<TData extends RowData>({
     virtualColumns,
     withColumnSpacers,
     withHeaderSpacers,
-  } = useTableVirtualizers(table, gridRef, draggedRowId)
+  } = useTableVirtualizers(table, gridRef, tableElRef, draggedRowId)
 
   // Keyboard navigation works on display indexes (top, center, bottom rows;
   // visible leaf columns), which it maps back to the virtualizers' indexes to
@@ -347,6 +348,9 @@ function DataTableRoot<TData extends RowData>({
 
   // Infinite scroll: observe a bottom sentinel against the scroll surface and
   // ask the consumer to append the next chunk when it nears the viewport.
+  const loadedRows = enableInfiniteScroll
+    ? table.getCoreRowModel().flatRows
+    : undefined
   const sentinelRef = useInfiniteScroll({
     enabled: enableInfiniteScroll,
     hasNextPage,
@@ -354,6 +358,10 @@ function DataTableRoot<TData extends RowData>({
     onLoadMore,
     threshold: infiniteScrollThreshold,
     scrollRef: gridRef,
+    // The loaded rows, not the shown ones: a chunk that a filter hides was
+    // still loaded.
+    rowCount: loadedRows?.length,
+    lastRow: loadedRows?.at(-1)?.original,
   })
 
   const hasRows =
@@ -379,9 +387,12 @@ function DataTableRoot<TData extends RowData>({
     stickyFooter: dt(table).enableStickyFooter,
   })
 
-  const fullscreen = useFullscreenModal(paperElRef, isFullscreen, () =>
-    setIsFullscreen(false)
-  )
+  const fullscreen = useFullscreenModal({
+    paperRef: paperElRef,
+    isFullscreen,
+    exit: () => setIsFullscreen(false),
+    isRowDragging: () => rowDraggingRef.current,
+  })
 
   const columnSizing = table.getState().columnSizing
   const columnSizingInfo = table.getState().columnSizingInfo
@@ -395,6 +406,7 @@ function DataTableRoot<TData extends RowData>({
     [useSizeVars, table, columnSizing, columnSizingInfo, flatHeaders]
   )
   useColumnGrow(table, gridRef, layoutMode === "grid")
+  usePinnedOffsets(table, gridRef, tableElRef, !useSizeVars)
   const totalSize = table.getTotalSize()
   // Fixed layout makes per-column widths authoritative (auto layout would
   // stretch/redistribute them and ignore a resize). In grid mode the table is
@@ -682,8 +694,10 @@ function DataTableRoot<TData extends RowData>({
               // Edge to edge: no frame, whether the style draws it as a ring
               // or a border.
               isFullscreen &&
-                "fixed inset-0 z-50 rounded-none border-0 shadow-none ring-0"
+                "fixed inset-0 z-50 rounded-none border-0 shadow-none ring-0 outline-none"
             ),
+            // Takes the focus when full screen opens (not a Tab stop).
+            tabIndex: isFullscreen ? -1 : undefined,
             "data-density": density,
             "data-animations": animate ? "" : undefined,
             // A row from another table is over this one (see

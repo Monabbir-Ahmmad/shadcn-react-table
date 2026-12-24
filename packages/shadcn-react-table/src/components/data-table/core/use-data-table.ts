@@ -37,15 +37,22 @@ import {
 import { getTreeCellInsetRem } from "../helpers/tree-inset"
 import { toCallerHandle } from "../helpers/stable-instance"
 import { toDataTableState } from "../helpers/table-state"
+import {
+  withOptionDefaults,
+  withoutUndefined,
+} from "../helpers/undefined-values"
 import { useAdvancedFilter } from "../hooks/use-advanced-filter"
 import { useColumnFilterModes } from "../hooks/use-column-filter-modes"
 import { DefaultAggregatedCell } from "../components/body/render-body-cell"
 import { createEditingActions } from "../hooks/use-editing-state"
+import {
+  useControlledState,
+  useReleasedState,
+} from "../hooks/use-controlled-state"
 import { useGlobalFilterMode } from "../hooks/use-global-filter-mode"
-import { usePageIndexClamp } from "../hooks/use-page-index-clamp"
+import { usePageIndexSync } from "../hooks/use-page-index-sync"
 import { useTableStateListener } from "../hooks/use-table-state"
 import { useTreeColumnId } from "../hooks/use-tree-column-id"
-import { usePageResetOnFilterChange } from "../hooks/use-page-reset-on-filter-change"
 import { useResolvedColumns } from "../hooks/use-resolved-columns"
 import { useDataTableConfigContext } from "./config-context"
 import {
@@ -99,7 +106,7 @@ const EVERY_ROW_CAN_EXPAND = () => true
  * `manual*` server-side flags, and `getRowId` all pass straight through to
  * TanStack via the spread options. The presentation state is split into focused
  * hooks (`use-editing-state`, `use-column-filter-modes`, `use-global-filter-mode`,
- * `use-resolved-columns`, `use-page-reset-on-filter-change`); this hook wires
+ * `use-resolved-columns`, `use-page-index-sync`); this hook wires
  * them together and assembles the `tableInstance` config.
  */
 export function useDataTable<TData extends RowData>(
@@ -385,7 +392,8 @@ export function useDataTable<TData extends RowData>(
   const { dynamicFilterFn } = useColumnFilterModes<TData>(
     columns,
     () => getUi().columnFilterModes,
-    () => customFilterFns
+    () => customFilterFns,
+    tableOptions.defaultColumn?.meta
   )
 
   // `enableFilters: false` forces manual filtering into TanStack below; the
@@ -449,11 +457,6 @@ export function useDataTable<TData extends RowData>(
     })
   )
 
-  // Consumer pinning speaks left/right; TanStack speaks start/end. Memoize on
-  // the consumer's slice so the controlled state handed to TanStack keeps a
-  // stable reference (TanStack republishes controlled state on shallow change;
-  // a fresh object every render would loop).
-  //
   // The React Compiler skips this hook: the memoized values below flow into the
   // mutable TanStack instance. Expected (TanStack v8's `useReactTable` was a
   // known-incompatible library and bailed the same way); the memos are for
@@ -465,22 +468,7 @@ export function useDataTable<TData extends RowData>(
     onColumnPinningChange,
     ...coreOptions
   } = tableOptions
-  const controlledPinning = stateProp?.columnPinning
-  const corePinning = React.useMemo(
-    () => (controlledPinning ? toCorePinning(controlledPinning) : undefined),
-    [controlledPinning]
-  )
-  const state = React.useMemo(
-    () =>
-      stateProp &&
-      // Only set `columnPinning` when the consumer controls it (an own key
-      // holding `undefined` would pin TanStack to its initial pinning).
-      ({
-        ...stateProp,
-        ...(corePinning && { columnPinning: corePinning }),
-      } as CoreTableState),
-    [stateProp, corePinning]
-  )
+  const controlledState = useControlledState(stateProp)
 
   // One change handler per UI slice: stores the value unless the slice is
   // controlled, and reports it to the consumer's callback either way.
@@ -508,7 +496,7 @@ export function useDataTable<TData extends RowData>(
       makeUiStateHandler(
         () => tableRef.current,
         key,
-        (state as Record<string, unknown> | undefined)?.[key] !== undefined,
+        controlledState.controlled?.[key] !== undefined,
         uiCallbacks[key] as never
       ),
     ])
@@ -525,14 +513,18 @@ export function useDataTable<TData extends RowData>(
 
   // Columns with a consumer-provided cell renderer are left untouched by
   // auto-highlighting (the consumer owns their markup).
+  // `defaultColumn.cell` counts too, unless a def has its own `cell` key; only
+  // whether it is given, so an inline one keeps the set (and the rows) stable.
+  const hasDefaultCell = tableOptions.defaultColumn?.cell != null
   const columnsWithCustomCell = React.useMemo(() => {
     const set = new Set<string>()
     for (const def of flattenLeafColumns(columns)) {
       const key = getColumnDefId(def)
-      if (key && "cell" in def && def.cell != null) set.add(key)
+      const hasCell = "cell" in def ? def.cell != null : hasDefaultCell
+      if (key && hasCell) set.add(key)
     }
     return set
-  }, [columns])
+  }, [columns, hasDefaultCell])
 
   const resolvedColumns = useResolvedColumns<TData>({
     columns,
@@ -647,10 +639,10 @@ export function useDataTable<TData extends RowData>(
       const expandAll = isTreeColumn
         ? getInlineExpandAllWidth(headerControlsOptions)
         : 0
-      // The own `minSize` of a def wins over the one of `defaultColumn`, so
-      // the tree column, which always gets one, reads that one itself.
+      // The own `minSize` of a def wins over the one of `defaultColumn`, and
+      // every def sized here gets one, so read that one here.
       const minSize = Math.max(
-        def.minSize ?? (isTreeColumn ? baseMinSize : 0),
+        def.minSize ?? baseMinSize,
         getColumnDefMinWidth(def, headerControlsOptions) + expandAll
       )
       // A column with no data accessor keeps its own default size.
@@ -682,23 +674,23 @@ export function useDataTable<TData extends RowData>(
     : selectNothing
   const reactTable = useTable<DataTableFeatures, TData, unknown>(
     {
-      ...coreOptions,
+      ...withOptionDefaults(
+        "onColumnPinningChange" in tableOptions
+          ? { ...coreOptions, onColumnPinningChange: pinningChange }
+          : coreOptions,
+        // eslint-disable-next-line react-hooks/refs
+        tableRef.current
+      ),
       features,
-      // Only set `columnPinning` when given: TanStack spreads `initialState`
-      // over its defaults, so an own `undefined` key would erase the default.
       initialState:
         initialState &&
-        ({
+        (withoutUndefined({
           ...initialState,
-          ...(initialState.columnPinning && {
-            columnPinning: toCorePinning(initialState.columnPinning),
-          }),
-        } as CoreTableState),
-      state,
-      // Only when the consumer handles pinning: TanStack merges these options
-      // over its feature defaults, so an own `undefined` key would replace the
-      // default internal state updater and make pinning a no-op.
-      ...(pinningChange && { onColumnPinningChange: pinningChange }),
+          columnPinning:
+            initialState.columnPinning &&
+            toCorePinning(initialState.columnPinning),
+        }) as CoreTableState),
+      state: controlledState.state,
       ...uiHandlers,
       columns: sizedColumns,
       // Default page-reset off: TanStack's auto-reset runs a state update during
@@ -713,7 +705,7 @@ export function useDataTable<TData extends RowData>(
       defaultColumn: {
         filterFn: dynamicFilterFn,
         aggregatedCell: DefaultAggregatedCell,
-        ...tableOptions.defaultColumn,
+        ...withoutUndefined(tableOptions.defaultColumn ?? {}),
       },
       enableGlobalFilter,
       globalFilterFn: tableOptions.globalFilterFn ?? dynamicGlobalFilterFn,
@@ -727,6 +719,11 @@ export function useDataTable<TData extends RowData>(
       enableRowPinning,
       keepPinnedRows: tableOptions.keepPinnedRows ?? true,
       enableGrouping,
+      // The `grouping` state outlives `enableGrouping`: its columns are only
+      // moved while they group the rows.
+      groupedColumnMode: enableGrouping
+        ? (tableOptions.groupedColumnMode ?? "reorder")
+        : false,
       enableExpanding,
       // Detail panels expand arbitrary rows; tree data uses getSubRows' own logic.
       getRowCanExpand:
@@ -765,18 +762,15 @@ export function useDataTable<TData extends RowData>(
     }
   })
 
-  usePageResetOnFilterChange(table, {
+  usePageIndexSync(table, {
     enablePagination,
     manualPagination: tableOptions.manualPagination,
     autoResetPageIndex: tableOptions.autoResetPageIndex,
-  })
-
-  usePageIndexClamp(table, {
-    enablePagination,
-    manualPagination: tableOptions.manualPagination,
     isLoading,
     showSkeletons,
   })
+
+  useReleasedState(table, controlledState)
 
   // The callbacks below end up on the instance config, which gets live UI
   // getters attached (see `withLiveUiState`); the compiler cannot keep them

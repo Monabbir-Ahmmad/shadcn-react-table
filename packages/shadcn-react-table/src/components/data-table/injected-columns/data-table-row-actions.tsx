@@ -15,10 +15,7 @@ import type { DataTableInstance } from "../core/types"
 import type { DataTableColumnDef, DataTableRow } from "../core/table-types"
 import { stopPropagation } from "../helpers/stop-propagation"
 import { dt } from "../core/internal"
-import {
-  hasRowDraftErrors,
-  saveEditedRow,
-} from "../components/editing/row-draft"
+import { canSaveRowDraft, saveRowDraft } from "../components/editing/row-draft"
 
 export const ROW_ACTIONS_COLUMN_ID = "cn-row-actions"
 
@@ -92,9 +89,10 @@ function RowActionsCell<TData extends RowData>({
           variant="ghost"
           size="icon-xs"
           aria-label={localization.save}
-          // As in the edit dialog: no saving while a field is invalid.
-          disabled={hasRowDraftErrors(table, row)}
-          onClick={() => saveEditedRow(table, row)}
+          // As in the edit dialog: no saving while a field is invalid or a save
+          // is running.
+          disabled={!canSaveRowDraft(table, row)}
+          onClick={() => saveRowDraft(table, row)}
         >
           <icons.save />
         </Button>

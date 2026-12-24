@@ -12,9 +12,10 @@ import {
 
 import type { DataTableInstance } from "../../../core/types"
 import { dt } from "../../../core/internal"
+import { isActiveRule } from "../../../fns/advanced-filter"
 
 /** Toolbar button that opens the advanced filter panel; badges the active-rule
- *  count when any rules are set. */
+ *  count when any rules filter (an unfinished rule does not). */
 export function DataTableAdvancedFilterToggle<TData extends RowData>({
   table,
 }: {
@@ -27,13 +28,13 @@ export function DataTableAdvancedFilterToggle<TData extends RowData>({
     showAdvancedFilterPanel,
     setShowAdvancedFilterPanel,
   } = dt(table)
-  const count = advancedFilter.rules.length
+  const count = advancedFilter.rules.filter(isActiveRule).length
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
-          // Open or holding rules: the button's secondary variant.
+          // Open or filtering: the button's secondary variant.
           variant={
             showAdvancedFilterPanel || count > 0 ? "secondary" : "outline"
           }

@@ -19,6 +19,7 @@ import {
 
 import type { DataTableInstance } from "../../core/types"
 import { formatInteger } from "../../helpers/format-integer"
+import { pageRange } from "../../helpers/row-counts"
 import { dt } from "../../core/internal"
 import { MOTION_TIMING_CLASS } from "../../core/motion"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
@@ -47,42 +48,13 @@ function usePhone() {
   )
 }
 
-/**
- * The "start–end of total" range. With rows grouped and the groups' rows
- * paginated with them, it counts data rows only: a group's heading row is not
- * a record, so "of n" is the number of records.
- */
-export function pageRange<TData extends RowData>(
-  table: DataTableInstance<TData>
-): { start: number; end: number; totalRows: number } {
-  const { pageIndex, pageSize } = table.getState().pagination
-  const first = pageIndex * pageSize
-  const grouped =
-    table.getState().grouping.length > 0 &&
-    table.options.paginateExpandedRows !== false &&
-    !table.options.manualPagination
-  if (!grouped) {
-    const totalRows = table.getRowCount()
-    return {
-      start: totalRows === 0 ? 0 : first + 1,
-      end: Math.min(first + pageSize, totalRows),
-      totalRows,
-    }
-  }
-  let before = 0
-  let onPage = 0
-  let totalRows = 0
-  table.getPrePaginatedRowModel().rows.forEach((row, index) => {
-    if (row.getIsGrouped()) return
-    totalRows += 1
-    if (index < first) before += 1
-    else if (index < first + pageSize) onPage += 1
-  })
-  return {
-    start: onPage === 0 ? 0 : before + 1,
-    end: before + onPage,
-    totalRows,
-  }
+/** The page sizes to offer: the options, and the current size at its place
+ *  when it is not one of them (a size set in code). */
+function withPageSize(options: number[], pageSize: number) {
+  if (options.includes(pageSize)) return options
+  const larger = options.findIndex((option) => option > pageSize)
+  const at = larger === -1 ? options.length : larger
+  return [...options.slice(0, at), pageSize, ...options.slice(at)]
 }
 
 /**
@@ -100,6 +72,11 @@ export function DataTablePagination<TData extends RowData>({
 
   const { pageIndex, pageSize } = table.getState().pagination
   const { start, end, totalRows } = pageRange(table)
+  const pageSizes = withPageSize(pageSizeOptions, pageSize)
+  // Without a known number of pages, the pages reached so far.
+  const pageCount = table.getPageCount()
+  const knownPages =
+    Number.isFinite(pageCount) && pageCount >= 0 ? pageCount : pageIndex + 1
 
   return (
     <div
@@ -123,7 +100,7 @@ export function DataTablePagination<TData extends RowData>({
             aria-label={localization.rowsPerPage}
             className="h-8 w-18 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
           >
-            {pageSizeOptions.map((size) => (
+            {pageSizes.map((size) => (
               <option key={size} value={size}>
                 {formatInteger(size, localization.language)}
               </option>
@@ -144,7 +121,7 @@ export function DataTablePagination<TData extends RowData>({
               />
             </SelectTrigger>
             <SelectContent {...SELECT_LIST_PROPS}>
-              {pageSizeOptions.map((size) => (
+              {pageSizes.map((size) => (
                 <SelectItem key={size} value={`${size}`}>
                   {formatInteger(size, localization.language)}
                 </SelectItem>
@@ -163,7 +140,7 @@ export function DataTablePagination<TData extends RowData>({
           >
             <icons.pagePrev className="rtl:rotate-180" />
           </PaginationButton>
-          {getPageList(pageIndex + 1, table.getPageCount()).map((item, i) =>
+          {getPageList(pageIndex + 1, knownPages).map((item, i) =>
             item === "ellipsis" ? (
               <span
                 key={`ellipsis-${i}`}
@@ -225,8 +202,8 @@ export function DataTablePagination<TData extends RowData>({
             </PaginationButton>
             <PaginationButton
               label={localization.goToLastPage}
-              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-              disabled={!table.getCanNextPage()}
+              onClick={() => table.lastPage()}
+              disabled={!table.getCanLastPage()}
             >
               <icons.pageLast className="rtl:rotate-180" />
             </PaginationButton>

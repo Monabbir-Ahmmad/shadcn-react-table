@@ -67,7 +67,9 @@ export function createGlobalFilterFn<TData extends RowData>(
     if (mode === "fuzzy") {
       // Stash the rank so `enableGlobalFilterRankedResults` can order rows by
       // match quality; `rankGlobalFuzzy` reads it back off columnFiltersMeta.
-      const itemRank = rankItem(row.getValue(columnId), value)
+      // A blank cell ranks as "": match-sorter would read it as the word
+      // "null" or "undefined", which a search can match.
+      const itemRank = rankItem(String(row.getValue(columnId) ?? ""), value)
       addMeta?.(itemRank)
       return itemRank.passed
     }

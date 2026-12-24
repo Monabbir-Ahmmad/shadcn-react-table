@@ -4,119 +4,116 @@ import type { RowData } from "@tanstack/react-table"
 
 import { InputGroupInput } from "@workspace/ui/components/input-group"
 
-import { VALUELESS_MODES } from "../../../fns/filter-fns"
-import { getColumnLabel } from "../../../helpers/column-label"
+import { VALUELESS_MODES, type FilterMode } from "../../../fns/filter-fns"
 import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
 import {
   BETWEEN_MODES,
+  ClearableInput,
   FilterInputGroup,
   GROUP_CONTROL_CLASS,
   RANGE_GROUP_CLASS,
+  useColumnFilterDraft,
   ValuelessLabel,
   type FilterFieldProps,
 } from "./shared"
 import { dt } from "../../../core/internal"
 
+interface NumberFilterFieldProps<
+  TData extends RowData,
+  TValue,
+> extends FilterFieldProps<TData, TValue> {
+  /** Off when the mode menu sits beside the field. */
+  modeMenu?: boolean
+}
+
 export function NumberFilterField<TData extends RowData, TValue>({
   column,
   table,
-}: FilterFieldProps<TData, TValue>) {
+  modeMenu,
+}: NumberFilterFieldProps<TData, TValue>) {
   const { localization } = dt(table)
   const mode = getEffectiveMode(column, table)
+  const props = { column, table, modeMenu }
 
   if (VALUELESS_MODES.has(mode)) {
     return (
       <ValuelessLabel
-        column={column}
-        table={table}
+        {...props}
         label={localization.filterModes[mode] ?? mode}
       />
     )
   }
+  if (BETWEEN_MODES.has(mode))
+    return <NumberRangeInputs {...props} mode={mode} />
+  return <ClearableInput {...props} mode={mode} type="number" />
+}
 
-  if (BETWEEN_MODES.has(mode)) {
-    const value = (column.getFilterValue() ?? ["", ""]) as [
-      string | number,
-      string | number,
-    ]
-    const setBound = (index: 0 | 1, next: string) => {
-      const draft: [string | number, string | number] = [
-        value[0] ?? "",
-        value[1] ?? "",
-      ]
-      draft[index] = next
-      column.setFilterValue(
-        draft[0] === "" && draft[1] === "" ? undefined : draft
-      )
-    }
+type Bound = string | number
+
+function NumberRangeInputs<TData extends RowData, TValue>({
+  column,
+  table,
+  mode,
+  modeMenu,
+}: NumberFilterFieldProps<TData, TValue> & { mode: FilterMode }) {
+  const { localization } = dt(table)
+  const stored = column.getFilterValue()
+  const [min, max] = (Array.isArray(stored) ? stored : []) as Bound[]
+  // One draft for both bounds, so a late or delayed commit of one keeps what
+  // was typed in the other.
+  const { draft, change, commitNow, flush } = useColumnFilterDraft<
+    TData,
+    TValue,
+    readonly [Bound, Bound]
+  >({
+    column,
+    table,
+    mode,
+    value: [min ?? "", max ?? ""],
+    toFilterValue: (next) =>
+      next[0] === "" && next[1] === "" ? undefined : next,
+  })
+
+  const input = (index: 0 | 1) => {
+    const label = index === 0 ? localization.min : localization.max
+    const withBound = (bound: Bound): readonly [Bound, Bound] =>
+      index === 0 ? [bound, draft[1]] : [draft[0], bound]
     return (
-      <div className="flex items-center gap-1">
-        <FilterInputGroup
-          column={column}
-          table={table}
-          onClear={
-            value[0] !== "" && value[0] != null
-              ? () => setBound(0, "")
-              : undefined
-          }
-          clearLabel={`${localization.clearFilter} (${localization.min})`}
-          className={RANGE_GROUP_CLASS}
-        >
-          <InputGroupInput
-            type="number"
-            inputMode="decimal"
-            value={String(value[0] ?? "")}
-            onChange={(e) => setBound(0, e.target.value)}
-            placeholder={localization.min}
-            aria-label={localization.min}
-            className={GROUP_CONTROL_CLASS}
-          />
-        </FilterInputGroup>
-        <span className="text-muted-foreground">–</span>
-        <FilterInputGroup
-          column={column}
-          table={table}
-          modeMenu={false}
-          onClear={
-            value[1] !== "" && value[1] != null
-              ? () => setBound(1, "")
-              : undefined
-          }
-          clearLabel={`${localization.clearFilter} (${localization.max})`}
-          className={RANGE_GROUP_CLASS}
-        >
-          <InputGroupInput
-            type="number"
-            inputMode="decimal"
-            value={String(value[1] ?? "")}
-            onChange={(e) => setBound(1, e.target.value)}
-            placeholder={localization.max}
-            aria-label={localization.max}
-            className={GROUP_CONTROL_CLASS}
-          />
-        </FilterInputGroup>
-      </div>
+      <FilterInputGroup
+        column={column}
+        table={table}
+        modeMenu={index === 0 && modeMenu}
+        onClear={
+          draft[index] !== "" ? () => commitNow(withBound("")) : undefined
+        }
+        clearLabel={`${localization.clearFilter} (${label})`}
+        className={RANGE_GROUP_CLASS}
+      >
+        <InputGroupInput
+          type="number"
+          inputMode="decimal"
+          value={String(draft[index])}
+          onChange={(e) => change(withBound(e.target.value))}
+          placeholder={label}
+          aria-label={label}
+          className={GROUP_CONTROL_CLASS}
+        />
+      </FilterInputGroup>
     )
   }
 
-  const value = (column.getFilterValue() ?? "") as string
   return (
-    <FilterInputGroup
-      column={column}
-      table={table}
-      onClear={
-        value !== "" ? () => column.setFilterValue(undefined) : undefined
-      }
+    <div
+      className="flex items-center gap-1"
+      // Leaving the pair ends the wait (see `ClearableInput`); moving from one
+      // bound to the other does not.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) flush()
+      }}
     >
-      <InputGroupInput
-        type="number"
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => column.setFilterValue(e.target.value || undefined)}
-        placeholder={localization.filterPlaceholder(getColumnLabel(column))}
-        aria-label={localization.filterByColumn(getColumnLabel(column))}
-        className={GROUP_CONTROL_CLASS}
-      />
-    </FilterInputGroup>
+      {input(0)}
+      <span className="text-muted-foreground">–</span>
+      {input(1)}
+    </div>
   )
 }

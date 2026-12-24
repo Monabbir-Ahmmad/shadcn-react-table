@@ -175,6 +175,7 @@ export function DataTableBody<TData extends RowData>({
     rowHeight,
     getRowHeight,
     enableRowSelection,
+    getCanEditRow,
   } = dt(table)
   const isGrid = enableKeyboardNavigation
   // Rows dragged by themselves are described on their cells, which hold the
@@ -216,6 +217,17 @@ export function DataTableBody<TData extends RowData>({
     table.options.keepPinnedRows,
     headerRowCount,
     virtualColumns.map((vc) => vc.index).join(),
+    // App values that cells read. Its entries, not the object, which is often
+    // written inline.
+    ...Object.entries(table.options.meta ?? {}).flat(),
+  ]
+  // What the per-row functions answer for a row: it redraws when it gains or
+  // loses its chevron, its checkbox or its editing. The functions are often
+  // inline, so they are not table-wide inputs.
+  const rowAnswers = (row: DataTableRow<TData>) => [
+    row.getCanExpand(),
+    row.getCanSelect(),
+    getCanEditRow(row),
   ]
   /** What only this row reads. */
   // The state rows subscribe to themselves (the body does not re-render for
@@ -574,9 +586,7 @@ export function DataTableBody<TData extends RowData>({
     <MemoRow
       key={row.id}
       stateKey={`${row.id}@${rowIndex}`}
-      // A row redraws when it gains or loses its chevron (`getRowCanExpand`
-      // is often an inline function, so it is not a table-wide input).
-      rowKey={[row, rowIndex, row.getCanExpand()]}
+      rowKey={[row, rowIndex, ...rowAnswers(row)]}
       selectRowState={() => rowState(row)}
       tableDeps={tableDeps}
       render={() => renderRowContent(row, rowIndex)}
@@ -623,9 +633,7 @@ export function DataTableBody<TData extends RowData>({
   }
 
   const showCreateRow =
-    dt(table).enableEditing &&
-    dt(table).isCreating &&
-    dt(table).createDisplayMode === "row"
+    dt(table).isCreating && dt(table).createDisplayMode === "row"
   // Where the create row goes: before everything, after everything, or
   // before the center row at a page index (a number past the end means the
   // bottom; virtualized bodies use the top).
@@ -707,7 +715,10 @@ export function DataTableBody<TData extends RowData>({
                 </tr>
               )
               const nodes: React.ReactNode[] = []
-              let end = 0
+              // The virtualizer counts from the top of the scrolled content,
+              // the spacers from where these rows start in it.
+              const { scrollMargin } = rowVirtualizer.options
+              let end = scrollMargin
               vRows.forEach((vRow, i) => {
                 if (vRow.start > end) {
                   nodes.push(
@@ -746,7 +757,7 @@ export function DataTableBody<TData extends RowData>({
                       item.row,
                       rowIndex,
                       vRow.index,
-                      item.row.getCanExpand(),
+                      ...rowAnswers(item.row),
                     ]}
                     selectRowState={() => rowState(item.row)}
                     tableDeps={tableDeps}
@@ -771,7 +782,7 @@ export function DataTableBody<TData extends RowData>({
                   />
                 )
               })
-              const total = rowVirtualizer.getTotalSize()
+              const total = scrollMargin + rowVirtualizer.getTotalSize()
               if (vRows.length && total > end) {
                 nodes.push(spacer("gap-end", total - end))
               }

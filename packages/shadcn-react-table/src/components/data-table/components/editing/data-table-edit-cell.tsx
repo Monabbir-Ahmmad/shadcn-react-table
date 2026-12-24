@@ -21,7 +21,7 @@ import { dt } from "../../core/internal"
 import { ALIGN_CELL } from "../../core/constants"
 import { getSlotProps } from "../../helpers/slot-props"
 import { getEditSelectOptions } from "../../helpers/edit-select-options"
-import { saveEditedRow } from "./row-draft"
+import { saveRowDraft } from "./row-draft"
 
 /**
  * Resolves a leaf data cell's interactive content: an inline editor when this
@@ -209,7 +209,7 @@ function RowDraftEditor<TData extends RowData>({
       ariaLabel={getColumnLabel(column)}
       onChange={(next) => cn.setRowDraftValue(column.id, next)}
       // Enter saves the row, Escape leaves it as it was.
-      onSubmit={() => saveEditedRow(table, cell.row)}
+      onSubmit={() => saveRowDraft(table, cell.row)}
       onCancel={cn.cancelEditing}
       fieldProps={getSlotProps(
         table,
@@ -281,6 +281,16 @@ function LocalDraftEditor<TData extends RowData>({
     if (exitOnCommit) cn.setEditingCell(null)
   }
 
+  // Leaving a text field saves it, but not a second time what Enter already
+  // saved while the data has not answered yet. Enter itself does send it
+  // again, to retry a save that failed.
+  const leaveText = () => {
+    if (!draft?.savedOver) commit()
+  }
+  // A select saves on pick, so leaving it saves nothing. In table mode it
+  // stays as it is.
+  const leaveSelect = exitOnCommit ? cancel : undefined
+
   return (
     <DataTableEditField
       value={value}
@@ -291,6 +301,7 @@ function LocalDraftEditor<TData extends RowData>({
       autoFocus={exitOnCommit}
       onChange={(next) => setDraft({ value: next })}
       onCommit={commit}
+      onLeave={meta?.editVariant === "select" ? leaveSelect : leaveText}
       onCancel={cancel}
       fieldProps={getSlotProps(
         table,

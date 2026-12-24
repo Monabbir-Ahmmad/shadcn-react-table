@@ -125,3 +125,96 @@ describe("group row selection", () => {
     expect(group().getAttribute("aria-checked")).toBe("true")
   })
 })
+
+describe("shift-click range over rows with sub-rows", () => {
+  type Node = { id: string; name: string; children?: Node[] }
+  const tree: Node[] = [1, 2, 3].map((i) => ({
+    id: `p${i}`,
+    name: `Parent ${i}`,
+    children: [
+      { id: `c${i}a`, name: "a" },
+      { id: `c${i}b`, name: "b" },
+    ],
+  }))
+  const allIds = tree.flatMap((p) => [p.id, ...p.children!.map((c) => c.id)])
+
+  function mountTree(options: Partial<UseDataTableOptions<Node>> = {}) {
+    let instance!: DataTableInstance<Node>
+    function Tree({
+      onTable,
+    }: {
+      onTable: (table: DataTableInstance<Node>) => void
+    }) {
+      const table = useDataTable<Node>({
+        columns: [{ accessorKey: "name", header: "Name" }],
+        data: tree,
+        getRowId: (row) => row.id,
+        getSubRows: (row) => row.children,
+        enableRowSelection: true,
+        ...options,
+      })
+      onTable(table)
+      return <DataTable table={table} />
+    }
+    render(<Tree onTable={(t) => (instance = t)} />)
+    return () => Object.keys(instance.getState().rowSelection).sort()
+  }
+
+  it("selects and clears the rows under collapsed parents", () => {
+    const ids = mountTree()
+    fireEvent.click(rowBoxes()[0]!)
+    fireEvent.click(rowBoxes()[2]!, { shiftKey: true })
+    expect(ids()).toEqual([...allIds].sort())
+    fireEvent.click(rowBoxes()[0]!)
+    fireEvent.click(rowBoxes()[2]!, { shiftKey: true })
+    expect(ids()).toEqual([])
+  })
+
+  it("leaves sub-rows alone with enableSubRowSelection: false", () => {
+    const ids = mountTree({ enableSubRowSelection: false })
+    fireEvent.click(rowBoxes()[0]!)
+    fireEvent.click(rowBoxes()[2]!, { shiftKey: true })
+    expect(ids()).toEqual(["p1", "p2", "p3"])
+  })
+
+  it("skips rows that cannot be selected with others", () => {
+    const ids = mountTree({
+      enableMultiRowSelection: (row) => !row.id.endsWith("2"),
+      enableSubRowSelection: false,
+    })
+    fireEvent.click(rowBoxes()[0]!)
+    fireEvent.click(rowBoxes()[2]!, { shiftKey: true })
+    expect(ids()).toEqual(["p1", "p3"])
+  })
+
+  it("selects the rows of every group in the range", () => {
+    type Member = { id: string; team: string }
+    let instance!: DataTableInstance<Member>
+    function Grouped({
+      onTable,
+    }: {
+      onTable: (table: DataTableInstance<Member>) => void
+    }) {
+      const table = useDataTable<Member>({
+        columns: [
+          { accessorKey: "team", header: "Team" },
+          { accessorKey: "id", header: "Id" },
+        ],
+        data: ["a", "a", "b", "b", "c", "c"].map((team, i) => ({
+          id: String(i),
+          team,
+        })),
+        getRowId: (row) => row.id,
+        enableRowSelection: true,
+        enableGrouping: true,
+        initialState: { grouping: ["team"] },
+      })
+      onTable(table)
+      return <DataTable table={table} />
+    }
+    render(<Grouped onTable={(t) => (instance = t)} />)
+    fireEvent.click(rowBoxes()[0]!)
+    fireEvent.click(rowBoxes()[2]!, { shiftKey: true })
+    expect(instance.getSelectedRowModel().flatRows).toHaveLength(6)
+  })
+})

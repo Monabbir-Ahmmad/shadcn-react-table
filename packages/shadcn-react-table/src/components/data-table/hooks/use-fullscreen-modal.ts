@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { NOT_IN_MOTION_COPY } from "../core/motion"
+import { CELL, DRAGGING, ROVING } from "./use-grid-navigation"
 
 // Never the controls of what motion leaves on screen for a moment: a leaving
 // row's copy, a toolbar glide copy, an inert strip fading out.
@@ -19,64 +20,165 @@ export const TABBABLE = [
 
 const EDITABLE = new Set(["INPUT", "TEXTAREA", "SELECT"])
 
+/** A menu, popover or listbox that is open: its trigger says so, also while
+ *  the focus is still on the trigger. */
+const OPEN_POPUP =
+  '[aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"]'
+
+/** The key event of React or of the page. */
+type KeyEvent = Pick<
+  KeyboardEvent,
+  "key" | "shiftKey" | "target" | "defaultPrevented" | "preventDefault"
+>
+
+/**
+ * Keeps Tab in the paper: from its last Tab stop to its first one, and back
+ * with Shift. The focus can be past the last stop, on a cell control that the
+ * grid took out of the Tab order.
+ */
+function trapTab(event: KeyEvent, paper: HTMLElement) {
+  const stops = Array.from(
+    paper.querySelectorAll<HTMLElement>(TABBABLE)
+  ).filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0)
+  const active = document.activeElement
+  const ahead = event.shiftKey
+    ? Node.DOCUMENT_POSITION_PRECEDING
+    : Node.DOCUMENT_POSITION_FOLLOWING
+  const hasNext =
+    paper.contains(active) &&
+    stops.some((el) => active!.compareDocumentPosition(el) & ahead)
+  if (hasNext) return
+  event.preventDefault()
+  const next = event.shiftKey ? stops[stops.length - 1] : stops[0]
+  next?.focus()
+}
+
+/** Whether something in the table owns Escape: a drag it cancels, an editor
+ *  or an open popup it closes, a cell control it goes back from. */
+function ownsEscape(paper: HTMLElement, target: HTMLElement) {
+  return (
+    EDITABLE.has(target.tagName) ||
+    target.isContentEditable ||
+    // The cell itself owns nothing: Escape goes from its control to the cell,
+    // then out of full screen.
+    target.closest(`[${ROVING}], ${CELL} [role="combobox"]`) !== null ||
+    paper.querySelector(`${DRAGGING}, ${OPEN_POPUP}`) !== null
+  )
+}
+
+/** Whether the paper is drawn over an element of the page. A menu or dialog
+ *  that is open over the paper is not under it. */
+function isCovered(el: HTMLElement, paper: HTMLElement) {
+  const { left, top, width, height } = el.getBoundingClientRect()
+  if (paper.contains(el) || width === 0 || height === 0) return false
+  return paper.contains(
+    document.elementFromPoint(left + width / 2, top + height / 2)
+  )
+}
+
 /**
  * Full-screen mode behaves as a modal dialog: the page behind stops
- * scrolling, Tab cycles inside the table, Escape leaves, and focus returns to
- * where it was when leaving would otherwise drop it on the page.
+ * scrolling, the focus goes in when it opens and back to where it was when it
+ * closes, Tab cycles inside the table and Escape leaves.
  */
-export function useFullscreenModal(
-  paperRef: React.RefObject<HTMLElement | null>,
-  isFullscreen: boolean,
+export function useFullscreenModal({
+  paperRef,
+  isFullscreen,
+  exit,
+  isRowDragging,
+}: {
+  paperRef: React.RefObject<HTMLElement | null>
+  isFullscreen: boolean
   exit: () => void
-) {
+  /** Whether a row is being dragged by itself (it has no drag handle). */
+  isRowDragging: () => boolean
+}) {
+  // Whether a tooltip showed when Escape went down (see `onKey`).
+  const hadTooltipRef = React.useRef(false)
+
+  const onKey = (event: KeyEvent) => {
+    const paper = paperRef.current
+    if (!isFullscreen || !paper) return
+    if (event.key === "Escape") {
+      // A key that something used is not for full screen. Not so for a
+      // tooltip: it closes on Escape as the table does.
+      if (event.defaultPrevented && !hadTooltipRef.current) return
+      if (isRowDragging() || ownsEscape(paper, event.target as HTMLElement))
+        return
+      // A table around this one keeps its own full screen.
+      event.preventDefault()
+      exit()
+    } else if (event.key === "Tab" && !event.defaultPrevented) {
+      trapTab(event, paper)
+    }
+  }
+  const onKeyRef = React.useRef(onKey)
+  React.useLayoutEffect(() => {
+    onKeyRef.current = onKey
+  })
+
+  // Not on the first render: a table that starts in full screen leaves the
+  // focus of a loading page alone.
+  const wasFullscreenRef = React.useRef(isFullscreen)
   React.useEffect(() => {
-    if (!isFullscreen) return
-    const returnTo = document.activeElement as HTMLElement | null
+    const opened = isFullscreen && !wasFullscreenRef.current
+    wasFullscreenRef.current = isFullscreen
+    const paper = paperRef.current
+    if (!isFullscreen || !paper) return
+    let returnTo = document.activeElement as HTMLElement | null
+    if (opened && !paper.contains(returnTo)) {
+      paper.focus({ preventScroll: true })
+    }
     const { overflow } = document.body.style
     document.body.style.overflow = "hidden"
+
+    // Before the tooltip itself sees the key.
+    const onKeyCapture = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      hadTooltipRef.current =
+        document.querySelector('[role="tooltip"]') !== null
+    }
+    // With the focus nowhere (the focused control went away, or full screen is
+    // how the page loaded) the keys go to the page, not to the paper.
+    const onPageKey = (event: KeyboardEvent) => {
+      if (event.target === document.body) onKeyRef.current(event)
+    }
+    // A menu of the page that opened full screen gives the focus back to its
+    // button once it has closed: the button is under the paper by then.
+    const onFocusIn = () => {
+      const el = document.activeElement as HTMLElement | null
+      if (!el || !isCovered(el, paper)) return
+      if (!returnTo?.isConnected) returnTo = el
+      paper.focus({ preventScroll: true })
+    }
+    document.addEventListener("focusin", onFocusIn)
+    window.addEventListener("keydown", onKeyCapture, true)
+    document.addEventListener("keydown", onPageKey)
     return () => {
+      document.removeEventListener("focusin", onFocusIn)
+      window.removeEventListener("keydown", onKeyCapture, true)
+      document.removeEventListener("keydown", onPageKey)
       document.body.style.overflow = overflow
       const active = document.activeElement
-      if ((!active || active === document.body) && returnTo?.isConnected) {
+      const isLost = !active || active === document.body || active === paper
+      // Opened from outside the table: the focus goes back there, unless it
+      // has moved on. Otherwise it stays where it is in the table.
+      const isLeftBehind = paper.contains(active) && !paper.contains(returnTo)
+      if (
+        (isLost || isLeftBehind) &&
+        returnTo?.isConnected &&
+        returnTo !== document.body
+      ) {
         returnTo.focus()
       }
     }
-  }, [isFullscreen])
+  }, [isFullscreen, paperRef])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    const paper = paperRef.current
-    if (!isFullscreen || !paper) return
     // Only keys from the table itself: menus and pickers render in portals
     // (React still bubbles their events here), take focus and close themselves
     // on Escape.
-    const target = event.target as HTMLElement
-    if (!paper.contains(target)) return
-
-    if (event.key === "Escape") {
-      // With focus still in the table, the only layer that may have claimed
-      // the key is a tooltip, which closes as the table does. Inline editors
-      // keep Escape for cancelling.
-      if (EDITABLE.has(target.tagName)) return
-      exit()
-      return
-    }
-    if (event.defaultPrevented) return
-
-    if (event.key === "Tab") {
-      const tabbable = Array.from(
-        paper.querySelectorAll<HTMLElement>(TABBABLE)
-      ).filter((el) => el.getClientRects().length > 0)
-      const first = tabbable[0]
-      const last = tabbable[tabbable.length - 1]
-      if (!first || !last) return
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
+    if (paperRef.current?.contains(event.target as Node)) onKey(event)
   }
 
   return { onKeyDown }

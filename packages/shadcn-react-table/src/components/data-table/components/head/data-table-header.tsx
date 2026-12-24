@@ -65,7 +65,11 @@ export function DataTableHeader<TData extends RowData>({
   const controls = headerControlsOptionsFromTable(table)
   const padding = CELL_PADDING_Y
   const dndId = useDndId()
-  const leafColumnIds = table.getVisibleLeafColumns().map((c) => dndId(c.id))
+  // The columns that a drag sorts, in the order they are drawn. Pinned columns
+  // are drawn apart from them, at the edges, and stay in place.
+  const sortableColumnIds = table
+    .getCenterVisibleLeafColumns()
+    .map((c) => dndId(c.id))
 
   const filterRowVisible = isFilterRowVisible(table)
   const headerGroups = table.getHeaderGroups()
@@ -162,7 +166,7 @@ export function DataTableHeader<TData extends RowData>({
           )}
         >
           <SortableContext
-            items={leafColumnIds}
+            items={sortableColumnIds}
             strategy={horizontalListSortingStrategy}
           >
             {enableColumnVirtualization

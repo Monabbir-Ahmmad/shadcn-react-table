@@ -15,6 +15,7 @@ import {
   readMotionTokens,
   useAnimationsActive,
 } from "../../core/motion"
+import { selectionCounts } from "../../helpers/row-counts"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { usePresence } from "../../hooks/use-presence"
 import { SelectAllCheckbox } from "../../injected-columns/selection-column"
@@ -29,15 +30,10 @@ function useSelectionBanner<TData extends RowData>(
   overlay: boolean
 ) {
   const { localization, enableRowSelection, enableAnimations } = dt(table)
-  const selectedCount = enableRowSelection
-    ? table.getSelectedRowModel().rows.length
-    : 0
-  const totalCount =
-    selectedCount > 0 ? table.getPrePaginatedRowModel().rows.length : 0
-  const text =
-    selectedCount > 0
-      ? localization.rowsSelected(selectedCount, totalCount)
-      : null
+  const { selected, total } = enableRowSelection
+    ? selectionCounts(table)
+    : { selected: 0, total: 0 }
+  const text = selected > 0 ? localization.rowsSelected(selected, total) : null
   // Still while a cell or row is edited or created (read here, not
   // subscribed: it only matters when the selection changes).
   const editing = isEditingOrCreating(table.getState())
@@ -64,7 +60,8 @@ function clearSelection<TData extends RowData>(
   table: DataTableInstance<TData>
 ) {
   const { tableHeadRef, tableContainerRef } = dt(table).refs
-  table.resetRowSelection()
+  // `true`: to nothing, not to the selection the table started with.
+  table.resetRowSelection(true)
   const target =
     tableHeadRef.current?.querySelector<HTMLElement>('[role="checkbox"]') ??
     tableContainerRef.current?.querySelector<HTMLElement>(
@@ -174,9 +171,13 @@ function useHeaderRowBox(
   React.useLayoutEffect(() => {
     if (active) measure()
   })
-  React.useLayoutEffect(() => {
+  // Not a layout effect: with rows selected from the first render, the header
+  // (after the banner) has no element yet when the banner's run.
+  React.useEffect(() => {
     const head = headRef.current
-    if (!active || !head || typeof ResizeObserver === "undefined") return
+    if (!active || !head) return
+    measure()
+    if (typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver(measure)
     observer.observe(head)
     return () => observer.disconnect()

@@ -13,9 +13,25 @@ const NAV_KEYS = new Set([
   "PageDown",
 ])
 
+/**
+ * Leaves out the hidden fields that a primitive keeps next to its control to
+ * take part in a form: Base UI always renders one, Radix inside a `<form>`.
+ * Both hide it from assistive technology. It is not a control of the cell, and
+ * not an editor.
+ */
+const NOT_HIDDEN_FIELD = ':not([aria-hidden="true"]):not([type="hidden"])'
+
 /** Controls a cell can hold (edit trigger, expand, copy, checkbox…). */
-const FOCUSABLE =
-  'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = [
+  "button",
+  "a[href]",
+  "input",
+  "select",
+  "textarea",
+  '[tabindex]:not([tabindex="-1"])',
+]
+  .map((selector) => selector + NOT_HIDDEN_FIELD)
+  .join(", ")
 
 /** Asks the grid to restore focus and its tab stop after a row rendered on
  *  its own (provided by DataTable). */
@@ -24,10 +40,13 @@ export const GridSyncContext = React.createContext<(() => void) | null>(null)
 const EDITABLE = new Set(["INPUT", "TEXTAREA", "SELECT"])
 
 /** An editor's field: its row keeps its controls in the Tab order. */
-const EDITOR = 'input, textarea, select, [role="combobox"]'
+const EDITOR = ["input", "textarea", "select", '[role="combobox"]']
+  .map((selector) => selector + NOT_HIDDEN_FIELD)
+  .join(", ")
 
-/** Marks a cell control the grid took out of the Tab order. */
-const ROVING = "data-grid-roving"
+/** Marks a cell control the grid took out of the Tab order, and keeps the
+ *  `tabindex` it had. */
+export const ROVING = "data-grid-roving"
 
 /** Selects the controls of a cell, also once the grid took them out of the
  *  Tab order. */
@@ -42,10 +61,10 @@ const KEY_DRIVEN =
   '[aria-haspopup="menu"], [aria-haspopup="true"], [aria-haspopup="listbox"], [role="combobox"], [aria-roledescription]'
 
 /** A drag handle that has picked its row or column up. */
-const DRAGGING = '[aria-roledescription][aria-pressed="true"]'
+export const DRAGGING = '[aria-roledescription][aria-pressed="true"]'
 
 /** Selects a body cell. */
-const CELL = "[data-cell-row]"
+export const CELL = "[data-cell-row]"
 
 /** Selects the grid element (the hook's `ref`), so a grid nested in it, such
  *  as one in a detail panel, keeps its own cells. */
@@ -122,6 +141,15 @@ const controlsOf = (root: HTMLElement, cell: HTMLElement) =>
     (control) => ownedBy(root, control) && !control.matches(":disabled")
   )
 
+/** Puts a control the grid took out of the Tab order back in, as it was: a
+ *  control that is no button (Base UI's checkbox) needs its own `tabindex`. */
+const release = (control: HTMLElement) => {
+  const tabIndex = control.getAttribute(ROVING)
+  control.removeAttribute(ROVING)
+  if (tabIndex) control.setAttribute("tabindex", tabIndex)
+  else control.removeAttribute("tabindex")
+}
+
 // A column that another cell of the row spans is reached through that cell.
 const findCell = (root: HTMLElement, target: GridCell) =>
   ownElements(root, `[data-cell-row="${target.row}"]`).find((cell) =>
@@ -170,10 +198,7 @@ export function useGridNavigation<T extends HTMLElement>({
     if (!enabled) {
       // Navigation off: the controls are Tab stops again.
       // Leave out the controls of a nested grid.
-      for (const el of ownElements(root, `[${ROVING}]`)) {
-        el.removeAttribute(ROVING)
-        el.removeAttribute("tabindex")
-      }
+      ownElements(root, `[${ROVING}]`).forEach(release)
       return
     }
     // The focused element unmounted and focus fell to the page: an inline
@@ -219,11 +244,15 @@ export function useGridNavigation<T extends HTMLElement>({
       cell.tabIndex = cell === stop ? 0 : -1
       // The grid is one Tab stop: the controls in its cells (checkboxes, row
       // buttons, links) are reached with the arrow keys and Enter/F2, not Tab.
-      // A row being edited keeps Tab between its fields and Save/Cancel.
-      if (cell.parentElement?.querySelector(EDITOR)) continue
+      // A row being edited keeps Tab between its fields and Save/Cancel, which
+      // can be the elements of the buttons that were there before.
+      if (cell.parentElement?.querySelector(EDITOR)) {
+        cell.querySelectorAll<HTMLElement>(`[${ROVING}]`).forEach(release)
+        continue
+      }
       for (const control of cell.querySelectorAll<HTMLElement>(FOCUSABLE)) {
         if (control.hasAttribute(ROVING)) continue
-        control.setAttribute(ROVING, "")
+        control.setAttribute(ROVING, control.getAttribute("tabindex") ?? "")
         control.tabIndex = -1
       }
     }

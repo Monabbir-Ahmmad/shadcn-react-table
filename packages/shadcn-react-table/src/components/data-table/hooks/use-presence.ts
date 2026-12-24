@@ -10,11 +10,24 @@ const canAnimate = () =>
   typeof HTMLElement !== "undefined" &&
   typeof HTMLElement.prototype.animate === "function"
 
-/** The element's in-flow siblings after it: what it pushes down. */
+/** Whether an element takes up room between its siblings: not a hidden one
+ *  (the drag instructions for screen readers), nor one placed out of the
+ *  flow (a live region, a strip on its way out). Reads. */
+function isInFlow(el: HTMLElement) {
+  const { display, position } = getComputedStyle(el)
+  return (
+    display !== "none" &&
+    display !== "contents" &&
+    position !== "absolute" &&
+    position !== "fixed"
+  )
+}
+
+/** The element's in-flow siblings after it: what it pushes down. Reads. */
 function followers(el: HTMLElement) {
   const out: HTMLElement[] = []
   for (let n = el.nextElementSibling; n; n = n.nextElementSibling) {
-    if (n instanceof HTMLElement) out.push(n)
+    if (n instanceof HTMLElement && isInFlow(n)) out.push(n)
   }
   return out
 }

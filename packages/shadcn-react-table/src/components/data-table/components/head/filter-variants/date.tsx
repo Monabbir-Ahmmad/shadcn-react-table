@@ -11,9 +11,12 @@ import {
 } from "@workspace/ui/components/popover"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { getModeFn, isInactive, VALUELESS_MODES } from "../../../fns/filter-fns"
+import { isInactive, VALUELESS_MODES } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
-import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
+import {
+  getEffectiveMode,
+  setFieldFilterValue,
+} from "../../../helpers/effective-filter-mode"
 import { parseDate } from "../../../helpers/parse-date"
 import { DateRangeFilterField } from "./date-range"
 import {
@@ -22,6 +25,7 @@ import {
   FilterInputGroup,
   formatDate,
   GROUP_CONTROL_CLASS,
+  usesCustomFilterFn,
   ValuelessLabel,
   type FilterFieldProps,
 } from "./shared"
@@ -45,14 +49,11 @@ export function DateFilterField<TData extends RowData, TValue>({
   }
 
   // The `betweenDates` mode selects a range. So does a date-range column whose
-  // rows are filtered by a function of the consumer (a custom mode, or the
-  // column's own `filterFn`), which expects a range.
-  const { filterFn, meta } = column.columnDef
-  const isCustomFn =
-    !getModeFn(mode) || filterFn !== table.options.defaultColumn?.filterFn
+  // rows are filtered by a function of the consumer, which expects a range.
   if (
     mode === "betweenDates" ||
-    (meta?.filterVariant === "date-range" && isCustomFn)
+    (column.columnDef.meta?.filterVariant === "date-range" &&
+      usesCustomFilterFn(column, table, mode))
   ) {
     return <DateRangeFilterField column={column} table={table} />
   }
@@ -99,7 +100,7 @@ export function DateFilterField<TData extends RowData, TValue>({
             selected={value}
             // Open on the picked date's month, not today's.
             defaultMonth={value}
-            onSelect={(date) => column.setFilterValue(date ?? undefined)}
+            onSelect={(date) => setFieldFilterValue(column, table, date)}
             autoFocus
             formatters={calendarFormatters(localization.language)}
             {...CALENDAR_NAV_PROPS}

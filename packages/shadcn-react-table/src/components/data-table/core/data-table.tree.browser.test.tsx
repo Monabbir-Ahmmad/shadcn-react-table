@@ -372,7 +372,7 @@ describe("tree with the chevron inside the first column", () => {
     },
     {
       name: "a column grouped later",
-      options: {},
+      options: { enableGrouping: true },
       change: (table) => table.setGrouping(["owner"]),
       tree: "owner",
     },

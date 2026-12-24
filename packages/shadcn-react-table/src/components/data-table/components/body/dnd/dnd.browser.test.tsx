@@ -1,11 +1,15 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
+import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
 import { dragPointer, nextFrame } from "../../../../../../test/browser/pointer"
 import { DataTable } from "../../../core/data-table"
 import type { DataTableColumnDef } from "../../../core/table-types"
-import type { UseDataTableOptions } from "../../../core/types"
+import type {
+  DataTableInstance,
+  UseDataTableOptions,
+} from "../../../core/types"
 import { useDataTable } from "../../../core/use-data-table"
 
 afterEach(cleanup)
@@ -25,6 +29,7 @@ const data: Row[] = Array.from({ length: 5 }, (_, i) => ({
   c: `c${i + 1}`,
 }))
 
+let instance: DataTableInstance<Row>
 function Table(options: Partial<UseDataTableOptions<Row>>) {
   const table = useDataTable<Row>({
     columns,
@@ -33,7 +38,76 @@ function Table(options: Partial<UseDataTableOptions<Row>>) {
     enablePagination: false,
     ...options,
   })
+  // Read by the tests only, never while rendering.
+  React.useEffect(() => {
+    instance = table
+  })
   return <DataTable table={table} />
+}
+
+const headOf = (label: string) => screen.getByText(label).closest("th")!
+const columnGrip = (label: string) =>
+  within(headOf(label)).getByRole("button", { name: /reorder column/i })
+const groupZones = () => [
+  ...document.querySelectorAll<HTMLElement>(
+    '[data-slot="data-table-group-zone"]'
+  ),
+]
+const settled = () => new Promise((resolve) => setTimeout(resolve, 300))
+
+const POINTER = {
+  bubbles: true,
+  cancelable: true,
+  pointerId: 1,
+  isPrimary: true,
+  pointerType: "mouse",
+  button: 0,
+}
+
+/** Drags the centre of an element to a point of the page and holds it there.
+ *  Returns the release. */
+async function holdAt(handle: Element, to: { x: number; y: number }) {
+  const rect = handle.getBoundingClientRect()
+  const x = rect.left + rect.width / 2
+  const y = rect.top + rect.height / 2
+  handle.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      ...POINTER,
+      buttons: 1,
+      clientX: x,
+      clientY: y,
+    })
+  )
+  await nextFrame()
+  for (let i = 1; i <= 8; i++) {
+    document.dispatchEvent(
+      new PointerEvent("pointermove", {
+        ...POINTER,
+        buttons: 1,
+        clientX: x + ((to.x - x) * i) / 8,
+        clientY: y + ((to.y - y) * i) / 8,
+      })
+    )
+    await nextFrame()
+  }
+  // Let the other headers finish sliding aside.
+  await settled()
+  return async () => {
+    document.dispatchEvent(
+      new PointerEvent("pointerup", {
+        ...POINTER,
+        clientX: to.x,
+        clientY: to.y,
+      })
+    )
+    await nextFrame()
+    await nextFrame()
+  }
+}
+
+const centerOf = (el: Element) => {
+  const rect = el.getBoundingClientRect()
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }
 
 /** Header labels of the data columns, in rendered order. */
@@ -162,6 +236,162 @@ describe("column reordering", () => {
       Number(getComputedStyle(other).zIndex) || 0
     )
   })
+
+  it("moves a column missing from the column order", async () => {
+    render(
+      <Table enableColumnOrdering initialState={{ columnOrder: ["a", "b"] }} />
+    )
+    await dragPointer(columnGrip("Charlie"), {
+      dx: -headOf("Charlie").offsetWidth,
+    })
+    await nextFrame()
+    expect(headerOrder()).toEqual(["Alpha", "Charlie", "Bravo"])
+  })
+
+  it.each([false, true])(
+    "keeps a pinned column in place while others are sorted (virtualized: %s)",
+    async (enableColumnVirtualization) => {
+      render(
+        <Table
+          enableColumnOrdering
+          enableColumnPinning
+          enableColumnVirtualization={enableColumnVirtualization}
+          initialState={{ columnPinning: { left: ["b"] } }}
+        />
+      )
+      await nextFrame()
+      expect(headerOrder()).toEqual(["Bravo", "Alpha", "Charlie"])
+      const left = (label: string) => headOf(label).getBoundingClientRect().left
+      const pinned = left("Bravo")
+      const neighbour = left("Charlie")
+      const width = headOf("Alpha").offsetWidth
+      const grip = centerOf(columnGrip("Alpha"))
+      const release = await holdAt(columnGrip("Alpha"), {
+        x: grip.x + width,
+        y: grip.y,
+      })
+      expect(left("Bravo")).toBeCloseTo(pinned, 0)
+      expect(left("Charlie")).toBeCloseTo(neighbour - width, 0)
+      await release()
+      expect(headerOrder()).toEqual(["Bravo", "Charlie", "Alpha"])
+    }
+  )
+
+  it("leaves the order alone after a drop on a pinned column", async () => {
+    render(
+      <Table
+        enableColumnOrdering
+        enableColumnPinning
+        initialState={{ columnPinning: { left: ["b"] } }}
+      />
+    )
+    await nextFrame()
+    const alpha = headOf("Alpha").getBoundingClientRect().left
+    const from = headOf("Charlie").getBoundingClientRect().left
+    const release = await holdAt(
+      columnGrip("Charlie"),
+      centerOf(headOf("Bravo"))
+    )
+    // The dragged header still follows the pointer; the others stay.
+    expect(headOf("Charlie").getBoundingClientRect().left).toBeLessThan(
+      from - 100
+    )
+    expect(headOf("Alpha").getBoundingClientRect().left).toBeCloseTo(alpha, 0)
+    await release()
+    expect(headerOrder()).toEqual(["Bravo", "Alpha", "Charlie"])
+    expect(instance.getState().columnOrder).toEqual([])
+  })
+
+  it("does not move a column onto a pinned one with the keyboard", async () => {
+    render(
+      <Table
+        enableColumnOrdering
+        enableColumnPinning
+        initialState={{ columnPinning: { left: ["b"] } }}
+      />
+    )
+    await nextFrame()
+    columnGrip("Alpha").focus()
+    await userEvent.keyboard("[Space]")
+    await userEvent.keyboard("[ArrowLeft]")
+    await userEvent.keyboard("[Space]")
+    await nextFrame()
+    expect(instance.getState().columnOrder).toEqual([])
+
+    // One press to the right still takes it to the next column.
+    columnGrip("Alpha").focus()
+    await userEvent.keyboard("[Space]")
+    await userEvent.keyboard("[ArrowLeft]")
+    await userEvent.keyboard("[ArrowRight]")
+    await userEvent.keyboard("[Space]")
+    await nextFrame()
+    expect(headerOrder()).toEqual(["Bravo", "Charlie", "Alpha"])
+  })
+
+  it("sorts the columns under group headers next to a pinned one", async () => {
+    render(
+      <Table
+        columns={[
+          { id: "group", header: "Group", columns: columns.slice(0, 2) },
+          columns[2]!,
+        ]}
+        enableColumnOrdering
+        enableColumnPinning
+        initialState={{ columnPinning: { left: ["c"] } }}
+      />
+    )
+    await nextFrame()
+    expect(headerOrder()).toEqual(["Charlie", "Alpha", "Bravo"])
+    const width = headOf("Alpha").offsetWidth
+    await dragPointer(columnGrip("Alpha"), { dx: width * 0.7 })
+    await nextFrame()
+    expect(headerOrder()).toEqual(["Charlie", "Bravo", "Alpha"])
+  })
+})
+
+describe("grouping by dragging a column", () => {
+  it.each([0, 1])(
+    "takes the drop in each of two zones and highlights only that one (%i)",
+    async (index) => {
+      render(<Table enableGrouping positionToolbarDropZone="both" />)
+      await nextFrame()
+      expect(groupZones()).toHaveLength(2)
+      const release = await holdAt(
+        columnGrip("Bravo"),
+        centerOf(groupZones()[index]!)
+      )
+      expect(
+        groupZones().map((zone) => zone.classList.contains("border-primary"))
+      ).toEqual([index === 0, index === 1])
+      await release()
+      expect(instance.getState().grouping).toEqual(["b"])
+    }
+  )
+
+  it("ignores a column that cannot be grouped", async () => {
+    render(
+      <Table
+        columns={[
+          columns[0]!,
+          { ...columns[1]!, enableGrouping: false },
+          columns[2]!,
+        ]}
+        enableGrouping
+        enableColumnOrdering
+      />
+    )
+    await nextFrame()
+    const release = await holdAt(
+      columnGrip("Bravo"),
+      centerOf(groupZones()[0]!)
+    )
+    const live = document.querySelector("[id^=DndLiveRegion]")!
+    expect(groupZones()[0]!.className).not.toContain("border-primary")
+    expect(live.textContent).not.toMatch(/group/i)
+    await release()
+    expect(live.textContent).not.toMatch(/group/i)
+    expect(instance.getState().grouping).toEqual([])
+  })
 })
 
 describe("row reordering", () => {
@@ -207,5 +437,63 @@ describe("row reordering", () => {
     expect(onRowOrderChange).toHaveBeenCalledTimes(1)
     expect(onRowOrderChange.mock.calls[0]![0]).toBe("row-1")
     expect(onRowOrderChange.mock.calls[0]![1]).toBe("row-2")
+  })
+
+  describe("with grouped rows", () => {
+    // Two groups: a1 with rows 1 and 2, a2 with rows 3 and 4.
+    const grouped = ["a1", "a1", "a2", "a2"].map((a, i) => ({
+      ...data[i]!,
+      a,
+    }))
+    const setup = () => {
+      const onRowOrderChange = vi.fn()
+      render(
+        <Table
+          data={grouped}
+          enableGrouping
+          enableRowOrdering
+          onRowOrderChange={onRowOrderChange}
+          initialState={{ grouping: ["a"], expanded: true }}
+        />
+      )
+      return onRowOrderChange
+    }
+    const rowEl = (id: string) =>
+      document.querySelector<HTMLElement>(`tr[data-row-id="${id}"]`)!
+    const rowGrip = (id: string) =>
+      within(rowEl(id)).getByRole("button", { name: /reorder row/i })
+    const dragOnto = async (id: string, target: string) => {
+      const distance =
+        rowEl(target).getBoundingClientRect().top -
+        rowEl(id).getBoundingClientRect().top
+      await dragPointer(rowGrip(id), { dx: 0, dy: distance })
+      await nextFrame()
+    }
+
+    it("reports a row of the data when dropped on a group header", async () => {
+      const onRowOrderChange = setup()
+      await nextFrame()
+      await dragOnto("row-1", "a:a2")
+      expect(onRowOrderChange).toHaveBeenCalledTimes(1)
+      expect(["row-2", "row-3"]).toContain(onRowOrderChange.mock.calls[0]![1])
+    })
+
+    it("moves a row past a group header with the pointer", async () => {
+      const onRowOrderChange = setup()
+      await nextFrame()
+      await dragOnto("row-1", "row-4")
+      expect(onRowOrderChange.mock.calls).toEqual([["row-1", "row-4"]])
+    })
+
+    it("steps over a group header with the keyboard", async () => {
+      const onRowOrderChange = setup()
+      await nextFrame()
+      rowGrip("row-2").focus()
+      await userEvent.keyboard("[Space]")
+      await userEvent.keyboard("[ArrowDown]")
+      await userEvent.keyboard("[Space]")
+      await nextFrame()
+      expect(onRowOrderChange.mock.calls).toEqual([["row-2", "row-3"]])
+    })
   })
 })

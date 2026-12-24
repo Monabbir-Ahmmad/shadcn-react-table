@@ -40,10 +40,15 @@ import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
 // Stands in for the All/Any picker when splitting the localized sentence.
 const LOGIC_SLOT = "\u0000"
 
-// Monotonic ids for new rules. Panel is client-only, so a module counter is
-// stable enough (and avoids crypto/uuid deps).
+// Ids for new rules, counted per page load. Rules saved by an earlier page load
+// may already have the next ones, so those are skipped.
 let ruleSeq = 0
-const nextRuleId = () => `cn-adv-rule-${++ruleSeq}`
+function nextRuleId(rules: AdvancedFilterRule[]): string {
+  let id: string
+  do id = `cn-adv-rule-${++ruleSeq}`
+  while (rules.some((rule) => rule.id === id))
+  return id
+}
 
 function columnVariant<TData extends RowData>(
   column: DataTableColumn<TData, unknown> | undefined
@@ -117,11 +122,12 @@ function FilterPanelContent<TData extends RowData>({
     if (!column) return
     const operator =
       getOperatorsForVariant(columnVariant(column))[0] ?? "contains"
+    const id = nextRuleId(rules)
     setDraft((group) => ({
       ...group,
       rules: [
         ...group.rules,
-        { id: nextRuleId(), columnId: column.id, operator, value: undefined },
+        { id, columnId: column.id, operator, value: undefined },
       ],
     }))
   }

@@ -34,15 +34,26 @@ useDataTable({
 
 Set `manualPagination: true`, pass the total `rowCount`, and control `state.pagination` with `onPaginationChange`; the table renders the page you give it. See [Server-side data](/docs/guides/server-side).
 
+When the server does not say how many rows there are (cursor pagination), pass `pageCount: -1` instead of `rowCount`: the next button stays on, "Go to last page" is off, and the range counts the rows reached so far.
+
 ## Behavior worth knowing
 
 - Changing a filter or the search goes back to the first page.
 - When rows go away (a delete, a refetch) and the current page no longer exists, the table moves to the last page that does — except while `isLoading`, so a refetch doesn't jump pages.
+- A page size that is not in `pageSizeOptions` is added to the menu while it is the current one.
 - The range text and page numbers follow the table's language (`localization.language`).
 
 ## Relevant options
 
-<ApiTable of="useDataTableOptions" only={["enablePagination", "pageSizeOptions", "paginationDisplayMode", "positionPagination"]} />
+<ApiTable
+  of="useDataTableOptions"
+  only={[
+    "enablePagination",
+    "pageSizeOptions",
+    "paginationDisplayMode",
+    "positionPagination",
+  ]}
+/>
 
 ## Related
 

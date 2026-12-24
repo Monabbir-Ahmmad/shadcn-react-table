@@ -128,13 +128,12 @@ export function DataTableBodyRow<TData extends RowData>({
   } = useSortable({
     id: dndId(row.id),
     // A row that cannot be dragged stays a drop target (in dnd-kit, a
-    // boolean `disabled` only stops the drag). When rows are dragged by
-    // themselves, a group row is not a target (its id is made up, it is not a
-    // row of the data), and neither is a pinned row (it is outside the
-    // sortable list).
+    // boolean `disabled` only stops the drag). A group row is not a target:
+    // its id is made up, it is not a row of the data. When rows are dragged by
+    // themselves, neither is a pinned row (it is outside the sortable list).
     disabled: {
       draggable: !(draggable && canDrag),
-      droppable: dragFromRow && (row.getIsGrouped() || !!row.getIsPinned()),
+      droppable: row.getIsGrouped() || (dragFromRow && !!row.getIsPinned()),
     },
     data: { type: "row", tableKey, rowId: row.id },
   })

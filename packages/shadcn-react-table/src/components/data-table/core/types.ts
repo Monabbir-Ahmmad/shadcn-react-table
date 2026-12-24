@@ -937,7 +937,8 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  overlay over existing rows). Toggle each independently below. */
   isLoading?: boolean
   /** Show the progress bar for an in-flight save/mutation. Defaults the progress
-   *  bar on without replacing rows with skeletons. */
+   *  bar on without replacing rows with skeletons, and turns Save off in the
+   *  row and create forms. */
   isSaving?: boolean
   /** Show the top progress bar. Default: `isLoading || isSaving`. */
   showProgressBars?: boolean
@@ -1184,7 +1185,8 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
     table: DataTableInstance<TData>
   }) => void
   /** Called when a row edit is saved (row and modal editing) with the edited
-   *  `values`. Call `exit()` to leave editing, e.g. after the save succeeds. */
+   *  `values`. Call `exit()` to leave editing, e.g. after the save succeeds.
+   *  It closes only the form this save came from, not one opened since. */
   onEditingRowSave?: (props: {
     row: DataTableRow<TData>
     values: Record<string, unknown>
@@ -1192,7 +1194,7 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
     exit: () => void
   }) => void
   /** Called when the new-row editor is saved with the row's `values`. Call
-   *  `exit()` to close it. */
+   *  `exit()` to close it; it closes only the form this save came from. */
   onCreatingRowSave?: (props: {
     values: Record<string, unknown>
     table: DataTableInstance<TData>
@@ -1307,7 +1309,9 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
   /** Partial `@tanstack/react-virtual` options merged into the row virtualizer
    *  (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`).
    *  A `rangeExtractor` picks the rendered rows; a row being dragged is added
-   *  to its result. Accepts an object or a `({ table }) => options` function. */
+   *  to its result. `scrollMargin` and the `scrollPadding*` options default to
+   *  the heights of the header, footer and pinned rows around the rows.
+   *  Accepts an object or a `({ table }) => options` function. */
   rowVirtualizerOptions?: RowVirtualizerOptions<TData>
   /** Partial `@tanstack/react-virtual` options merged into the column
    *  virtualizer. Accepts an object or a `({ table }) => options` function. */
@@ -1335,7 +1339,8 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  Default false. */
   enableInfiniteScroll?: boolean
   /** Called to request the next chunk, once each time the bottom comes near.
-   *  Append the result to `data`. */
+   *  Append the result to `data`. After a load that added no rows (it failed),
+   *  it is called again when the user scrolls away and back. */
   onLoadMore?: () => void
   /** Whether more rows remain to be loaded. Default false. */
   hasNextPage?: boolean

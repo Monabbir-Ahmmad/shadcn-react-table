@@ -203,3 +203,59 @@ describe("useInfiniteScroll", () => {
     expect(latestObserver()).not.toBe(first)
   })
 })
+
+describe("useInfiniteScroll after a load that added no rows", () => {
+  /** Asks for a chunk, then ends the load with the rows it is given. */
+  function failOnce(overrides: Partial<Props> = {}) {
+    const view = setup({ rowCount: 50, ...overrides })
+    act(() => latestObserver().trigger(true))
+    act(() => view.rerenderWith({ isFetchingNextPage: true }))
+    act(() => view.rerenderWith({ isFetchingNextPage: false }))
+    // The new observer's first report: the bottom is still in reach.
+    act(() => latestObserver().trigger(true))
+    expect(view.onLoadMore).toHaveBeenCalledTimes(1)
+    return view
+  }
+
+  it("asks again once the sentinel left and came back", () => {
+    const { onLoadMore } = failOnce()
+    act(() => latestObserver().trigger(false))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks again when both changes come in one batch", () => {
+    const { onLoadMore } = failOnce()
+    act(() => latestObserver().trigger(false, true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("looks again when the rows change", () => {
+    const { onLoadMore, rerenderWith, sentinel } = failOnce()
+    const observer = latestObserver()
+    const observe = vi.spyOn(observer, "observe")
+    act(() => rerenderWith({ rowCount: 51 }))
+    expect(latestObserver()).toBe(observer)
+    expect(observe).toHaveBeenCalledWith(sentinel)
+    act(() => observer.trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks again when hasNextPage turned off and on", () => {
+    const { onLoadMore, rerenderWith } = failOnce()
+    act(() => rerenderWith({ hasNextPage: false }))
+    act(() => rerenderWith({ hasNextPage: true }))
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("counts a chunk that replaced as many older rows as a load", () => {
+    const { onLoadMore, rerenderWith } = setup({ rowCount: 50, lastRow: "a" })
+    act(() => latestObserver().trigger(true))
+    act(() => rerenderWith({ isFetchingNextPage: true }))
+    act(() => rerenderWith({ lastRow: "b" }))
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+})
