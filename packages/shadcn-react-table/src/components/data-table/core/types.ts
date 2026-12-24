@@ -18,7 +18,10 @@ import type { DataTableColumnPinningState } from "../helpers/column-pinning"
 import type { DataTableState } from "../helpers/table-state"
 import type { DataTableFeatures } from "./features"
 import type { DataTableIcons } from "./icons"
-import type { DataTableLocalization } from "./localization"
+import type {
+  DataTableLocalization,
+  ResolvedLocalization,
+} from "./localization"
 import type { PassedOptions } from "./passed-options"
 import type { DataTableUiState, DataTableUiStateKey } from "./ui-state"
 import type { RowDropTarget } from "./dnd-scope"
@@ -570,7 +573,7 @@ export type DataTableOptionsResolved<TData extends RowData> = Omit<
  */
 export interface DataTableConfig<TData extends RowData>
   extends PassedOptions<TData>, DataTableUiState, DataTableMethods<TData> {
-  localization: DataTableLocalization
+  localization: ResolvedLocalization
   icons: DataTableIcons
   /** Set by `DataTable` when it measures its direction. */
   setDirection: React.Dispatch<React.SetStateAction<"ltr" | "rtl">>

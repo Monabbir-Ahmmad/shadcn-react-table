@@ -327,8 +327,14 @@ function LocalDraftEditor<TData extends RowData>({
       })
       cn.onEditingCellSave?.({ row, column, value: next, table })
     }
-    if (exitOnCommit) afterPress(exit)
+    if (exitOnCommit) afterPress(isSelect ? exitFromList : exit)
   }
+
+  // A list that closes gives the focus back to its trigger, in a timeout of its
+  // own. The editor goes after that, so the focus is in the cell for the grid
+  // to keep.
+  const exitFromList = () => window.setTimeout(() => window.setTimeout(exit))
+  const isSelect = meta?.editVariant === "select"
 
   const cancel = () => {
     if (!exitOnCommit) return setDraft(null)
@@ -347,7 +353,12 @@ function LocalDraftEditor<TData extends RowData>({
   }
   // A select saves on pick, so leaving it saves nothing. In table mode it
   // stays as it is.
-  const leaveSelect = exitOnCommit ? cancel : undefined
+  const leaveSelect = exitOnCommit
+    ? () => {
+        setDraft(null)
+        afterPress(exitFromList)
+      }
+    : undefined
 
   return (
     <DataTableEditField
@@ -359,7 +370,7 @@ function LocalDraftEditor<TData extends RowData>({
       autoFocus={exitOnCommit}
       onChange={(next) => setDraft({ value: next })}
       onCommit={commit}
-      onLeave={meta?.editVariant === "select" ? leaveSelect : leaveText}
+      onLeave={isSelect ? leaveSelect : leaveText}
       onCancel={cancel}
       fieldProps={getSlotProps(
         table,

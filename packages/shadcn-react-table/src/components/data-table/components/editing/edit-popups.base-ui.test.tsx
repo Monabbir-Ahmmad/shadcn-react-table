@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -227,14 +234,14 @@ describe("select editor of a cell on a Base UI shadcn setup", () => {
   }
   const isEditing = () => table.getState().editingCell != null
 
-  it("leaves without saving when the current value is picked again", () => {
+  it("leaves without saving when the current value is picked again", async () => {
     openList()
     fireEvent.click(screen.getByRole("option", { name: "Yes" }))
-    expect(isEditing()).toBe(false)
+    await waitFor(() => expect(isEditing()).toBe(false))
     expect(save).not.toHaveBeenCalled()
   })
 
-  it("closes the list on Escape, then the editor", () => {
+  it("closes the list on Escape, then the editor", async () => {
     openList()
     fireEvent.keyDown(screen.getByRole("option", { name: "Yes" }), {
       key: "Escape",
@@ -244,14 +251,14 @@ describe("select editor of a cell on a Base UI shadcn setup", () => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Active" }), {
       key: "Escape",
     })
-    expect(isEditing()).toBe(false)
+    await waitFor(() => expect(isEditing()).toBe(false))
     expect(save).not.toHaveBeenCalled()
   })
 
-  it("saves another value", () => {
+  it("saves another value", async () => {
     openList()
     fireEvent.click(screen.getByRole("option", { name: "No" }))
-    expect(isEditing()).toBe(false)
+    await waitFor(() => expect(isEditing()).toBe(false))
     expect(save.mock.calls).toEqual([["false"]])
   })
 })

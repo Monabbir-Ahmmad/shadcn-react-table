@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react"
 import * as React from "react"
@@ -92,7 +93,8 @@ describe("select cell editor", () => {
     await pickOption("b")
     expect(onEditingCellSave).toHaveBeenCalledTimes(1)
     expect(onEditingCellSave.mock.calls[0]![0].value).toBe("b")
-    expect(table().getState().editingCell).toBeNull()
+    // Once the list has given the focus back.
+    await waitFor(() => expect(table().getState().editingCell).toBeNull())
   })
 
   it("saves the picked value, not the previous one, in table mode", async () => {

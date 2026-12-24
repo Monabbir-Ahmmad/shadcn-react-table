@@ -173,7 +173,25 @@ export interface DataTableLocalization {
   required?: string
 }
 
-export const defaultLocalization: DataTableLocalization = {
+/** The labels a table works with. The defaults fill in every key, also the
+ *  deprecated ones that a translation can leave out. */
+export type ResolvedLocalization = DataTableLocalization &
+  Required<
+    Pick<
+      DataTableLocalization,
+      | "sortedAscending"
+      | "sortedDescending"
+      | "groupedBy"
+      | "expand"
+      | "collapse"
+      | "toggleColumnVisibility"
+      | "delete"
+      | "create"
+      | "required"
+    >
+  >
+
+export const defaultLocalization: ResolvedLocalization = {
   language: "en",
 
   selectAll: "Select all",

@@ -1221,7 +1221,7 @@ export const columnOptions: ApiMember[] = [
 export const dataTableOptions: ApiMember[] = [
   {
     name: "localization",
-    type: "DataTableLocalization",
+    type: "ResolvedLocalization",
     required: true,
     default: null,
     description:

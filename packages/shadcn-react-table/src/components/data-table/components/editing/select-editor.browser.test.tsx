@@ -135,6 +135,26 @@ describe("select editor of a cell", () => {
     await expectLeft()
   })
 
+  it.each([
+    ["another value", ["{ArrowDown}", "{Enter}"], ["Rome"]],
+    ["the current value", ["{Enter}"], []],
+  ])("keeps the focus in the cell: %s", async (_, keys, saved) => {
+    await openEditor()
+    await userEvent.keyboard("{Enter}")
+    await expect.poll(list).not.toBeNull()
+    await settle()
+    for (const key of keys) {
+      await userEvent.keyboard(key)
+      await settle()
+    }
+    await expect.poll(trigger).toBeNull()
+    expect(save.mock.calls.flat()).toEqual(saved)
+    await settle()
+    expect(document.activeElement?.closest("td")?.dataset.columnId).toBe("city")
+    await userEvent.keyboard("{ArrowLeft}")
+    expect(document.activeElement?.closest("td")?.dataset.columnId).toBe("name")
+  })
+
   it("saves a pick once and leaves", async () => {
     await openEditor()
     await openList()

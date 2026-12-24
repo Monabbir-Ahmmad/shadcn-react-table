@@ -34,7 +34,7 @@ table.dataTable.refs.searchInputRef.current?.focus()
 
 | Member | Type | Default | Description |
 | --- | --- | --- | --- |
-| `localization` | `DataTableLocalization` |  | Text for every label, message and screen-reader string. Partial: missing keys fall back to English (or to `DataTableConfigProvider`). Install a locale item for a full language. |
+| `localization` | `ResolvedLocalization` |  | Text for every label, message and screen-reader string. Partial: missing keys fall back to English (or to `DataTableConfigProvider`). Install a locale item for a full language. |
 | `icons` | `DataTableIcons` |  | Override any subset of the table's icons. |
 | `columnFilterModeOptions` | `FilterMode[] \| undefined` |  | Table-wide filter-mode menu modes, if restricted. |
 | `showProgressBars` | `boolean` |  | Show the top progress bar. Default: `isLoading \|\| isSaving`. |

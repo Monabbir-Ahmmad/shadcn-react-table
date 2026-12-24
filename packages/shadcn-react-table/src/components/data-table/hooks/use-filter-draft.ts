@@ -17,7 +17,7 @@ import type { DataTableState } from "../helpers/table-state"
 export const MANUAL_FILTER_DELAY = 300
 
 /** How long the state may still bring back older values once it holds the last
- *  one that was sent. */
+ *  one that was sent, or take to answer once the user has left the field. */
 const ECHO_GRACE = 1000
 
 type FilterText = string | number
@@ -95,7 +95,8 @@ export interface FilterDraft<T> {
   change: (next: T) => void
   /** Shown and committed at once, whatever the `delay` (a clear button). */
   commitNow: (next: T) => void
-  /** Commits what still waits for the `delay`, if anything. */
+  /** The user left the field: commits what still waits for the `delay`, if
+   *  anything. */
   flush: () => void
 }
 
@@ -163,6 +164,22 @@ export function useFilterDraft<
     return () => clearTimeout(id)
   }, [awaitsNothing, inFlight])
 
+  // The owner of controlled state can refuse or shorten what was typed. Late
+  // state looks the same for a while, so the text stays while the user is in
+  // the field, and gives way to the state some time after they left it.
+  const [isLeft, setIsLeft] = React.useState(false)
+  const isUnanswered = isLeft && inFlight.length > 0 && settledKey !== valueKey
+  React.useEffect(() => {
+    if (!isUnanswered) return
+    const id = setTimeout(() => {
+      setInFlight([])
+      setDraft(value)
+    }, ECHO_GRACE)
+    return () => clearTimeout(id)
+    // `value` belongs to the render that set its key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isUnanswered, inFlight, valueKey])
+
   // The draft and where the state is heading, also between an event and the
   // render it leads to.
   const latest = React.useRef({ draft, settledKey })
@@ -171,6 +188,7 @@ export function useFilterDraft<
   const show = (next: T) => {
     latest.current.draft = next
     setDraft(next)
+    setIsLeft(false)
   }
 
   const send = (next: T) => {
@@ -187,6 +205,7 @@ export function useFilterDraft<
   }
 
   const flush = () => {
+    setIsLeft(true)
     // Changed from outside since this render: that wins, as it does above.
     const currentKey = keyOf(read(table.getState()))
     if (currentKey !== valueKey && !sentKeys.includes(currentKey)) return

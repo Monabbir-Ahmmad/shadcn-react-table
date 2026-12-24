@@ -153,6 +153,54 @@ describe("typing in a column filter", () => {
   })
 })
 
+describe("a column filter whose owner refuses or shortens the text", () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  /** Keeps at most two characters of the name filter, and digits out of it. */
+  function Strict() {
+    const [columnFilters, setColumnFilters] =
+      React.useState<ColumnFiltersState>([])
+    return (
+      <Harness
+        state={{ columnFilters }}
+        onColumnFiltersChange={(updater) =>
+          setColumnFilters((old) =>
+            functionalUpdate(updater, old).flatMap(({ id, value }) => {
+              const kept = String(value).replace(/\d/g, "").slice(0, 2)
+              return kept ? [{ id, value: kept }] : []
+            })
+          )
+        }
+        onTable={(t) => (table = t)}
+      />
+    )
+  }
+
+  it.each([
+    ["7", ""],
+    ["abc", "ab"],
+  ])("shows what is applied once the user left: %s", (typed, applied) => {
+    render(<Strict />)
+    const field = screen.getByLabelText<HTMLInputElement>("Filter by Name")
+    fireEvent.change(field, { target: { value: typed } })
+    fireEvent.blur(field)
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(field.value).toBe(applied)
+    expect(table.getColumn("name")!.getFilterValue() ?? "").toBe(applied)
+  })
+
+  it("leaves the text alone while the user is in the field", () => {
+    render(<Strict />)
+    const field = screen.getByLabelText<HTMLInputElement>("Filter by Name")
+    fireEvent.change(field, { target: { value: "abc" } })
+    fireEvent.blur(field)
+    fireEvent.change(field, { target: { value: "abcd" } })
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(field.value).toBe("abcd")
+  })
+})
+
 describe("resetting a column filter whose text is still on its way", () => {
   const rowIds = () => table.getRowModel().rows.map((row) => row.id)
 
