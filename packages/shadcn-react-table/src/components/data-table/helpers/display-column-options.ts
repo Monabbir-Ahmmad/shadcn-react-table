@@ -14,6 +14,12 @@ export interface DisplayColumnOptions<TData extends RowData> {
   >
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (!value || typeof value !== "object" || "$$typeof" in value) return false
+  const proto = Object.getPrototypeOf(value) as unknown
+  return proto === Object.prototype || proto === null
+}
+
 /**
  * A string that changes only when the options' shape or plain values change.
  * Functions count as equal, since `applyDisplayColumnOptions` reads them
@@ -26,24 +32,21 @@ export function displayColumnOptionsKey<TData extends RowData>(
   // class instances (which can be circular) count as equal, like functions.
   return JSON.stringify(options, (_key, value: unknown) => {
     if (typeof value === "function") return "ƒ"
-    if (value && typeof value === "object" && !Array.isArray(value)) {
-      const proto = Object.getPrototypeOf(value)
-      if (
-        (proto !== Object.prototype && proto !== null) ||
-        "$$typeof" in value
-      ) {
-        return "◇"
-      }
-    }
-    return value
+    const isWalked =
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      isPlainObject(value)
+    return isWalked ? value : "◇"
   })
 }
 
 /**
  * An injected column with the consumer's overrides: `defaultDisplayColumn`,
  * then its own `displayColumnDefOptions` entry. `meta` merges with the
- * column's; the id never changes. Function props call the latest options
- * through `getOptions`, so they stay current while the definition is reused.
+ * column's; the id never changes. Functions, also those inside `meta`, call the
+ * latest options through `getOptions`, so they stay current while the
+ * definition is reused.
  */
 export function applyDisplayColumnOptions<TData extends RowData>(
   column: DataTableColumnDef<TData, unknown>,
@@ -57,24 +60,44 @@ export function applyDisplayColumnOptions<TData extends RowData>(
   const overrides = pick(getOptions())
   if (!overrides.some(Boolean)) return column
 
+  // The value with each function in it replaced by one that calls whichever
+  // override has a function at that path now (per-id wins).
+  const live = (value: unknown, path: string[]): unknown => {
+    if (typeof value === "function") {
+      return (...args: unknown[]) => {
+        const latest = pick(getOptions())
+          .map((override) =>
+            path.reduce<unknown>(
+              (at, key) => (at as Record<string, unknown> | undefined)?.[key],
+              override
+            )
+          )
+          .filter((fn) => typeof fn === "function")
+          .pop() as ((...args: unknown[]) => unknown) | undefined
+        return latest?.(...args)
+      }
+    }
+    if (!isPlainObject(value)) return value
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        live(item, [...path, key]),
+      ])
+    )
+  }
+
   const merged: Record<string, unknown> = { ...column }
   for (const override of overrides) {
     if (!override) continue
     for (const [key, value] of Object.entries(override)) {
       if (key === "id") continue
       if (key === "meta") {
-        merged.meta = { ...(merged.meta as object), ...(value as object) }
-      } else if (typeof value === "function") {
-        // Call whichever override supplies this key now (per-id wins).
-        merged[key] = (...args: unknown[]) => {
-          const latest = pick(getOptions())
-            .map((o) => (o as Record<string, unknown> | undefined)?.[key])
-            .filter((fn) => typeof fn === "function")
-            .pop() as ((...args: unknown[]) => unknown) | undefined
-          return latest?.(...args)
+        merged.meta = {
+          ...(merged.meta as object),
+          ...(live(value, ["meta"]) as object),
         }
       } else {
-        merged[key] = value
+        merged[key] = typeof value === "function" ? live(value, [key]) : value
       }
     }
   }

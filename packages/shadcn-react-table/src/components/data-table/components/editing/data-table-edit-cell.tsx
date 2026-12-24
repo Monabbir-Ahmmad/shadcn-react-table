@@ -221,7 +221,19 @@ function RowDraftEditor<TData extends RowData>({
   )
 }
 
-/** Editor with local draft state (cell + table editing). */
+/** What the user typed in a cell and did not see back in the data yet. */
+interface CellDraft {
+  value: unknown
+  /** The cell's value and record when this draft was saved, unset until
+   *  then. */
+  savedOver?: { value: unknown; original: unknown }
+}
+
+/**
+ * Editor with local draft state (cell + table editing). It holds a draft only
+ * for what the user typed: without one it shows the cell's current value, so
+ * a table in table mode, whose editors stay mounted, follows its data.
+ */
 function LocalDraftEditor<TData extends RowData>({
   cell,
   table,
@@ -234,31 +246,50 @@ function LocalDraftEditor<TData extends RowData>({
   const cn = dt(table)
   const { row, column } = cell
   const meta = column.columnDef.meta
-  const [draft, setDraft] = React.useState<unknown>(() => cell.getValue())
-  const error = meta?.validate?.(draft)
+  const cellValue = cell.getValue()
+  const [draft, setDraft] = React.useState<CellDraft | null>(null)
+  // A saved draft stands in for the value until the data answers the save. New
+  // data can answer with the same value (a refused save), or put another
+  // record in this row (the next page, with index ids).
+  if (
+    draft?.savedOver &&
+    (draft.savedOver.original !== row.original ||
+      !Object.is(draft.savedOver.value, cellValue))
+  ) {
+    setDraft(null)
+  }
+  const value = draft ? draft.value : cellValue
+  const error = meta?.validate?.(value)
 
-  const commit = (next: unknown = draft) => {
+  const commit = (next: unknown = value) => {
     if (meta?.validate?.(next)) return
-    if (next !== cell.getValue()) {
+    // `Object.is` for NaN, `===` for a typed "-0" over 0.
+    if (next === cellValue || Object.is(next, cellValue)) {
+      setDraft(null)
+    } else {
+      setDraft({
+        value: next,
+        savedOver: { value: cellValue, original: row.original },
+      })
       cn.onEditingCellSave?.({ row, column, value: next, table })
     }
     if (exitOnCommit) cn.setEditingCell(null)
   }
 
   const cancel = () => {
-    setDraft(cell.getValue())
+    setDraft(null)
     if (exitOnCommit) cn.setEditingCell(null)
   }
 
   return (
     <DataTableEditField
-      value={draft}
+      value={value}
       variant={meta?.editVariant}
       options={getEditSelectOptions(column, table, row)}
       error={error}
       ariaLabel={getColumnLabel(column)}
       autoFocus={exitOnCommit}
-      onChange={setDraft}
+      onChange={(next) => setDraft({ value: next })}
       onCommit={commit}
       onCancel={cancel}
       fieldProps={getSlotProps(

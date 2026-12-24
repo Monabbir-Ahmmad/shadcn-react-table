@@ -58,9 +58,11 @@ const detect = (
     pointerCoordinates: pointer,
   } as Parameters<CollisionDetection>[0]).map((c) => c.id)
 
-const setup = () =>
+const setup = (enableRowOrdering = true) =>
   renderHook(() =>
-    useTableDnd({ dataTable: {} } as unknown as DataTableInstance)
+    useTableDnd({
+      dataTable: { enableRowOrdering },
+    } as unknown as DataTableInstance)
   ).result.current.collisionDetection
 
 describe("useTableDnd collisionDetection", () => {
@@ -76,6 +78,14 @@ describe("useTableDnd collisionDetection", () => {
   it("pointer row drag over the group zone is not captured by it", () => {
     const ids = detect(setup(), "row", rect(45, 45), { x: 50, y: 50 })
     expect(ids[0]).toBe("row-1")
+  })
+
+  it("pointer row drag over no row has no target without row ordering", () => {
+    const at = rect(45, 45)
+    expect(detect(setup(false), "row", at, { x: 50, y: 50 })).toEqual([])
+    expect(detect(setup(false), "row", at, { x: 205, y: 205 })).toEqual([
+      "row-1",
+    ])
   })
 
   it("keyboard column drag can reach the group zone", () => {

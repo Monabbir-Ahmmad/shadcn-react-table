@@ -14,7 +14,10 @@ import { dt } from "../core/internal"
 import { useTableSensors } from "./use-table-sensors"
 import { canDropRowOn, recordRowDrop } from "../helpers/can-drop-row"
 import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
-import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
+import {
+  pointerWithinShownRows,
+  pointerWithinTableBounds,
+} from "../helpers/pointer-within-shown-rows"
 
 /**
  * Sensors + drag-end handler for the single `DndContext` that drives both
@@ -62,6 +65,17 @@ export function useTableDnd<TData extends RowData>(
       args.pointerCoordinates
     ) {
       return pointerWithinShownRows({ ...args, droppableContainers: sameType })
+    }
+    // Rows that cannot be reordered have no closest place to go to.
+    if (
+      activeType === "row" &&
+      !dt(table).enableRowOrdering &&
+      args.pointerCoordinates
+    ) {
+      return pointerWithinTableBounds({
+        ...args,
+        droppableContainers: sameType,
+      })
     }
     return closestCenter({ ...args, droppableContainers: sameType })
   }

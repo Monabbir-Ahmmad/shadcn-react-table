@@ -51,6 +51,9 @@ export async function dragPointer(
     )
     await nextFrame()
   }
+  // dnd-kit drops where it last rendered the drag, so let React draw the last
+  // move first: on a busy machine that takes more than the frame above.
+  await nextFrame()
   document.dispatchEvent(
     new PointerEvent("pointerup", {
       ...base,

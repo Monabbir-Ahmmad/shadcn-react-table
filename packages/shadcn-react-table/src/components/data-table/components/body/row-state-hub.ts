@@ -20,10 +20,13 @@ interface RowEntry {
 export class RowStateHub {
   private rows = new Map<string, RowEntry>()
   private lastSources: readonly unknown[] = []
+  private getSources: () => readonly unknown[]
 
   /** @param getSources The state the rows' values come from: a change
    *  anywhere else (sorting, density…) skips the per-row comparison. */
-  constructor(private getSources: () => readonly unknown[]) {}
+  constructor(getSources: () => readonly unknown[]) {
+    this.getSources = getSources
+  }
 
   register(
     key: string,

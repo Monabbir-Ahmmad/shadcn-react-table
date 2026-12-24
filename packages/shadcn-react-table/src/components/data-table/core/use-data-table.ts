@@ -15,7 +15,6 @@ import {
   type FilterMode,
   type GlobalFilterMode,
 } from "../fns/filter-fns"
-import { columnKey } from "../helpers/column-key"
 import { flattenLeafColumns } from "../helpers/flatten-leaf-columns"
 import { mapPinningUpdater, toCorePinning } from "../helpers/column-pinning"
 import { getColumnLabel } from "../helpers/column-label"
@@ -529,7 +528,7 @@ export function useDataTable<TData extends RowData>(
   const columnsWithCustomCell = React.useMemo(() => {
     const set = new Set<string>()
     for (const def of flattenLeafColumns(columns)) {
-      const key = columnKey(def as { id?: string; accessorKey?: unknown })
+      const key = getColumnDefId(def)
       if (key && "cell" in def && def.cell != null) set.add(key)
     }
     return set
@@ -550,8 +549,9 @@ export function useDataTable<TData extends RowData>(
     // Select modes pin by selection, so they show no pin buttons.
     enableRowPinning:
       enableRowPinning && !rowPinningDisplayMode.startsWith("select"),
-    renderRowActions,
-    renderRowActionMenuItems,
+    // Only whether they are given: the cells read the callbacks themselves, so
+    // inline ones don't rebuild the columns.
+    hasRowActions: !!renderRowActions || !!renderRowActionMenuItems,
     positionActionsColumn,
     enableEditing,
     editDisplayMode,

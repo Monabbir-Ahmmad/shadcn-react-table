@@ -4,6 +4,7 @@ import {
   MODE_FNS,
   SUBSTRING_MODES,
   VALUELESS_MODES,
+  getModeFn,
   isInactive,
 } from "./filter-modes"
 
@@ -227,5 +228,29 @@ describe("date modes treat the boundary as a whole day", () => {
     expect(MODE_FNS.before("2025-01-09T23:59:59", "2025-01-10T00:00:00")).toBe(
       true
     )
+  })
+})
+
+describe("equals / notEquals on date columns compare whole days", () => {
+  const picked = new Date(2025, 0, 10)
+  const cells: [cell: unknown, sameDay: boolean][] = [
+    [new Date(2025, 0, 10), true],
+    [new Date(2025, 0, 10, 23, 59), true],
+    [new Date(2025, 0, 10, 12).toISOString(), true],
+    [new Date(2025, 0, 10, 12).getTime(), true],
+    ["2025-01-10", true],
+    [new Date(2025, 0, 11), false],
+    ["2025-01-09", false],
+    [null, false],
+    ["not a date", false],
+  ]
+
+  it.each(["date", "date-range"])("%s", (variant) => {
+    const equals = getModeFn("equals", variant)!
+    const notEquals = getModeFn("notEquals", variant)!
+    for (const [cell, sameDay] of cells) {
+      expect(equals(cell, picked), String(cell)).toBe(sameDay)
+      expect(notEquals(cell, picked), String(cell)).toBe(!sameDay)
+    }
   })
 })

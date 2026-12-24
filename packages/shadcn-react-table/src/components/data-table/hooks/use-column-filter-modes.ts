@@ -9,7 +9,7 @@ import {
   type CustomFilterFns,
   type FilterMode,
 } from "../fns/filter-fns"
-import { columnKey } from "../helpers/column-key"
+import { getColumnDefId } from "../helpers/first-data-column"
 import { flattenLeafColumns } from "../helpers/flatten-leaf-columns"
 import type { DataTableColumnDef, DataTableFilterFn } from "../core/table-types"
 
@@ -42,7 +42,7 @@ export function useColumnFilterModes<TData extends RowData>(
     const defaultModes: Record<string, FilterMode> = {}
     const variants: Record<string, string> = {}
     for (const def of flattenLeafColumns(columns)) {
-      const key = columnKey(def as { id?: string; accessorKey?: unknown })
+      const key = getColumnDefId(def)
       if (!key) continue
       const meta = def.meta
       const variant = meta?.filterVariant ?? "text"

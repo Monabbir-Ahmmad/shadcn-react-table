@@ -7,7 +7,6 @@ import {
   AutocompleteFilterField,
   CheckboxFilterField,
   DateFilterField,
-  DateRangeFilterField,
   DateTimeFilterField,
   MultiSelectFilterField,
   NumberFilterField,
@@ -85,10 +84,11 @@ function FilterField<TData extends RowData, TValue>({
       return <NumberFilterField column={column} table={table} />
     case "range-slider":
       return <RangeSliderFilterField column={column} table={table} />
+    // Both go by the mode: `betweenDates`, the default of a date range, shows
+    // the range picker.
     case "date":
-      return <DateFilterField column={column} table={table} />
     case "date-range":
-      return <DateRangeFilterField column={column} table={table} />
+      return <DateFilterField column={column} table={table} />
     case "datetime":
     case "datetime-range":
       return (

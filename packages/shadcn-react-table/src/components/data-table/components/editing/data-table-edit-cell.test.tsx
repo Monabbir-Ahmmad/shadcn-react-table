@@ -174,3 +174,88 @@ describe("click-to-edit alignment", () => {
     expect(button.className).not.toContain("text-start")
   })
 })
+
+describe("table mode text editor", () => {
+  const withName = (name: string) => [
+    { ...people[0]!, name },
+    ...people.slice(1),
+  ]
+  const field = (value: string) => screen.getByDisplayValue(value)
+
+  function mountTable() {
+    const save = vi.fn()
+    const ui = (data: Person[]) => (
+      <Harness
+        data={data}
+        enableEditing
+        editDisplayMode="table"
+        onEditingCellSave={save}
+      />
+    )
+    const { rerender } = render(ui(people))
+    return {
+      saved: () => save.mock.calls.map(([args]) => args.value as unknown),
+      refresh: (data: Person[]) => rerender(ui(data)),
+    }
+  }
+
+  it("shows refreshed data, and leaving the field saves nothing", () => {
+    const { saved, refresh } = mountTable()
+    refresh(withName("Maya"))
+    fireEvent.focus(field("Maya"))
+    fireEvent.blur(field("Maya"))
+    expect(saved()).toEqual([])
+  })
+
+  it("keeps what the user is typing when the data refreshes", () => {
+    const { saved, refresh } = mountTable()
+    fireEvent.change(field("Mason"), { target: { value: "Mas" } })
+    refresh(withName("Maya"))
+    fireEvent.blur(field("Mas"))
+    expect(saved()).toEqual(["Mas"])
+  })
+
+  it("shows the saved text until the data changes, then the data", () => {
+    const { saved, refresh } = mountTable()
+    fireEvent.change(field("Mason"), { target: { value: "maya!" } })
+    fireEvent.keyDown(field("maya!"), { key: "Enter" })
+    expect(saved()).toEqual(["maya!"])
+    expect(field("maya!")).toBeTruthy()
+    // The server cleaned the value up.
+    refresh(withName("Maya"))
+    expect(field("Maya")).toBeTruthy()
+    // Back to the first value: the old draft does not return.
+    refresh(people)
+    fireEvent.blur(field("Mason"))
+    expect(saved()).toEqual(["maya!"])
+  })
+
+  it("forgets an edit that was typed back to the value", () => {
+    const { saved, refresh } = mountTable()
+    fireEvent.change(field("Mason"), { target: { value: "Maso" } })
+    fireEvent.change(field("Maso"), { target: { value: "Mason" } })
+    fireEvent.blur(field("Mason"))
+    refresh(withName("Maya"))
+    fireEvent.blur(field("Maya"))
+    expect(saved()).toEqual([])
+  })
+
+  it("goes back to the current data on Escape", () => {
+    const { saved, refresh } = mountTable()
+    fireEvent.change(field("Mason"), { target: { value: "Mas" } })
+    refresh(withName("Maya"))
+    fireEvent.keyDown(field("Mas"), { key: "Escape" })
+    fireEvent.blur(field("Maya"))
+    expect(saved()).toEqual([])
+  })
+
+  it("drops a saved text when new data holds the old value again", () => {
+    const { saved, refresh } = mountTable()
+    fireEvent.change(field("Mason"), { target: { value: "Maya" } })
+    fireEvent.keyDown(field("Maya"), { key: "Enter" })
+    // The save was refused, and the refetch says so.
+    refresh(withName("Mason"))
+    fireEvent.blur(field("Mason"))
+    expect(saved()).toEqual(["Maya"])
+  })
+})

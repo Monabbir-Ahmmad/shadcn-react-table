@@ -97,6 +97,12 @@ writeFileSync(
         strict: true,
         noEmit: true,
         skipLibCheck: true,
+        // The stricter flags of the Vite templates (create-vite's and shadcn's).
+        erasableSyntaxOnly: true,
+        verbatimModuleSyntax: true,
+        noUnusedLocals: true,
+        noUnusedParameters: true,
+        noFallthroughCasesInSwitch: true,
         jsx: "preserve",
         module: "ESNext",
         moduleResolution: "Bundler",

@@ -4,7 +4,6 @@ import {
   DndContext,
   DragOverlay,
   closestCenter,
-  pointerWithin,
   useDroppable,
   type Announcements,
   type CollisionDetection,
@@ -17,7 +16,10 @@ import * as React from "react"
 
 import { toCallerTable } from "../helpers/stable-instance"
 import { useTableSensors } from "../hooks/use-table-sensors"
-import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
+import {
+  pointerWithinShownRows,
+  pointerWithinTableBounds,
+} from "../helpers/pointer-within-shown-rows"
 import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { NON_DATA_COLUMN_IDS } from "./constants"
 import { dt } from "./internal"
@@ -172,11 +174,13 @@ export function DataTableDndProvider({
         data.type === "row" || data.type === "zone" || data.type === "table"
       )
     })
-    // In row mode, a row hidden under the sticky header or the pinned rows
-    // is not a drop target. Handle mode does not check this: its rows slide
-    // while they are sorted.
+    // A row scrolled out of its table is not a drop target. In row mode,
+    // neither is one hidden under the sticky header or the pinned rows. Handle
+    // mode does not check that: its rows slide while they are sorted.
     const isRowMode = !!entry && usesRowDragMode(entry.table)
-    const hits = (isRowMode ? pointerWithinShownRows : pointerWithin)({
+    const hits = (
+      isRowMode ? pointerWithinShownRows : pointerWithinTableBounds
+    )({
       ...args,
       droppableContainers: rowTargets,
     })
@@ -189,13 +193,26 @@ export function DataTableDndProvider({
           rank(dataOf(byId.get(a.id)).type) - rank(dataOf(byId.get(b.id)).type)
       )
     }
-    // In row mode, a drop with the pointer lands only on the row under the
-    // pointer, not on the closest row. The keyboard has no pointer, so it
-    // still moves from one row to the next.
-    if (isRowMode && args.pointerCoordinates) return []
+    // The keyboard has no pointer: it moves to the closest row or zone.
+    if (!args.pointerCoordinates) {
+      return closestCenter({
+        ...args,
+        droppableContainers: rowTargets.filter(
+          (c) => dataOf(c).type !== "table"
+        ),
+      })
+    }
+    // A pointer over no target drops the row nowhere, so letting go beside a
+    // zone or another table is safe. Only a handle that reorders its own
+    // table still snaps to the closest of its rows; in row mode a drop lands
+    // on the row under the pointer alone.
+    if (isRowMode || !entry || !dt(entry.table).enableRowOrdering) return []
     return closestCenter({
       ...args,
-      droppableContainers: rowTargets.filter((c) => dataOf(c).type !== "table"),
+      droppableContainers: rowTargets.filter((c) => {
+        const data = dataOf(c)
+        return data.type === "row" && data.tableKey === source.tableKey
+      }),
     })
   }
 

@@ -13,7 +13,7 @@ import { createRowActionsColumn } from "../injected-columns/data-table-row-actio
 import { createSelectionColumn } from "../injected-columns/selection-column"
 import type { DataTableIcons } from "../core/icons"
 import type { DataTableLocalization } from "../core/localization"
-import type { EditDisplayMode, UseDataTableOptions } from "../core/types"
+import type { EditDisplayMode } from "../core/types"
 import type { DataTableColumnDef } from "../core/table-types"
 import {
   applyDisplayColumnOptions,
@@ -34,8 +34,9 @@ interface UseResolvedColumnsParams<TData extends RowData> {
   enableRowNumbers: boolean
   rowNumberMode: "static" | "original"
   enableRowPinning: boolean
-  renderRowActions: UseDataTableOptions<TData>["renderRowActions"]
-  renderRowActionMenuItems: UseDataTableOptions<TData>["renderRowActionMenuItems"]
+  /** Whether the table has its own row actions (`renderRowActions` or
+   *  `renderRowActionMenuItems`). */
+  hasRowActions: boolean
   positionActionsColumn: "first" | "last"
   enableEditing: boolean
   editDisplayMode: EditDisplayMode
@@ -63,8 +64,7 @@ export function useResolvedColumns<TData extends RowData>({
   enableRowNumbers,
   rowNumberMode,
   enableRowPinning,
-  renderRowActions,
-  renderRowActionMenuItems,
+  hasRowActions,
   positionActionsColumn,
   enableEditing,
   editDisplayMode,
@@ -116,8 +116,7 @@ export function useResolvedColumns<TData extends RowData>({
       leading.push(createRowPinColumn<TData>(localization, icons))
     }
     const showRowActions =
-      !!renderRowActions ||
-      !!renderRowActionMenuItems ||
+      hasRowActions ||
       (enableEditing &&
         (editDisplayMode === "row" || editDisplayMode === "modal"))
     if (showRowActions) {
@@ -143,8 +142,7 @@ export function useResolvedColumns<TData extends RowData>({
     enableRowNumbers,
     rowNumberMode,
     enableRowPinning,
-    renderRowActions,
-    renderRowActionMenuItems,
+    hasRowActions,
     positionActionsColumn,
     enableEditing,
     editDisplayMode,

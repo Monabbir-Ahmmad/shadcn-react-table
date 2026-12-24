@@ -16,6 +16,10 @@ import { stopPropagation } from "../../helpers/stop-propagation"
 import { mergeProps } from "../../helpers/slot-props"
 import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
 
+/** The number in a number input's text, "" when it is empty. */
+const toNumber = (text: string): number | "" =>
+  text === "" ? "" : Number(text)
+
 /**
  * A controlled inline edit field (text / number / select). The parent owns the
  * draft value; this renders the input, surfaces validation errors, and wires
@@ -55,6 +59,17 @@ export function DataTableEditField({
   id?: string
   autoFocus?: boolean
 }) {
+  // The draft of a number is a number, which cannot tell "1.0" from "1": the
+  // text is kept while it is typed, so that the next digit lands after it. It
+  // is shown for as long as it stands for the parent's value.
+  const [typed, setTyped] = React.useState<string | null>(null)
+  const text =
+    typed !== null && Object.is(toNumber(typed), value)
+      ? typed
+      : value == null
+        ? ""
+        : String(value)
+
   if (variant === "select") {
     return (
       <div
@@ -119,18 +134,15 @@ export function DataTableEditField({
             autoFocus,
             type: variant === "number" ? "number" : "text",
             inputMode: variant === "number" ? "decimal" : undefined,
-            value: value == null ? "" : String(value),
+            value: variant === "number" ? text : String(value ?? ""),
             id,
             "aria-label": ariaLabel,
             "aria-invalid": !!error,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-              onChange(
-                variant === "number"
-                  ? e.target.value === ""
-                    ? ""
-                    : Number(e.target.value)
-                  : e.target.value
-              ),
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+              if (variant !== "number") return onChange(e.target.value)
+              setTyped(e.target.value)
+              onChange(toNumber(e.target.value))
+            },
             onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
               if (e.key === "Enter") {
                 e.preventDefault()
@@ -141,7 +153,10 @@ export function DataTableEditField({
                 onCancel?.()
               }
             },
-            onBlur: () => onCommit?.(),
+            onBlur: () => {
+              setTyped(null)
+              onCommit?.()
+            },
           } as React.ComponentProps<"input">,
           fieldProps
         )}

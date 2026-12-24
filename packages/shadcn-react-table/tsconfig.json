@@ -6,6 +6,9 @@
     // relative imports that Turbopack/webpack resolve to .ts/.tsx.
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    // Consumers compile this source with their own tsconfig, and the Vite
+    // templates turn this on.
+    "erasableSyntaxOnly": true,
     "paths": {
       "@monabbir/shadcn-react-table/*": ["./src/*"]
     }

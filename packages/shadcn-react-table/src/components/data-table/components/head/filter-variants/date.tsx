@@ -11,7 +11,7 @@ import {
 } from "@workspace/ui/components/popover"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { VALUELESS_MODES } from "../../../fns/filter-fns"
+import { getModeFn, isInactive, VALUELESS_MODES } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
 import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
 import { parseDate } from "../../../helpers/parse-date"
@@ -44,12 +44,22 @@ export function DateFilterField<TData extends RowData, TValue>({
     )
   }
 
-  // The `betweenDates` mode (and the date-range variant) selects a range.
-  if (mode === "betweenDates") {
+  // The `betweenDates` mode selects a range. So does a date-range column whose
+  // rows are filtered by a function of the consumer (a custom mode, or the
+  // column's own `filterFn`), which expects a range.
+  const { filterFn, meta } = column.columnDef
+  const isCustomFn =
+    !getModeFn(mode) || filterFn !== table.options.defaultColumn?.filterFn
+  if (
+    mode === "betweenDates" ||
+    (meta?.filterVariant === "date-range" && isCustomFn)
+  ) {
     return <DateRangeFilterField column={column} table={table} />
   }
 
-  const value = column.getFilterValue() as Date | undefined
+  // Stored state brings a date back as a string.
+  const filterValue = column.getFilterValue()
+  const value = parseDate(filterValue) ?? undefined
   const shown = value
     ? formatDate(value, localization.language)
     : localization.pickDate
@@ -57,7 +67,11 @@ export function DateFilterField<TData extends RowData, TValue>({
     <FilterInputGroup
       column={column}
       table={table}
-      onClear={value ? () => column.setFilterValue(undefined) : undefined}
+      onClear={
+        isInactive(filterValue)
+          ? undefined
+          : () => column.setFilterValue(undefined)
+      }
     >
       <Popover>
         <PopoverTrigger asChild>
@@ -84,7 +98,7 @@ export function DateFilterField<TData extends RowData, TValue>({
             mode="single"
             selected={value}
             // Open on the picked date's month, not today's.
-            defaultMonth={parseDate(value) ?? undefined}
+            defaultMonth={value}
             onSelect={(date) => column.setFilterValue(date ?? undefined)}
             autoFocus
             formatters={calendarFormatters(localization.language)}

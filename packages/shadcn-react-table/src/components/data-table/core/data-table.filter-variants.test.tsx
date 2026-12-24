@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { DataTable } from "./data-table"
 import type { DataTableColumnDef } from "./table-types"
-import type { UseDataTableOptions } from "./types"
+import type { DataTableInstance, UseDataTableOptions } from "./types"
 import { useDataTable } from "./use-data-table"
 
 // Vitest globals are off, so Testing Library does not auto-unmount.
@@ -258,5 +258,113 @@ describe("filter input groups", () => {
     })
     const trigger = screen.getByRole("button", { name: "Change filter mode" })
     expect(group(trigger)).toBeNull()
+  })
+})
+
+describe("date filters", () => {
+  let table!: DataTableInstance<Shift>
+  const onTable = (instance: DataTableInstance<Shift>) => {
+    table = instance
+  }
+  function DateHarness(options: Options) {
+    const instance = useDataTable<Shift>({
+      columns: column("start", { filterVariant: "date-range" }),
+      data: shifts,
+      getRowId: (row) => row.id,
+      ...options,
+    })
+    onTable(instance)
+    return <DataTable table={instance} />
+  }
+
+  const pickDay = (day: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /^filter by when/i }))
+    fireEvent.click(
+      Array.from(document.querySelectorAll("button[data-day]")).find(
+        (button) => button.textContent === day
+      )!
+    )
+  }
+
+  it("keeps the rows of the picked day in the default mode", () => {
+    mount({
+      columns: column("start", { filterVariant: "date" }),
+      initialState: {
+        columnFilters: [{ id: "start", value: new Date(2025, 0, 10) }],
+      },
+    })
+    expect(names()).toEqual(["Early", "Day", "Late"])
+  })
+
+  it.each(["empty", "notEmpty"])(
+    "a date-range column switches to %s and back",
+    (mode) => {
+      render(<DateHarness initialState={{ showColumnFilters: true }} />)
+      act(() => table.setColumnFilterMode("start", mode))
+      expect(names()).toEqual(
+        mode === "empty"
+          ? ["No results found"]
+          : ["Early", "Day", "Late", "Next"]
+      )
+      act(() => table.setColumnFilterMode("start", "betweenDates"))
+      expect(names()).toHaveLength(4)
+    }
+  )
+
+  it("a date-range column picks one day in the single-date modes", () => {
+    render(<DateHarness initialState={{ showColumnFilters: true }} />)
+    act(() => table.setColumnFilterMode("start", "before"))
+    pickDay("15")
+    expect(table.getState().columnFilters[0]!.value).toBeInstanceOf(Date)
+  })
+
+  it("a date-range column gives the consumer's own function a range", () => {
+    const inRange = vi.fn(() => true)
+    const { unmount } = render(
+      <DateHarness
+        columns={column("start", {
+          filterVariant: "date-range",
+          filterMode: "inRange",
+        })}
+        filterFns={{ inRange }}
+        initialState={{ showColumnFilters: true }}
+      />
+    )
+    pickDay("15")
+    expect(table.getState().columnFilters[0]!.value).toBeInstanceOf(Array)
+    unmount()
+
+    // The column's own `filterFn`, whatever the mode menu says.
+    const [name, start] = column("start", { filterVariant: "date-range" })
+    render(
+      <DateHarness
+        columns={[name!, { ...start!, filterFn: inRange }]}
+        initialState={{ showColumnFilters: true }}
+      />
+    )
+    act(() => table.setColumnFilterMode("start", "before"))
+    pickDay("15")
+    expect(table.getState().columnFilters[0]!.value).toBeInstanceOf(Array)
+  })
+
+  // A mode and its value can reach the field in separate renders when the
+  // consumer controls them, and stored state brings dates back as strings.
+  it.each([
+    ["date-range", "betweenDates", "empty"],
+    ["date-range", "betweenDates", ["2025-01-10", "2025-01-10"]],
+    ["date", "equals", "empty"],
+    ["date", "equals", "2025-01-10"],
+  ] as const)("%s in %s mode renders the value %j", (variant, mode, value) => {
+    mount({
+      columns: column("start", { filterVariant: variant }),
+      initialState: {
+        showColumnFilters: true,
+        columnFilterModes: { start: mode },
+        columnFilters: [{ id: "start", value }],
+      },
+    })
+    expect(
+      screen.getByRole("button", { name: /^filter by when/i }).textContent
+    ).toMatch(value === "empty" ? /pick/i : /jan 10, 2025/i)
   })
 })

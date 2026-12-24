@@ -136,6 +136,12 @@ function toMinutesOfDay(value: unknown): number | null {
   return date ? date.getHours() * 60 + date.getMinutes() : null
 }
 
+/** The calendar day of a date (its local midnight, in ms), or null. */
+function toDay(value: unknown): number | null {
+  const date = toDate(value)
+  return date ? startOfDay(date).getTime() : null
+}
+
 /** A date-time to the minute (epoch minutes), or null. */
 function toMinute(value: unknown): number | null {
   const date = toDate(value)
@@ -180,14 +186,17 @@ function comparedModes(
   }
 }
 
+const DATE_MODE_FNS = comparedModes(toDay)
 const DATETIME_MODE_FNS = comparedModes(toMinute)
 const TIME_MODE_FNS = comparedModes(toMinutesOfDay)
 
-/** Variants whose values compare differently from the mode's default: date
- *  modes on date-times compare to the minute, on times by time of day. */
+/** Variants whose values compare differently from the mode's default: dates
+ *  compare by day, date-times to the minute, times by time of day. */
 export const VARIANT_MODE_FNS: Readonly<
   Record<string, Partial<Record<BuiltInFilterMode, ModeFn>>>
 > = {
+  date: DATE_MODE_FNS,
+  "date-range": DATE_MODE_FNS,
   datetime: DATETIME_MODE_FNS,
   "datetime-range": DATETIME_MODE_FNS,
   time: TIME_MODE_FNS,

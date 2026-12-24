@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -121,7 +122,10 @@ export function DataTableFacetFilter<TData extends RowData>({
         align="start"
         className="max-h-80 w-60 overflow-y-auto"
       >
-        <DropdownMenuLabel>{menuLabel ?? label}</DropdownMenuLabel>
+        {/* Base UI's GroupLabel requires a Group ancestor. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{menuLabel ?? label}</DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {multiple ? (
           options.map((o) => (

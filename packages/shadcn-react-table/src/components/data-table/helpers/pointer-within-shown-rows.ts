@@ -4,6 +4,9 @@ import {
   type DroppableContainer,
 } from "@dnd-kit/core"
 
+/** The scroll container of a table. */
+const SURFACE = '[data-slot="data-table-surface"]'
+
 /**
  * dnd-kit's `pointerWithin`, without the rows that are under the pointer but
  * hidden there: a row scrolled under the sticky header, the footer or the
@@ -42,5 +45,37 @@ export const pointerWithinShownRows: CollisionDetection = (args) => {
     if (!node) return false
     const shown = shownCell(node)
     return shown === null || (!!shown && node.contains(shown))
+  })
+}
+
+/**
+ * dnd-kit's `pointerWithin`, without the rows of a scrolling table that are
+ * scrolled past its edge: they keep their place on the page, over what is
+ * drawn there. Unlike `pointerWithinShownRows` it does not look at what covers
+ * a row inside the table, so it also works while the rows slide.
+ */
+export const pointerWithinTableBounds: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  const point = args.pointerCoordinates
+  if (!point) return hits
+  return hits.filter((hit) => {
+    const container = hit.data?.droppableContainer as
+      DroppableContainer | undefined
+    if (container?.data.current?.type !== "row") return true
+    // A table can sit in a detail panel of another one: each clips the row.
+    let surface = container.node.current?.closest(SURFACE)
+    while (surface) {
+      const box = surface.getBoundingClientRect()
+      if (
+        point.x < box.left ||
+        point.x > box.right ||
+        point.y < box.top ||
+        point.y > box.bottom
+      ) {
+        return false
+      }
+      surface = surface.parentElement?.closest(SURFACE)
+    }
+    return true
   })
 }
