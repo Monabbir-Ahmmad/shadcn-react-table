@@ -19,7 +19,11 @@ import type {
 import type { DataTableColumn } from "../../../core/table-types"
 import { getModeFn, type FilterMode } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
-import { setFieldFilterValue } from "../../../helpers/effective-filter-mode"
+import {
+  getEffectiveMode,
+  setFieldFilterValue,
+} from "../../../helpers/effective-filter-mode"
+import { isModeFilterFn } from "../../../hooks/use-column-filter-modes"
 import {
   MANUAL_FILTER_DELAY,
   useFilterDraft,
@@ -202,18 +206,14 @@ export function ValuelessLabel<TData extends RowData, TValue>({
 
 /**
  * Whether a function of the consumer filters the column's rows (a custom mode,
- * or the column's own `filterFn`). A range variant gives it a range, whatever
+ * or a `filterFn` on the column or in `defaultColumn`). A range variant gives it a range, whatever
  * the mode.
  */
 export function usesCustomFilterFn<TData extends RowData, TValue>(
   column: DataTableColumn<TData, TValue>,
-  table: DataTableInstance<TData>,
   mode: FilterMode
 ): boolean {
-  return (
-    !getModeFn(mode) ||
-    column.columnDef.filterFn !== table.options.defaultColumn?.filterFn
-  )
+  return !getModeFn(mode) || !isModeFilterFn(column.columnDef.filterFn)
 }
 
 /**
@@ -261,19 +261,36 @@ export function useColumnFilterDraft<
 >({
   column,
   table,
-  value,
+  fromFilterValue,
   toFilterValue,
   mode,
 }: FilterFieldProps<TData, TValue> & {
-  value: T
+  /** The text for a filter value; undefined is no filter. */
+  fromFilterValue: (filterValue: unknown) => T
   /** The filter value for the text; undefined for no filter. */
   toFilterValue: (value: T) => unknown
   /** The column's filter mode: changing it drops the draft. */
   mode: FilterMode
 }) {
   return useFilterDraft<T>({
-    value,
-    commit: (next) => setFieldFilterValue(column, table, toFilterValue(next)),
+    table,
+    value: fromFilterValue(column.getFilterValue()),
+    read: ({ columnFilters }) =>
+      fromFilterValue(columnFilters.find(({ id }) => id === column.id)?.value),
+    write: (state, next) => {
+      const value = toFilterValue(next)
+      const others = state.columnFilters.filter(({ id }) => id !== column.id)
+      return {
+        ...state,
+        columnFilters:
+          value === undefined ? others : [...others, { id: column.id, value }],
+      }
+    },
+    commit: (next) => {
+      // A mode chosen as the field unmounts has not dropped the draft yet.
+      if (getEffectiveMode(column, table) !== mode) return
+      setFieldFilterValue(column, table, toFilterValue(next))
+    },
     delay: table.options.manualFiltering ? MANUAL_FILTER_DELAY : undefined,
     resetKey: mode,
   })
@@ -301,7 +318,7 @@ export function ClearableInput<TData extends RowData, TValue>({
     column,
     table,
     mode,
-    value: (column.getFilterValue() ?? "") as string | number,
+    fromFilterValue: (value) => (value ?? "") as string | number,
     toFilterValue: (next) => next || undefined,
   })
   return (

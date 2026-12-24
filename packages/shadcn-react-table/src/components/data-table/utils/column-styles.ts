@@ -2,7 +2,11 @@ import type { RowData } from "@tanstack/react-table"
 import type { CSSProperties } from "react"
 
 import type { DataTableInstance } from "../core/types"
-import type { DataTableColumn, DataTableCoreTable } from "../core/table-types"
+import type {
+  DataTableColumn,
+  DataTableCoreTable,
+  DataTableHeader,
+} from "../core/table-types"
 import {
   getPinOffset,
   getPinSide,
@@ -33,7 +37,24 @@ function layoutOf(table: unknown) {
 }
 
 /**
- * Sticky positioning for a pinned column. Offsets come from TanStack
+ * The leaf columns that a header or footer cell takes its pinning from: it
+ * sticks where the outermost one does, and ends at the innermost one. Read from
+ * the cell's own leaves, not from its column: a group with only some of its
+ * columns pinned has a cell for those and another for the rest, which scrolls.
+ */
+export function getHeaderPinColumns<TData extends RowData, TValue>(
+  header: DataTableHeader<TData, TValue>
+) {
+  const leaves = header
+    .getLeafHeaders()
+    .filter((leaf) => leaf.subHeaders.length === 0)
+    .map((leaf) => leaf.column as DataTableColumn<TData, unknown>)
+  if (getPinSide(leaves[0]!) === "right") leaves.reverse()
+  return { pinColumn: leaves[0]!, edgeColumn: leaves.at(-1)! }
+}
+
+/**
+ * Sticky positioning for a pinned leaf column. Offsets come from TanStack
  * (`getStart`/`getAfter`) so multiple pinned columns stack correctly. In
  * `layoutMode: "grid"` the pinned columns between this one and its edge may
  * have grown past their size: their extra width comes from
@@ -221,7 +242,12 @@ export function getColumnGrowVars<TData extends RowData>(
   if (shares.size === 0) return vars
 
   // How much the pinned columns before each one (from its edge) have grown.
-  const pinGrow = sumPinnedBefore(table, (id) => shares.get(id) ?? 0)
+  for (const [id, offset] of sumPinnedBefore(
+    table,
+    (leaf) => shares.get(leaf) ?? 0
+  )) {
+    if (offset > 0) vars[`--col-${cssVarId(id)}-pin-grow`] = `${offset}`
+  }
 
   let total = 0
   for (const share of shares.values()) total += share
@@ -234,8 +260,6 @@ export function getColumnGrowVars<TData extends RowData>(
     const own = column.getLeafColumns()
     const grow = own.reduce((sum, leaf) => sum + (shares.get(leaf.id) ?? 0), 0)
     if (grow > 0) vars[getColumnGrowVar(column.id)] = `${grow}`
-    const offset = pinnedBefore(column, pinGrow)
-    if (offset > 0) vars[`--col-${cssVarId(column.id)}-pin-grow`] = `${offset}`
   }
   return vars
 }
@@ -260,19 +284,6 @@ function sumPinnedBefore<TData extends RowData>(
   return sums
 }
 
-/** A column's sum from {@link sumPinnedBefore}. A group sticks where its
- *  outermost leaf does: the least of its leaves. */
-function pinnedBefore<TData extends RowData>(
-  column: DataTableColumn<TData, unknown>,
-  sums: ReadonlyMap<string, number>
-): number {
-  const before = column.getLeafColumns().flatMap((leaf) => {
-    const value = sums.get(leaf.id)
-    return value == null ? [] : [value]
-  })
-  return before.length ? Math.min(...before) : 0
-}
-
 /** A pinned column's measured sticky offset, as written on the surface. */
 function getPinOffsetVar(columnId: string): string {
   return `--col-${cssVarId(columnId)}-pin-offset`
@@ -292,9 +303,8 @@ export function getPinOffsetVars<TData extends RowData>(
     table,
     (id) => widths.get(id) ?? table.getColumn(id)?.getSize() ?? 0
   )
-  for (const { column } of table.getFlatHeaders()) {
-    const offset = pinnedBefore(column, offsets)
-    if (offset > 0) vars[getPinOffsetVar(column.id)] = `${offset}px`
+  for (const [id, offset] of offsets) {
+    if (offset > 0) vars[getPinOffsetVar(id)] = `${offset}px`
   }
   return vars
 }

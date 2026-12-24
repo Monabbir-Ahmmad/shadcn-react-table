@@ -132,12 +132,13 @@ function renderRowElement<TData extends RowData>(
  */
 export function DataTableBodyRow<TData extends RowData>({
   row,
+  isExpanded,
   draggable,
   canDrag = true,
   dragFromRow = false,
   canDropOn,
   ...rowProps
-}: RowElementProps & RowDragProps<TData>) {
+}: RowElementProps & RowDragProps<TData> & { isExpanded: boolean }) {
   const tableKey = React.useContext(DndKeyContext)
   const table = row.table as unknown as DataTableInstance<TData>
   const {
@@ -162,7 +163,10 @@ export function DataTableBodyRow<TData extends RowData>({
   const isEditing = editingCell?.rowId === row.id || editingRowId === row.id
   if (isSortable && !sortable && !isEditing) setSortable(true)
 
-  if (!sortable) return <PlainBodyRow row={row} rowProps={rowProps} />
+  if (!sortable)
+    return (
+      <PlainBodyRow row={row} isExpanded={isExpanded} rowProps={rowProps} />
+    )
   return (
     <SortableBodyRow
       row={row}
@@ -178,13 +182,16 @@ export function DataTableBodyRow<TData extends RowData>({
 /** A row that takes no part in dragging. */
 function PlainBodyRow<TData extends RowData>({
   row,
+  isExpanded,
   rowProps,
-}: Pick<RowDragProps<TData>, "row"> & { rowProps: RowElementProps }) {
+}: Pick<RowDragProps<TData>, "row"> & {
+  isExpanded: boolean
+  rowProps: RowElementProps
+}) {
   // The tint of an expanded row comes and goes at once with what the row
   // opens, also in a table without animations; the other tints fade. A
   // sortable row gets the same from dnd-kit, which stops the transitions of
   // a row while the list around it changes.
-  const isExpanded = row.getIsExpanded()
   const wasExpanded = React.useRef(isExpanded)
   React.useLayoutEffect(() => {
     wasExpanded.current = isExpanded

@@ -53,7 +53,7 @@ export function DateFilterField<TData extends RowData, TValue>({
   if (
     mode === "betweenDates" ||
     (column.columnDef.meta?.filterVariant === "date-range" &&
-      usesCustomFilterFn(column, table, mode))
+      usesCustomFilterFn(column, mode))
   ) {
     return <DateRangeFilterField column={column} table={table} />
   }

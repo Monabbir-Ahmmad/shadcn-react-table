@@ -1,3 +1,4 @@
+import { functionalUpdate } from "@tanstack/react-table"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
@@ -160,6 +161,46 @@ describe("global filter input", () => {
 
       act(() => vi.advanceTimersByTime(200)) // "Ma" is committed and lands
       expect(input().value).toBe("Ma")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("clears with a reset made before the state has caught up", () => {
+    vi.useFakeTimers()
+    try {
+      let instance!: DataTableInstance<Person>
+      // A router: of changes that follow each other closely only the last one
+      // is stored.
+      function Merging() {
+        const [globalFilter, setGlobalFilter] = React.useState("")
+        const pending = React.useRef<ReturnType<typeof setTimeout>>(undefined)
+        return (
+          <Harness
+            state={{ globalFilter }}
+            onGlobalFilterChange={(updater) => {
+              const next = functionalUpdate(updater, globalFilter)
+              clearTimeout(pending.current)
+              pending.current = setTimeout(
+                () => setGlobalFilter(next ?? ""),
+                50
+              )
+            }}
+            onTable={(table) => (instance = table)}
+          />
+        )
+      }
+      render(<Merging />)
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Search" }))
+      })
+      const input = () => screen.getByRole("textbox") as HTMLInputElement
+      fireEvent.change(input(), { target: { value: "Ma" } })
+      act(() => vi.advanceTimersByTime(10))
+      act(() => instance.resetGlobalFilter())
+      act(() => vi.advanceTimersByTime(200))
+      expect(input().value).toBe("")
+      expect(instance.getRowModel().rows).toHaveLength(people.length)
     } finally {
       vi.useRealTimers()
     }

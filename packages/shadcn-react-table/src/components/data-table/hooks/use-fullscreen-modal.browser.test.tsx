@@ -3,6 +3,18 @@ import * as React from "react"
 import { userEvent } from "vitest/browser"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { Button } from "@workspace/ui/components/button"
+import {
+  Command,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@workspace/ui/components/command"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -234,6 +246,149 @@ describe("full screen: Escape", () => {
     await press("{Escape}")
     expect(inner.getState().isFullscreen).toBe(false)
     expect(isFullscreen()).toBe(true)
+  })
+})
+
+describe("full screen: a command list in the table", () => {
+  it("does not keep Escape", async () => {
+    await openFromPage({
+      renderBottomToolbarCustomActions: () => (
+        <Command>
+          <CommandInput placeholder="Find" />
+          <CommandList>
+            <CommandItem>First</CommandItem>
+          </CommandList>
+        </Command>
+      ),
+    })
+    // Its own field does, as any field.
+    screen.getByPlaceholderText("Find").focus()
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(true)
+    button("Show filters").focus()
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
+  })
+})
+
+describe("full screen: a modal over the table", () => {
+  /** An app's dialog whose button turns itself off, which drops the focus. */
+  function DeleteDialog() {
+    const [isPending, setIsPending] = React.useState(false)
+    const [open, setOpen] = React.useState(true)
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>Delete?</DialogTitle>
+          <Button disabled={isPending} onClick={() => setIsPending(true)}>
+            Delete
+          </Button>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  /** The same by hand, as other libraries do it: Escape closes it from a
+   *  listener on the page that leaves the event as it is. */
+  function OwnDeleteDialog() {
+    const [isPending, setIsPending] = React.useState(false)
+    const [open, setOpen] = React.useState(true)
+    React.useEffect(() => {
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") setOpen(false)
+      }
+      document.addEventListener("keydown", onKeyDown, true)
+      return () => document.removeEventListener("keydown", onKeyDown, true)
+    }, [])
+    if (!open) return null
+    return (
+      <>
+        <div style={{ position: "fixed", inset: 0, zIndex: 50 }} />
+        <div
+          role="dialog"
+          style={{ position: "fixed", inset: "40%", zIndex: 50 }}
+        >
+          <button disabled={isPending} onClick={() => setIsPending(true)}>
+            Delete
+          </button>
+          <button>Close</button>
+        </div>
+      </>
+    )
+  }
+
+  const dialogs = [
+    ["shadcn", DeleteDialog],
+    ["another", OwnDeleteDialog],
+  ] as const
+
+  async function openDialog(AppDialog: () => React.ReactNode) {
+    render(
+      <>
+        <Table initialState={{ isFullscreen: true }} />
+        <AppDialog />
+      </>
+    )
+    await settle()
+    button("Delete").focus()
+    await press("{Enter}")
+    expect(active()).toBe(document.body)
+  }
+
+  it.each(dialogs)("keeps Tab, with the focus lost (%s)", async (_, dialog) => {
+    await openDialog(dialog)
+    // From where the focus was, to the button after it.
+    await press("{Tab}")
+    expect(active()).toBe(button("Close"))
+  })
+
+  it.each(dialogs)("closes on Escape by itself (%s)", async (_, dialog) => {
+    await openDialog(dialog)
+    await press("{Escape}")
+    await expect
+      .poll(() => screen.queryByRole("button", { name: "Delete" }))
+      .toBeNull()
+    expect(isFullscreen()).toBe(true)
+    await settle()
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
+  })
+
+  it("is the table's own edit dialog, too", async () => {
+    render(
+      <Table
+        initialState={{ isFullscreen: true }}
+        enableEditing
+        editDisplayMode="modal"
+      />
+    )
+    act(() => table.beginRowEdit(table.getRow("1")))
+    await settle()
+    active().blur()
+    expect(active()).toBe(document.body)
+    await press("{Tab}")
+    expect(paper().contains(active())).toBe(false)
+    active().blur()
+    await press("{Escape}")
+    expect(table.getState().editingRowId).toBeNull()
+    expect(isFullscreen()).toBe(true)
+  })
+
+  it("is not the dialog that the table is in", async () => {
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>People</DialogTitle>
+          <Table />
+        </DialogContent>
+      </Dialog>
+    )
+    await settle()
+    act(() => table.setIsFullscreen(true))
+    await settle()
+    cellOf("name-1").focus()
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
   })
 })
 

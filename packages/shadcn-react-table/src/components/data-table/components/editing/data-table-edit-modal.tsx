@@ -26,8 +26,8 @@ import { dt } from "../../core/internal"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { getEditSelectOptions } from "../../helpers/edit-select-options"
 import {
-  canSaveRowDraft,
   getEditableColumns,
+  getSaveButtonProps,
   hasRowDraftErrors,
   saveRowDraft,
 } from "./row-draft"
@@ -85,7 +85,8 @@ export function DataTableEditModal<TData extends RowData>({
 
   const editableColumns = getEditableColumns(table, editingRow)
   const hasErrors = hasRowDraftErrors(table, editingRow)
-  const submit = () => saveRowDraft(table, isCreating ? undefined : editingRow)
+  const savedRow = isCreating ? undefined : editingRow
+  const submit = () => saveRowDraft(table, savedRow)
 
   const internalEditComponents = editableColumns.map((column) => {
     const meta = column.columnDef.meta
@@ -119,7 +120,6 @@ export function DataTableEditModal<TData extends RowData>({
     )
   })
 
-  const canSave = canSaveRowDraft(table, editingRow)
   const contentProps = {
     table,
     internalEditComponents,
@@ -187,7 +187,7 @@ export function DataTableEditModal<TData extends RowData>({
               <Button variant="outline" size="sm" onClick={cancelEditing}>
                 {localization.cancel}
               </Button>
-              <Button size="sm" onClick={submit} disabled={!canSave}>
+              <Button size="sm" {...getSaveButtonProps(table, savedRow)}>
                 {localization.save}
               </Button>
             </DialogFooter>

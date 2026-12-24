@@ -1,6 +1,7 @@
+import { functionalUpdate } from "@tanstack/react-table"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import * as React from "react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
 import { DataTable } from "../../../core/data-table"
@@ -115,6 +116,60 @@ describe("range slider filter", () => {
     expect(filterValue("n")).toEqual([16, 60])
   })
 
+  // Two numbers, whatever they do with them: a comparison with "" is one with 0.
+  it("gives the consumer's own function two numbers", async () => {
+    const inRange = vi.fn(
+      (
+        row: { getValue: (id: string) => unknown },
+        id: string,
+        [from, to]: [number, number]
+      ) => {
+        const n = row.getValue(id) as number
+        return n >= from && n <= to
+      }
+    )
+    mount([{ ...slider, filterFn: inRange }], numbers)
+    await press(0, "ArrowRight")
+    expect(filterValue("n")).toEqual([11, 40])
+    expect(ids()).toEqual(["20", "30", "40"])
+    await press(1, "ArrowLeft")
+    expect(filterValue("n")).toEqual([11, 39])
+    await press(1, "ArrowRight")
+    await press(0, "ArrowLeft")
+    expect(filterValue("n")).toBeUndefined()
+
+    // For every column, or as a mode of the `filterFns` option.
+    for (const [filterMode, options] of [
+      [undefined, { defaultColumn: { filterFn: inRange } }],
+      ["inRange", { filterFns: { inRange } }],
+      ["between", { filterFns: { between: inRange } }],
+    ] satisfies [string | undefined, Options][]) {
+      cleanup()
+      mount(
+        [{ ...slider, meta: { ...slider.meta, filterMode } }],
+        numbers,
+        options
+      )
+      await press(1, "ArrowLeft")
+      expect(filterValue("n")).toEqual([10, 39])
+      expect(ids()).toEqual(["10", "20", "30"])
+    }
+  })
+
+  it("gives a server two numbers", async () => {
+    mount([slider], numbers, {
+      manualFiltering: true,
+      initialState: { columnFilters: [{ id: "n", value: [15, 120] }] },
+    })
+    await press(0, "ArrowRight")
+    // The thumb that did not move keeps its value, past the slider's end too.
+    expect(filterValue("n")).toEqual([16, 120])
+    act(() => table.resetColumnFilters(true))
+    await press(0, "ArrowRight")
+    const [from, to] = (filterValue("n") as unknown[]).map((n) => typeof n)
+    expect([from, to]).toEqual(["number", "number"])
+  })
+
   it("runs over the column's numbers, not its blank cells", () => {
     mount(
       [slider],
@@ -122,6 +177,32 @@ describe("range slider filter", () => {
     )
     expect(thumbs()[0]!.getAttribute("aria-valuemin")).toBe("500")
     expect(thumbs()[0]!.getAttribute("aria-valuemax")).toBe("900")
+  })
+})
+
+describe("a filter in a popover", () => {
+  it("sends text that Escape follows at once under manualFiltering", async () => {
+    const onColumnFiltersChange = vi.fn()
+    mount([other], [{ id: "1", t: "bob" }], {
+      manualFiltering: true,
+      columnFilterDisplayMode: "popover",
+      onColumnFiltersChange,
+    })
+    await userEvent.click(screen.getByRole("button", { name: /^filter/i }))
+    const field = await screen.findByRole("textbox", {
+      name: "Filter by T",
+    })
+    await userEvent.click(field)
+    // Escape would close the tooltip of the button that was clicked first.
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull())
+    await userEvent.keyboard("bob{Escape}")
+    await vi.waitFor(() => expect(field.isConnected).toBe(false))
+    await vi.waitFor(() =>
+      expect(onColumnFiltersChange).toHaveBeenCalledTimes(1)
+    )
+    expect(
+      functionalUpdate(onColumnFiltersChange.mock.calls[0]![0], [])
+    ).toEqual([{ id: "t", value: "bob" }])
   })
 })
 

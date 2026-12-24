@@ -57,8 +57,6 @@ function NumberRangeInputs<TData extends RowData, TValue>({
   modeMenu,
 }: NumberFilterFieldProps<TData, TValue> & { mode: FilterMode }) {
   const { localization } = dt(table)
-  const stored = column.getFilterValue()
-  const [min, max] = (Array.isArray(stored) ? stored : []) as Bound[]
   // One draft for both bounds, so a late or delayed commit of one keeps what
   // was typed in the other.
   const { draft, change, commitNow, flush } = useColumnFilterDraft<
@@ -69,7 +67,10 @@ function NumberRangeInputs<TData extends RowData, TValue>({
     column,
     table,
     mode,
-    value: [min ?? "", max ?? ""],
+    fromFilterValue: (stored) => {
+      const [min, max] = (Array.isArray(stored) ? stored : []) as Bound[]
+      return [min ?? "", max ?? ""]
+    },
     toFilterValue: (next) =>
       next[0] === "" && next[1] === "" ? undefined : next,
   })

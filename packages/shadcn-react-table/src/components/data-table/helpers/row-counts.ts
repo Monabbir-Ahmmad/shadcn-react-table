@@ -76,10 +76,11 @@ export function pageRange<TData extends RowData>(
  * The "n of total rows selected" counts. Both are data rows, never group
  * headings, which have their own checkbox and their own key in the selection.
  *
- * - `selected`: every selected row, also on another page, in a closed tree row
- *   or hidden by a filter. A tree row whose children are all selected shows as
- *   checked, so it counts too. Under manual pagination the selected rows of the
- *   pages that are not loaded count by their key.
+ * - `selected`: every row that `rowSelection` holds, also on another page, in
+ *   a closed tree row or hidden by a filter. Not a tree row that only shows as
+ *   checked because its children are: an action on the selection leaves it
+ *   out. Under manual pagination the selected rows of the pages that are not
+ *   loaded count by their key.
  * - `total`: the rows there are to select from: `rowCount` when it is given,
  *   otherwise the rows that pass the filters, or all rows when the selection
  *   reaches past the filters.
@@ -99,18 +100,9 @@ export function selectionCounts<TData extends RowData>(
   let selected = 0
   let pastFilters = false
   for (const row of all.flatRows) {
-    // A filter can leave a tree row fewer children to be checked by.
-    const shown = filtered.rowsById[row.id]
-    const { subRows } = shown ?? row
-    const isChecked =
-      rowSelection[row.id] ||
-      (subRows.length > 0 &&
-        row.getCanSelect() &&
-        row.getCanMultiSelect() &&
-        (shown ?? row).getIsAllSubRowsSelected())
-    if (!isChecked) continue
+    if (!rowSelection[row.id]) continue
     selected += 1
-    if (!shown) pastFilters = true
+    if (!filtered.rowsById[row.id]) pastFilters = true
   }
 
   if (manualPagination) {

@@ -49,6 +49,7 @@ import {
   useControlledState,
   useReleasedState,
 } from "../hooks/use-controlled-state"
+import { createFilterChangeHandlers } from "../hooks/use-filter-draft"
 import { useGlobalFilterMode } from "../hooks/use-global-filter-mode"
 import { usePageIndexSync } from "../hooks/use-page-index-sync"
 import { useTableStateListener } from "../hooks/use-table-state"
@@ -715,6 +716,9 @@ export function useDataTable<TData extends RowData>(
         }) as CoreTableState),
       state: controlledState.state,
       ...uiHandlers,
+      // The handlers read the table when they run, not during this render.
+      // eslint-disable-next-line react-hooks/refs
+      ...createFilterChangeHandlers(() => tableRef.current, tableOptions),
       columns: sizedColumns,
       // Default page-reset off: TanStack's auto-reset runs a state update during
       // render (warns in React 19 dev). We reset on filter changes via an effect

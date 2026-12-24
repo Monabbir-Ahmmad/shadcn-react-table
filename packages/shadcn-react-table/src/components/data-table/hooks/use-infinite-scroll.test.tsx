@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useInfiniteScroll } from "./use-infinite-scroll"
+import { MAX_EMPTY_LOADS, useInfiniteScroll } from "./use-infinite-scroll"
 
 /**
  * Controllable IntersectionObserver stand-in (jsdom has none). Each instance
@@ -248,6 +248,45 @@ describe("useInfiniteScroll after a load that added no rows", () => {
     act(() => rerenderWith({ hasNextPage: true }))
     act(() => latestObserver().trigger(true))
     expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks again after an empty chunk, which came with new data", () => {
+    const { onLoadMore, rerenderWith } = setup({ rowCount: 50, data: ["a"] })
+    act(() => latestObserver().trigger(true))
+    act(() => rerenderWith({ isFetchingNextPage: true }))
+    act(() => rerenderWith({ data: ["a"] }))
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("looks again when the new data comes after the load ended", () => {
+    const data = ["a"]
+    const { onLoadMore, rerenderWith } = failOnce({ data })
+    const observe = vi.spyOn(latestObserver(), "observe")
+    act(() => rerenderWith({ data: ["a"] }))
+    expect(observe).toHaveBeenCalledTimes(1)
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("stops after a number of loads with new data and no new rows", () => {
+    // Data built inline is new on every render, so a request that keeps
+    // failing looks like chunks that keep coming back empty.
+    const { onLoadMore, rerenderWith } = setup({ rowCount: 50, data: [] })
+    const load = (props: Partial<Props>) => {
+      act(() => latestObserver().trigger(true))
+      act(() => rerenderWith({ ...props, isFetchingNextPage: true }))
+      act(() => rerenderWith({ ...props, data: [] }))
+    }
+    for (let i = 0; i < 30; i++) load({})
+    expect(onLoadMore).toHaveBeenCalledTimes(1 + MAX_EMPTY_LOADS)
+
+    // New rows start the count again, and so does scrolling away and back.
+    for (let i = 0; i < 30; i++) load({ rowCount: 51 })
+    expect(onLoadMore).toHaveBeenCalledTimes(2 * (1 + MAX_EMPTY_LOADS))
+    act(() => latestObserver().trigger(false))
+    for (let i = 0; i < 30; i++) load({ rowCount: 51 })
+    expect(onLoadMore).toHaveBeenCalledTimes(3 * (1 + MAX_EMPTY_LOADS))
   })
 
   it("counts a chunk that replaced as many older rows as a load", () => {

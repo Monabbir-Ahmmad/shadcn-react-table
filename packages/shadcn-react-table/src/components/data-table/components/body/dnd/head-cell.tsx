@@ -14,6 +14,7 @@ import { getSlotProps, mergeProps } from "../../../helpers/slot-props"
 import {
   getColumnPinningClass,
   getColumnPinningStyle,
+  getHeaderPinColumns,
 } from "../../../utils/column-styles"
 import type { IconComponent } from "../../../core/icons"
 import type { DataTableInstance } from "../../../core/types"
@@ -121,7 +122,8 @@ export function DataTableHeadCell<TData extends RowData, TValue>({
     // Clean up once, when the column's header goes away.
   }, [column.id])
 
-  const pinningStyle = getColumnPinningStyle(column)
+  const { pinColumn, edgeColumn } = getHeaderPinColumns(header)
+  const pinningStyle = getColumnPinningStyle(pinColumn)
   const style: React.CSSProperties = {
     ...widthStyle,
     ...pinningStyle,
@@ -159,7 +161,7 @@ export function DataTableHeadCell<TData extends RowData, TValue>({
           ref: setCellRef,
           colSpan,
           style,
-          "data-pinned": getPinSide(column) || undefined,
+          "data-pinned": getPinSide(pinColumn) || undefined,
           // Found by the column motion, which leaves a dragged column's drop
           // to dnd-kit's own animation.
           "data-column-id": column.id,
@@ -171,7 +173,7 @@ export function DataTableHeadCell<TData extends RowData, TValue>({
             // Match the body: under fixed layout, keep long header labels from
             // bleeding past the (resizable) column edge.
             resizable && "overflow-hidden",
-            getColumnPinningClass(column)
+            getColumnPinningClass(edgeColumn)
           ),
         } as React.ComponentProps<"th">,
         getSlotProps(

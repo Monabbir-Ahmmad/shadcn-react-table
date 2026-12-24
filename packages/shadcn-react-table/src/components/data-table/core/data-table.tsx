@@ -372,6 +372,7 @@ function DataTableRoot<TData extends RowData>({
     // still loaded.
     rowCount: loadedRows?.length,
     lastRow: loadedRows?.at(-1)?.original,
+    data: table.options.data,
   })
 
   const hasRows =

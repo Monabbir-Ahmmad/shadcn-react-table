@@ -122,6 +122,7 @@ describe("select editor of a cell", () => {
     await openEditor()
     await openList()
     fireEvent.pointerDown(document.body, { pointerType: "mouse" })
+    fireEvent.pointerUp(document.body, { pointerType: "mouse" })
     await expectLeft()
   })
 
@@ -161,6 +162,83 @@ describe("select editor of a cell", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Edit" }))
     await settle()
     expect(trigger()).not.toBeNull()
+  })
+})
+
+describe("pressing something else while an editor is open", () => {
+  // A row is higher while it holds an editor, so the ones below move.
+  const many: Person[] = Array.from({ length: 5 }, (_, i) => ({
+    id: String(i + 1),
+    name: `name-${i + 1}`,
+    city: ["Oslo", "Rome", "Bern", "Kyiv", "Lima"][i]!,
+  }))
+  const cell = (name: string) => screen.getByRole("button", { name })
+  const edited = () => table.getState().editingCell
+
+  /** A click where the element is, as the browser does it: the release lands
+   *  on what is there by then. */
+  const clickAt = (el: Element) => userEvent.click(el, { force: true })
+
+  describe.each(["comfortable", "compact"] as const)("%s", (density) => {
+    it.each(["name", "city"] as const)(
+      "opens the pressed cell of a row below (from %s)",
+      async (columnId) => {
+        render(<Harness data={many} initialState={{ density }} />)
+        const labels = many.map((person) => person[columnId])
+        for (const [index, label] of labels.entries()) {
+          await clickAt(cell(label))
+          await settle()
+          expect(edited()).toEqual({ rowId: many[index]!.id, columnId })
+        }
+        expect(save).not.toHaveBeenCalled()
+      }
+    )
+  })
+
+  it.each(["name-1", "Oslo"])(
+    "works a button under the table (from %s)",
+    async (label) => {
+      render(
+        <Harness
+          data={many}
+          initialState={{
+            density: "compact",
+            pagination: { pageIndex: 0, pageSize: 2 },
+          }}
+        />
+      )
+      await clickAt(cell(label))
+      await settle()
+      await clickAt(screen.getByRole("button", { name: "Go to next page" }))
+      await settle()
+      expect(table.getState().pagination.pageIndex).toBe(1)
+      expect(edited()).toBeNull()
+    }
+  )
+
+  it("saves a text once and opens the pressed cell", async () => {
+    render(<Harness data={many} />)
+    await clickAt(cell("name-1"))
+    await settle()
+    await userEvent.keyboard("x")
+    await clickAt(cell("name-2"))
+    await settle()
+    expect(edited()).toEqual({ rowId: "2", columnId: "name" })
+    expect(save.mock.calls).toEqual([["name-1x"]])
+  })
+
+  it("keeps the editor while the press lasts", async () => {
+    render(<Harness data={many} />)
+    await clickAt(cell("Oslo"))
+    await settle()
+    const target = cell("Rome")
+    const init = { bubbles: true, cancelable: true, button: 0 }
+    target.dispatchEvent(new MouseEvent("mousedown", init))
+    act(() => target.focus())
+    await settle()
+    expect(edited()).toEqual({ rowId: "1", columnId: "city" })
+    target.dispatchEvent(new MouseEvent("mouseup", init))
+    await expectLeft()
   })
 })
 

@@ -268,7 +268,7 @@ describe("a save that is running", () => {
   const saves = () =>
     screen
       .getAllByRole("button", { name: "Save" })
-      .map((button) => button.hasAttribute("disabled"))
+      .map((button) => button.hasAttribute("aria-disabled"))
   const options: Options = { enableEditing: true, editDisplayMode: "row" }
 
   it("turns off Save in the row being edited, and draws only that row", () => {

@@ -167,7 +167,10 @@ describe("saving while a save runs", () => {
     edit("1")
     press("Save")
     update({ isSaving: true })
-    expect(saveButton().disabled).toBe(true)
+    // Not `disabled`, which would drop the focus.
+    expect(saveButton().disabled).toBe(false)
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true")
+    press("Save")
     fireEvent.keyDown(screen.getByDisplayValue("Mason"), { key: "Enter" })
     expect(onEditingRowSave).toHaveBeenCalledTimes(1)
     update({ isSaving: false })

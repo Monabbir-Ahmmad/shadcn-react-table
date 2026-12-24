@@ -88,13 +88,16 @@ describe("selection counts", () => {
     expect(selectionCounts(result.current)).toEqual({ selected: 1, total: 9 })
   })
 
-  it("counts the rows of a tree that show as checked", () => {
+  it("counts the rows of a tree that are in the selection", () => {
     const { result } = setup({ data: tree })
     act(() => result.current.getRow("c1").toggleSelected(true))
     expect(selectionCounts(result.current)).toEqual({ selected: 1, total: 4 })
-    // With both children the parent's box is checked too.
+    // With both children the parent only shows as checked: it is not part of
+    // what the app does with the selection.
     act(() => result.current.getRow("c2").toggleSelected(true))
-    expect(selectionCounts(result.current)).toEqual({ selected: 3, total: 4 })
+    expect(result.current.getRow("p").getIsAllSubRowsSelected()).toBe(true)
+    expect(result.current.getSelectedRowModel().flatRows).toHaveLength(2)
+    expect(selectionCounts(result.current)).toEqual({ selected: 2, total: 4 })
     act(() => result.current.getRow("p").toggleSelected(true))
     expect(selectionCounts(result.current)).toEqual({ selected: 3, total: 4 })
     act(() => result.current.toggleAllRowsSelected(true))

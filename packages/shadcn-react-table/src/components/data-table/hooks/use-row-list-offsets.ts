@@ -61,7 +61,7 @@ function topWithin(el: HTMLElement, surface: HTMLElement) {
  * What the row virtualizer cannot know by itself: the rows share the scroll
  * surface with the header, the footer and the pinned rows, which take room
  * above them and stay over them. Measured when one of those parts comes, goes
- * or changes height, never on a scroll.
+ * or changes height and when the first rows are drawn, never on a scroll.
  */
 export function useRowListOffsets({
   enabled,
@@ -81,7 +81,9 @@ export function useRowListOffsets({
   const measure = React.useCallback(() => {
     const surface = surfaceRef.current
     const table = tableRef.current
-    if (!surface || !table) return
+    // In a hidden table (an inactive tab) everything measures 0; it is
+    // measured again when it is shown.
+    if (!table || !surface?.offsetHeight) return
     const { head, foot, top, bottom, first } = partsOf(table)
     // Fixed while the table shows no rows to scroll to.
     const scrollMargin = first ? topWithin(first, surface) : null
@@ -105,6 +107,7 @@ export function useRowListOffsets({
 
   const watched = React.useRef<{
     parts: (Element | null | undefined)[]
+    hasRows: boolean
     measure: () => void
     observer: ResizeObserver | null
   } | null>(null)
@@ -118,11 +121,15 @@ export function useRowListOffsets({
       watched.current = null
       return
     }
-    const { caption, head, foot, top, bottom, before } = partsOf(table)
+    const { caption, head, foot, top, bottom, before, first } = partsOf(table)
     const parts = [caption, head, foot, top, bottom, ...before]
+    // A hidden table draws no rows. They come after the other parts have
+    // their height back, and only then is there a place to measure.
+    const hasRows = !!first
     const previous = watched.current
     if (
       previous?.measure === measure &&
+      previous.hasRows === hasRows &&
       previous.parts.length === parts.length &&
       previous.parts.every((part, index) => part === parts[index])
     ) {
@@ -132,7 +139,7 @@ export function useRowListOffsets({
     const observer =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
     for (const part of parts) if (part) observer?.observe(part)
-    watched.current = { parts, measure, observer }
+    watched.current = { parts, hasRows, measure, observer }
     measure()
   })
 

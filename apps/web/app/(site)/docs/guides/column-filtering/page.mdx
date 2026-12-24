@@ -23,7 +23,7 @@ The UI for each filter is chosen by the column's `meta.filterVariant`:
 | `"datetime"` / `"datetime-range"` | Date-time box | Dates, compared to the minute |
 | `"time"` / `"time-range"` | Time box | `"HH:mm"` strings or Dates, compared by time of day |
 
-The slider picks a range. In a mode that compares with one number (Equals, Less than…), a `"range-slider"` column shows a number box. A thumb at the end of the slider sets no limit on that side.
+The slider picks a range. In a mode that compares with one number (Equals, Less than…), a `"range-slider"` column shows a number box. A thumb at the end of the slider sets no limit on that side: the filter value has `""` there. With your own filter function or `manualFiltering`, the value is always two numbers.
 
 The date, date-time and time variants share the same modes (equals, before, after, between, empty…); the `-range` variants start in "between".
 

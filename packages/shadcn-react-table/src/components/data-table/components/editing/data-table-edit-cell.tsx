@@ -18,6 +18,7 @@ import { ClickToCopy, copyText } from "../body/click-to-copy"
 import { DataTableEditField } from "./data-table-edit-field"
 import type { DataTableCell } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { getUiState } from "../../core/ui-state"
 import { ALIGN_CELL } from "../../core/constants"
 import { getSlotProps } from "../../helpers/slot-props"
 import { getEditSelectOptions } from "../../helpers/edit-select-options"
@@ -230,6 +231,48 @@ interface CellDraft {
 }
 
 /**
+ * Runs an action at once, or, when a press of the pointer caused it, once that
+ * press is over. Closing an editor makes its row lower. During a press that
+ * would move what is under the pointer, and the click would miss it.
+ */
+function useAfterPress(enabled: boolean) {
+  const isPressedRef = React.useRef(false)
+  const waitingRef = React.useRef<(() => void) | null>(null)
+  React.useEffect(() => {
+    if (!enabled) return
+    let timer: number | undefined
+    const onStart = () => {
+      window.clearTimeout(timer)
+      isPressedRef.current = true
+    }
+    const onEnd = () => {
+      window.clearTimeout(timer)
+      // The click follows the release within the same task.
+      timer = window.setTimeout(() => {
+        isPressedRef.current = false
+        const waiting = waitingRef.current
+        waitingRef.current = null
+        waiting?.()
+      })
+    }
+    // On a touch screen the mouse events, which move the focus, come after the
+    // pointer events. A native menu or drag takes the release away.
+    const starts = ["pointerdown", "mousedown"]
+    const ends = ["pointerup", "mouseup", "pointercancel", "contextmenu"]
+    starts.forEach((type) => window.addEventListener(type, onStart, true))
+    ends.forEach((type) => window.addEventListener(type, onEnd, true))
+    return () => {
+      starts.forEach((type) => window.removeEventListener(type, onStart, true))
+      ends.forEach((type) => window.removeEventListener(type, onEnd, true))
+    }
+  }, [enabled])
+  return (action: () => void) => {
+    if (isPressedRef.current) waitingRef.current = action
+    else action()
+  }
+}
+
+/**
  * Editor with local draft state (cell + table editing). It holds a draft only
  * for what the user typed: without one it shows the cell's current value, so
  * a table in table mode, whose editors stay mounted, follows its data.
@@ -261,6 +304,15 @@ function LocalDraftEditor<TData extends RowData>({
   const value = draft ? draft.value : cellValue
   const error = meta?.validate?.(value)
 
+  const afterPress = useAfterPress(exitOnCommit)
+  // The press may have opened the editor of another cell by then.
+  const exit = () => {
+    const { editingCell } = getUiState(table)
+    if (editingCell?.rowId === row.id && editingCell.columnId === column.id) {
+      cn.setEditingCell(null)
+    }
+  }
+
   const commit = (next: unknown = value) => {
     if (meta?.validate?.(next)) return
     // `Object.is` for NaN, `===` for a typed "-0" over 0.
@@ -273,12 +325,16 @@ function LocalDraftEditor<TData extends RowData>({
       })
       cn.onEditingCellSave?.({ row, column, value: next, table })
     }
-    if (exitOnCommit) cn.setEditingCell(null)
+    if (exitOnCommit) afterPress(exit)
   }
 
   const cancel = () => {
-    setDraft(null)
-    if (exitOnCommit) cn.setEditingCell(null)
+    if (!exitOnCommit) return setDraft(null)
+    // The draft's error message goes with it, which also moves the rows.
+    afterPress(() => {
+      setDraft(null)
+      exit()
+    })
   }
 
   // Leaving a text field saves it, but not a second time what Enter already

@@ -51,7 +51,11 @@ function Table() {
 
 ## When a load fails
 
-A load that ends without adding rows (the request failed, or came back empty) is not repeated while the user stays at the bottom. The table calls `onLoadMore` again once the user scrolls away from the bottom and back, or when the rows or `hasNextPage` change. If the first rows do not fill the surface there is nothing to scroll, so offer a retry button that starts the load yourself.
+A load that ends and leaves `data` as it was, the same array, counts as failed. It is not repeated while the user stays at the bottom: the table calls `onLoadMore` again once the user scrolls away from the bottom and back, or when `data` or `hasNextPage` change. If the first rows do not fill the surface there is nothing to scroll, so offer a retry button that starts the load yourself.
+
+A chunk may also come back empty while more rows remain, for example when the server filters a page after reading it. Set `data` to a new array then too (as `[...prev, ...next]` does), and the table asks for the next chunk by itself, up to 10 times in a row without new rows.
+
+Keep `data` stable between renders (state, or `React.useMemo` around `pages.flat()`). An array built inline is new on every render, so a failed load looks like an empty one and is repeated up to those 10 times.
 
 ## Prefetch distance
 

@@ -1,10 +1,24 @@
 "use client"
 
 import * as React from "react"
+import {
+  functionalUpdate,
+  makeStateUpdater,
+  type ColumnFiltersState,
+  type OnChangeFn,
+  type Updater,
+} from "@tanstack/react-table"
+
+import { toStableInstance } from "../helpers/stable-instance"
+import type { DataTableState } from "../helpers/table-state"
 
 /** How long filter fields wait for a pause in typing under `manualFiltering`,
  *  so each keystroke doesn't send a request. */
 export const MANUAL_FILTER_DELAY = 300
+
+/** How long the state may still bring back older values once it holds the last
+ *  one that was sent. */
+const ECHO_GRACE = 1000
 
 type FilterText = string | number
 
@@ -12,9 +26,56 @@ type FilterText = string | number
 const keyOf = (value: FilterText | readonly FilterText[]) =>
   JSON.stringify(Array.isArray(value) ? value.map(String) : String(value))
 
+export type FilterState = Pick<DataTableState, "columnFilters" | "globalFilter">
+type FilterSlice = keyof FilterState
+type FilterRequest = (slice: FilterSlice, updater: Updater<unknown>) => void
+
+const requestListeners = new WeakMap<object, Set<FilterRequest>>()
+
+/**
+ * The table's change handlers for its filters: they tell the mounted filter
+ * fields about each change before the consumer (or the table) stores it. The
+ * state alone can't: a reset of text that has not reached it yet leaves the
+ * state as it is.
+ */
+export function createFilterChangeHandlers(
+  getTable: () => object | null,
+  handlers: {
+    onColumnFiltersChange?: OnChangeFn<ColumnFiltersState>
+    onGlobalFilterChange?: OnChangeFn<FilterState["globalFilter"]>
+  }
+) {
+  const handler =
+    <V>(slice: FilterSlice, onChange?: OnChangeFn<V>): OnChangeFn<V> =>
+    (updater) => {
+      const table = getTable()
+      if (!table) return
+      requestListeners
+        .get(table)
+        ?.forEach((notify) => notify(slice, updater as Updater<unknown>))
+      if (onChange) onChange(updater)
+      else makeStateUpdater(slice, table as never)(updater as never)
+    }
+  return {
+    onColumnFiltersChange: handler(
+      "columnFilters",
+      handlers.onColumnFiltersChange
+    ),
+    onGlobalFilterChange: handler(
+      "globalFilter",
+      handlers.onGlobalFilterChange
+    ),
+  }
+}
+
 interface FilterDraftParams<T> {
+  table: { getState: () => FilterState }
   /** The filter's value in the table state. */
   value: T
+  /** Reads that value from a state. */
+  read: (state: FilterState) => T
+  /** The state as it would be with that value. */
+  write: (state: FilterState, value: T) => FilterState
   /** Puts a value in the table state. */
   commit: (value: T) => void
   /** Milliseconds without typing before a change is committed. Left out, each
@@ -22,7 +83,8 @@ interface FilterDraftParams<T> {
   delay?: number
   /** Changing it (the filter mode) drops whatever was typed for the old one. */
   resetKey?: string
-  /** Called while rendering, when the value was changed from outside. */
+  /** Called when the value was changed from outside, possibly while
+   *  rendering. */
   onExternalChange?: (value: T) => void
 }
 
@@ -41,12 +103,16 @@ export interface FilterDraft<T> {
  * The text of a filter field (the global search, a column filter) while it is
  * on its way to the table state. The field shows its own draft, so state that
  * is stored late or a delayed commit never takes back a keystroke. A value set
- * from outside wins over the draft.
+ * from outside wins over the draft. What still waits when the field unmounts
+ * is committed.
  */
 export function useFilterDraft<
   T extends FilterText | readonly [FilterText, FilterText],
 >({
+  table,
   value,
+  read,
+  write,
   commit,
   delay,
   resetKey,
@@ -58,6 +124,7 @@ export function useFilterDraft<
   // Controlled state that stores them late (router / async state) echoes them
   // back while the user types on; an echo must not replace the newer draft.
   const [inFlight, setInFlight] = React.useState<T[]>([])
+  const sentKeys = inFlight.map(keyOf)
 
   // Outside changes (a reset, controlled state) win over the draft. Adjusted
   // during render (React's "derive state from a prop change" pattern) rather
@@ -67,12 +134,14 @@ export function useFilterDraft<
   const [seen, setSeen] = React.useState({ valueKey, resetKey })
   if (seen.valueKey !== valueKey || seen.resetKey !== resetKey) {
     setSeen({ valueKey, resetKey })
-    const echo =
-      seen.resetKey === resetKey
-        ? inFlight.findIndex((sent) => keyOf(sent) === valueKey)
-        : -1
-    if (echo >= 0) {
-      setInFlight(inFlight.slice(echo + 1))
+    // How many of the sent values have arrived. The last one settles them all:
+    // writes that follow each other closely are often stored as one.
+    const arrived =
+      sentKeys.at(-1) === valueKey
+        ? sentKeys.length
+        : sentKeys.indexOf(valueKey) + 1
+    if (seen.resetKey === resetKey && arrived > 0) {
+      setInFlight(inFlight.slice(arrived))
     } else {
       setInFlight([])
       setDraft(value)
@@ -81,14 +150,91 @@ export function useFilterDraft<
   }
 
   // Where the table state is heading: the last value sent, else its own.
-  const settledKey = keyOf(inFlight.at(-1) ?? value)
+  const settledKey = sentKeys.at(-1) ?? valueKey
   const draftKey = keyOf(draft)
 
-  const send = (next: T) => {
-    if (keyOf(next) === settledKey) return
-    setInFlight((prev) => [...prev.slice(-19), next])
-    commit(next)
+  // Text typed and deleted again can be stored as one write that changes
+  // nothing, so no echo ever comes. What is left would pass a later change
+  // from outside off as one.
+  const awaitsNothing = inFlight.length > 0 && settledKey === valueKey
+  React.useEffect(() => {
+    if (!awaitsNothing) return
+    const id = setTimeout(() => setInFlight([]), ECHO_GRACE)
+    return () => clearTimeout(id)
+  }, [awaitsNothing, inFlight])
+
+  // The draft and where the state is heading, also between an event and the
+  // render it leads to.
+  const latest = React.useRef({ draft, settledKey })
+  const isSending = React.useRef(false)
+
+  const show = (next: T) => {
+    latest.current.draft = next
+    setDraft(next)
   }
+
+  const send = (next: T) => {
+    const nextKey = keyOf(next)
+    if (nextKey === latest.current.settledKey) return
+    latest.current.settledKey = nextKey
+    setInFlight((prev) => [...prev.slice(-19), next])
+    isSending.current = true
+    try {
+      commit(next)
+    } finally {
+      isSending.current = false
+    }
+  }
+
+  const flush = () => {
+    // Changed from outside since this render: that wins, as it does above.
+    const currentKey = keyOf(read(table.getState()))
+    if (currentKey !== valueKey && !sentKeys.includes(currentKey)) return
+    send(latest.current.draft)
+  }
+
+  // Something else changes the filters while text of this field is still on
+  // its way. Whether the change is about this filter shows in what it does to
+  // a state that has the text already.
+  const onRequest: FilterRequest = (slice, updater) => {
+    const { draft: shown, settledKey: headingFor } = latest.current
+    const shownKey = keyOf(shown)
+    const isSettled =
+      inFlight.length === 0 && shownKey === valueKey && headingFor === valueKey
+    if (isSending.current || isSettled) return
+    const state = write(table.getState(), shown)
+    const next = read({
+      ...state,
+      [slice]: functionalUpdate(updater, state[slice]),
+    })
+    if (keyOf(next) === shownKey) return
+    latest.current.settledKey = keyOf(next)
+    setInFlight((prev) => [...prev.slice(-19), next])
+    show(next)
+    onExternalChange?.(next)
+  }
+
+  const handlers = React.useRef({ flush, onRequest })
+  React.useLayoutEffect(() => {
+    latest.current = { draft, settledKey }
+    handlers.current = { flush, onRequest }
+  })
+
+  // The table is a new handle on every render of its caller.
+  const instance = toStableInstance(table)
+  React.useLayoutEffect(() => {
+    const listeners = requestListeners.get(instance) ?? new Set()
+    requestListeners.set(instance, listeners)
+    const listener: FilterRequest = (...request) =>
+      handlers.current.onRequest(...request)
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+      // The field can go before the wait is over, and without a blur (a
+      // popover closed with Escape).
+      handlers.current.flush()
+    }
+  }, [instance])
 
   React.useEffect(() => {
     if (delay === undefined || draftKey === settledKey) return
@@ -99,14 +245,14 @@ export function useFilterDraft<
   }, [draftKey, settledKey, delay])
 
   const commitNow = (next: T) => {
-    setDraft(next)
+    show(next)
     send(next)
   }
 
   return {
     draft,
-    change: delay === undefined ? commitNow : setDraft,
+    change: delay === undefined ? commitNow : show,
     commitNow,
-    flush: () => send(draft),
+    flush,
   }
 }

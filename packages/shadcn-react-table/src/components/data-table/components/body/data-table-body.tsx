@@ -206,6 +206,36 @@ const STATE_ROWS_SKIP: ReadonlySet<string> = new Set<keyof DataTableState>([
   "showAdvancedFilterPanel",
 ])
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== "object" || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/**
+ * Whether two `meta` options hold the same values, so that one written inline
+ * redraws nothing: its entries and, one level down, the items of the arrays and
+ * plain objects among them. Any two functions count as the same: a cell calls
+ * them from an event handler through `table.options.meta`, which is live.
+ */
+function isSameMeta(a: unknown, b: unknown, levels = 2): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a === "function") return typeof b === "function"
+  if (levels === 0) return false
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return (
+      a.length === b.length &&
+      a.every((item, index) => isSameMeta(item, b[index], levels - 1))
+    )
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => key in b && isSameMeta(a[key], b[key], levels - 1))
+  )
+}
+
 /** How many header rows the grid counts before the body rows, or null when the
  *  table is no grid. */
 const HeaderRowCountContext = React.createContext<number | null>(null)
@@ -320,6 +350,12 @@ export function DataTableBody<TData extends RowData>({
   // `showSkeletons: true` covers existing rows too (e.g. while refetching).
   const rowsShowSkeletons = showSkeletons && showSkeletonsOverRows
 
+  // App values that cells read: the first object of those that hold the same
+  // values, compared once here and not by every row. Set during render, as
+  // React's "storing information from previous renders" pattern does.
+  const [meta, setMeta] = React.useState(table.options.meta)
+  if (!isSameMeta(meta, table.options.meta)) setMeta(table.options.meta)
+
   // What every row reads: table options and state, except what rows never read
   // or compare for themselves. A change here re-renders every row (see
   // MemoRow).
@@ -346,17 +382,15 @@ export function DataTableBody<TData extends RowData>({
     table.options.groupedColumnMode,
     table.options.keepPinnedRows,
     virtualColumns.map((vc) => vc.index).join(),
-    // App values that cells read. Its entries, not the object, which is often
-    // written inline.
-    ...Object.entries(table.options.meta ?? {}).flat(),
+    meta,
   ]
   const { editingCell: cellInEdit, editingRowId: rowInEdit } = table.getState()
   // What the table answers for a row: it redraws when it opens or closes, and
   // when it gains or loses its chevron, its checkbox or its editing. The
   // consumer's functions behind the answers are often inline, so they are not
-  // table-wide inputs.
-  const rowAnswers = (row: DataTableRow<TData>) => [
-    row.getIsExpanded(),
+  // table-wide inputs. `isExpanded` is read once and handed on to the row.
+  const rowAnswers = (row: DataTableRow<TData>, isExpanded: boolean) => [
+    isExpanded,
     row.getCanExpand(),
     row.getCanSelect(),
     getCanEditRow(row),
@@ -712,16 +746,19 @@ export function DataTableBody<TData extends RowData>({
         }
       : {}
 
-  const renderRow = (row: DataTableRow<TData>, rowIndex: number) => (
-    <MemoRow
-      key={row.id}
-      stateKey={`${row.id}@${rowIndex}`}
-      rowKey={[row, rowIndex, ...rowAnswers(row)]}
-      selectRowState={() => rowState(row)}
-      tableDeps={tableDeps}
-      render={() => renderRowContent(row, rowIndex)}
-    />
-  )
+  const renderRow = (row: DataTableRow<TData>, rowIndex: number) => {
+    const isExpanded = row.getIsExpanded()
+    return (
+      <MemoRow
+        key={row.id}
+        stateKey={`${row.id}@${rowIndex}`}
+        rowKey={[row, rowIndex, ...rowAnswers(row, isExpanded)]}
+        selectRowState={() => rowState(row)}
+        tableDeps={tableDeps}
+        render={() => renderRowContent(row, rowIndex, isExpanded)}
+      />
+    )
+  }
 
   const rowDnd = !!(enableRowOrdering || enableRowDragging)
   // Whether rows are dragged by themselves, with no handle column.
@@ -741,9 +778,13 @@ export function DataTableBody<TData extends RowData>({
         canDropRowOn(table, draggedRowId, targetRowId)
     : undefined
 
-  const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
+  const renderRowContent = (
+    row: DataTableRow<TData>,
+    rowIndex: number,
+    isExpanded: boolean
+  ) => {
     const isGrouped = row.getIsGrouped()
-    const showDetail = !!renderDetailPanel && row.getIsExpanded() && !isGrouped
+    const showDetail = !!renderDetailPanel && isExpanded && !isGrouped
 
     return (
       <React.Fragment>
@@ -751,6 +792,7 @@ export function DataTableBody<TData extends RowData>({
           rowIndex={rowIndex}
           {...bodyRowProps(row, rowIndex)}
           row={row}
+          isExpanded={isExpanded}
           draggable={isRowDraggable(row)}
           canDrag={canDragRow(row)}
           dragFromRow={dragFromRow}
@@ -864,12 +906,13 @@ export function DataTableBody<TData extends RowData>({
                   const item = virtualItems[vRow.index]
                   if (!item) return
                   const rowIndex = centerOffset + item.index
+                  const isExpanded = item.row.getIsExpanded()
                   const memoProps = {
                     rowKey: [
                       item.row,
                       rowIndex,
                       vRow.index,
-                      ...rowAnswers(item.row),
+                      ...rowAnswers(item.row, isExpanded),
                     ],
                     selectRowState: () => rowState(item.row),
                     tableDeps,
@@ -903,6 +946,7 @@ export function DataTableBody<TData extends RowData>({
                             bodyRowProps(item.row, rowIndex)
                           )}
                           row={item.row}
+                          isExpanded={isExpanded}
                           draggable={isRowDraggable(item.row)}
                           canDrag={canDragRow(item.row)}
                           dragFromRow={dragFromRow}

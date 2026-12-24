@@ -96,12 +96,13 @@ export function RowExpandButton<TData extends RowData>({
   isTreeToggle?: boolean
 }) {
   if (!row.getCanExpand()) return null
+  const isExpanded = row.getIsExpanded()
   return (
     <Button
       variant="ghost"
       size="icon-xs"
       aria-label={localization.toggleRowExpanded}
-      aria-expanded={row.getIsExpanded()}
+      aria-expanded={isExpanded}
       data-tree-toggle={isTreeToggle ? "" : undefined}
       onClick={(event) => {
         stopPropagation(event)
@@ -109,7 +110,7 @@ export function RowExpandButton<TData extends RowData>({
       }}
       onDoubleClick={stopPropagation}
     >
-      {row.getIsExpanded() ? (
+      {isExpanded ? (
         <icons.expanded />
       ) : (
         <icons.collapsed className="rtl:rotate-180" />

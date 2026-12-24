@@ -192,6 +192,34 @@ describe("scrollToIndex", () => {
     expect(Math.abs(row.bottom - bottom)).toBeLessThanOrEqual(1)
   })
 
+  it.each([
+    ["mounted", ["none", "block"]],
+    ["shown before", ["block", "none", "block"]],
+  ])("works in a hidden table, %s, once it is shown", async (_, displays) => {
+    for (const strict of [false, true]) {
+      const Mode = strict ? React.StrictMode : React.Fragment
+      const holder = (display: string) => (
+        <Mode>
+          <div style={{ display }}>
+            <Table />
+          </div>
+        </Mode>
+      )
+      const { rerender, unmount } = render(holder(displays[0]!))
+      await settle()
+      for (const display of displays.slice(1)) {
+        rerender(holder(display))
+        await settle()
+      }
+      await scrollTo(100)
+      expectInFullView("row-101")
+      await scrollTo(200, "start")
+      const { row, top } = placeOf("row-201")
+      expect(Math.abs(row.top - top)).toBeLessThanOrEqual(1)
+      unmount()
+    }
+  })
+
   it("works from an effect on the first render", async () => {
     function Holder() {
       React.useEffect(() => {

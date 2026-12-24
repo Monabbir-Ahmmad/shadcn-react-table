@@ -41,24 +41,35 @@ export function hasRowDraftErrors<TData extends RowData>(
   })
 }
 
-/** Whether the form can be saved now: every field is valid and no save is
- *  running (`isSaving`), which a second one would repeat. */
-export function canSaveRowDraft<TData extends RowData>(
-  table: DataTableInstance<TData>,
-  row: DataTableRow<TData> | undefined
-) {
-  return !dt(table).isSaving && !hasRowDraftErrors(table, row)
-}
-
-/** Saves the row being edited through `onEditingRowSave`, or without a `row`
- *  the one being created through `onCreatingRowSave`, when it can be saved. */
+/**
+ * Saves the row being edited through `onEditingRowSave`, or without a `row`
+ * the one being created through `onCreatingRowSave`. Not while a field is
+ * invalid, nor while a save is running (`isSaving`), which it would repeat.
+ */
 export function saveRowDraft<TData extends RowData>(
   table: DataTableInstance<TData>,
   row: DataTableRow<TData> | undefined
 ) {
-  if (!canSaveRowDraft(table, row)) return
-  const { rowDraft, onEditingRowSave, onCreatingRowSave } = dt(table)
+  const { isSaving, rowDraft, onEditingRowSave, onCreatingRowSave } = dt(table)
+  if (isSaving || hasRowDraftErrors(table, row)) return
   const shared = { values: rowDraft, table, exit: getSessionExit(table) }
   if (row) onEditingRowSave?.({ row, ...shared })
   else onCreatingRowSave?.(shared)
+}
+
+/**
+ * The props that make a button the form's Save button. A disabled button drops
+ * the focus to the page, and Save has it when it is what started the save, so
+ * while a save is running it only looks disabled and does nothing.
+ */
+export function getSaveButtonProps<TData extends RowData>(
+  table: DataTableInstance<TData>,
+  row: DataTableRow<TData> | undefined
+) {
+  return {
+    disabled: hasRowDraftErrors(table, row),
+    "aria-disabled": dt(table).isSaving || undefined,
+    className: "aria-disabled:cursor-default aria-disabled:opacity-50",
+    onClick: () => saveRowDraft(table, row),
+  }
 }

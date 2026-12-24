@@ -20,7 +20,7 @@ import {
   getColumnPinningClass,
   getColumnPinningStyle,
 } from "../../utils/column-styles"
-import { canSaveRowDraft, getEditableColumns, saveRowDraft } from "./row-draft"
+import { getEditableColumns, getSaveButtonProps } from "./row-draft"
 
 /**
  * Inline create row for `createDisplayMode: "row"`. Renders an editor per
@@ -72,11 +72,7 @@ export function DataTableCreateRow<TData extends RowData>({
             <Button variant="outline" size="sm" onClick={cancelEditing}>
               {localization.cancel}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => saveRowDraft(table, undefined)}
-              disabled={!canSaveRowDraft(table, undefined)}
-            >
+            <Button size="sm" {...getSaveButtonProps(table, undefined)}>
               {localization.save}
             </Button>
           </div>

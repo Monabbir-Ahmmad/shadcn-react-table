@@ -23,7 +23,7 @@ export type CustomFilterFns<TData extends RowData> = Record<
  * getter) so the function identity stays stable across renders.
  */
 export function createDynamicFilterFn<TData extends RowData>(
-  getMode: (columnId: string) => FilterMode,
+  getMode: (columnId: string, filterValue: unknown) => FilterMode,
   getCustomFns: () => CustomFilterFns<TData> = () => ({}),
   getVariant: (columnId: string) => string | undefined = () => undefined
 ): DataTableFilterFn<TData> {
@@ -33,7 +33,7 @@ export function createDynamicFilterFn<TData extends RowData>(
     filterValue,
     addMeta
   ) => {
-    const mode = getMode(columnId)
+    const mode = getMode(columnId, filterValue)
     const custom = getCustomFns()[mode]
     if (custom) return custom(row, columnId, filterValue, addMeta)
     const modeFn = getModeFn(mode, getVariant(columnId)) ?? MODE_FNS.contains

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -94,6 +94,65 @@ describe("cells that read table.options.meta", () => {
 
     rerender(<Table columns={metaColumns} meta={meta({})} />)
     expect(screen.getAllByText("none")).toHaveLength(5)
+  })
+
+  // Written inline, so new on every render.
+  it.each<[string, () => object]>([
+    ["a function", () => ({ updateData: () => {} })],
+    ["an array", () => ({ roles: ["a", "b"] })],
+    ["an object", () => ({ user: { name: "Mia", save: () => {} } })],
+  ])("draw nothing for %s written inline", (_, values) => {
+    const { rerender } = render(
+      <Table columns={metaColumns} meta={meta(values())} />
+    )
+    draws.mockClear()
+    rerender(<Table columns={metaColumns} meta={meta(values())} />)
+    expect(draws).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, object, object]>([
+    ["an array", { roles: ["a", "b"] }, { roles: ["a", "c"] }],
+    ["a longer array", { roles: ["a"] }, { roles: ["a", "b"] }],
+    ["an object", { user: { name: "Mia" } }, { user: { name: "Lea" } }],
+    ["another key", { user: { a: undefined } }, { user: { b: undefined } }],
+    ["a date", { day: new Date(1) }, { day: new Date(2) }],
+    ["a function that comes", {}, { updateData: () => {} }],
+  ])("are drawn again for %s that changed", (_, before, after) => {
+    const { rerender } = render(
+      <Table columns={metaColumns} meta={meta(before)} />
+    )
+    draws.mockClear()
+    rerender(<Table columns={metaColumns} meta={meta(after)} />)
+    expect(draws).toHaveBeenCalled()
+  })
+
+  it("call the newest function from an event", () => {
+    const calls: string[] = []
+    const withButton: DataTableColumnDef<Row>[] = [
+      {
+        accessorKey: "name",
+        header: "Name",
+        cell: ({ row, table }) => (
+          <button
+            onClick={() =>
+              (table.options.meta as { save: (id: string) => void }).save(
+                row.id
+              )
+            }
+          >
+            save {row.id}
+          </button>
+        ),
+      },
+    ]
+    const save = (name: string) =>
+      meta({ save: (id: string) => calls.push(`${name} ${id}`) })
+    const { rerender } = render(
+      <Table columns={withButton} meta={save("first")} />
+    )
+    rerender(<Table columns={withButton} meta={save("second")} />)
+    fireEvent.click(screen.getByText("save 2"))
+    expect(calls).toEqual(["second 2"])
   })
 })
 

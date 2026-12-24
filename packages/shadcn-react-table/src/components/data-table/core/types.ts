@@ -1339,8 +1339,10 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  Default false. */
   enableInfiniteScroll?: boolean
   /** Called to request the next chunk, once each time the bottom comes near.
-   *  Append the result to `data`. After a load that added no rows (it failed),
-   *  it is called again when the user scrolls away and back. */
+   *  Append the result to `data`, in a new array also when the chunk was empty:
+   *  the next one follows, up to 10 times in a row without new rows. After a
+   *  load that left the same array (it failed), it is called again when the
+   *  user scrolls away and back. */
   onLoadMore?: () => void
   /** Whether more rows remain to be loaded. Default false. */
   hasNextPage?: boolean

@@ -95,7 +95,10 @@ export function DataTableGlobalFilter<TData extends RowData>({
     change,
     commitNow,
   } = useFilterDraft({
+    table,
     value: external,
+    read: ({ globalFilter }) => (globalFilter ?? "") as string,
+    write: (state, next) => ({ ...state, globalFilter: next }),
     commit: (next) => table.setGlobalFilter(next || undefined),
     delay: table.options.manualFiltering ? MANUAL_FILTER_DELAY : 0,
     onExternalChange: (next) => {

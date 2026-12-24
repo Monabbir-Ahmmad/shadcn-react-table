@@ -20,10 +20,14 @@ export const TABBABLE = [
 
 const EDITABLE = new Set(["INPUT", "TEXTAREA", "SELECT"])
 
-/** A menu, popover or listbox that is open: its trigger says so, also while
- *  the focus is still on the trigger. */
+/**
+ * A menu, popover or listbox that is open: its trigger says so, also while the
+ * focus is still on the trigger. An input that says so may have no popup: the
+ * one of cmdk always does, over a list that is part of the page. While it has
+ * the focus it owns Escape like any other field.
+ */
 const OPEN_POPUP =
-  '[aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"]'
+  '[aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"]:not(input)'
 
 /** The key event of React or of the page. */
 type KeyEvent = Pick<
@@ -77,6 +81,22 @@ function isCovered(el: HTMLElement, paper: HTMLElement) {
 }
 
 /**
+ * Whether a modal of the page or of the table itself is open over the paper.
+ * Its backdrop is on top everywhere; a popover, tooltip or toast only covers a
+ * part. (A dialog without a backdrop takes the pointer from the page.)
+ */
+function isUnderModal(paper: HTMLElement) {
+  const { left, top, width, height } = paper.getBoundingClientRect()
+  if (width === 0 || height === 0) return false
+  return [0.1, 0.5, 0.9].every(
+    (at) =>
+      !paper.contains(
+        document.elementFromPoint(left + width * at, top + height * at)
+      )
+  )
+}
+
+/**
  * Full-screen mode behaves as a modal dialog: the page behind stops
  * scrolling, the focus goes in when it opens and back to where it was when it
  * closes, Tab cycles inside the table and Escape leaves.
@@ -93,12 +113,14 @@ export function useFullscreenModal({
   /** Whether a row is being dragged by itself (it has no drag handle). */
   isRowDragging: () => boolean
 }) {
-  // Whether a tooltip showed when Escape went down (see `onKey`).
+  // What was open when the key went down: it can close on the key before the
+  // key gets to `onKey`.
   const hadTooltipRef = React.useRef(false)
+  const wasUnderModalRef = React.useRef(false)
 
   const onKey = (event: KeyEvent) => {
     const paper = paperRef.current
-    if (!isFullscreen || !paper) return
+    if (!isFullscreen || !paper || wasUnderModalRef.current) return
     if (event.key === "Escape") {
       // A key that something used is not for full screen. Not so for a
       // tooltip: it closes on Escape as the table does.
@@ -132,9 +154,10 @@ export function useFullscreenModal({
     const { overflow } = document.body.style
     document.body.style.overflow = "hidden"
 
-    // Before the tooltip itself sees the key.
+    // Before the tooltip or the modal itself sees the key.
     const onKeyCapture = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
+      if (event.key !== "Escape" && event.key !== "Tab") return
+      wasUnderModalRef.current = isUnderModal(paper)
       hadTooltipRef.current =
         document.querySelector('[role="tooltip"]') !== null
     }

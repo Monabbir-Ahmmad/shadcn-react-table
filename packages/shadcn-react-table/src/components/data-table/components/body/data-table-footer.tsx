@@ -26,6 +26,7 @@ import {
   getColumnDragStyle,
   getColumnPinningClass,
   getColumnPinningStyle,
+  getHeaderPinColumns,
   getStickySectionClass,
   getWidthStyle,
 } from "../../utils/column-styles"
@@ -106,6 +107,8 @@ export function DataTableFooter<TData extends RowData>({
     header: DataTableHeader<TData, unknown>,
     layout?: VirtualHeaderLayout
   ) {
+    const { pinColumn, edgeColumn } = getHeaderPinColumns(header)
+    const pinningStyle = getColumnPinningStyle(pinColumn)
     return (
       <TableCell
         key={layout?.key ?? header.id}
@@ -115,20 +118,19 @@ export function DataTableFooter<TData extends RowData>({
             "data-column-id": header.column.id,
             style: {
               ...(layout?.widthStyle ?? getWidthStyle(header.column, table)),
-              ...getColumnPinningStyle(header.column),
+              ...pinningStyle,
               // Follows its header while the column is dragged.
               ...(dt(table).enableColumnOrdering &&
                 getColumnDragStyle(
                   header.column.id,
-                  getColumnPinningStyle(header.column).zIndex as
-                    number | undefined
+                  pinningStyle.zIndex as number | undefined
                 )),
             },
             className: cn(
               FOOTER_CELL_CLASS,
               padding,
               ALIGN_CELL[header.column.columnDef.meta?.align ?? "left"],
-              getColumnPinningClass(header.column)
+              getColumnPinningClass(edgeColumn)
             ),
           } as React.ComponentProps<"td">,
           getSlotProps(

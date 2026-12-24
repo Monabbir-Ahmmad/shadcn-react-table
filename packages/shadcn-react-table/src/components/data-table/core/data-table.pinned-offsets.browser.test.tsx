@@ -238,6 +238,68 @@ describe("stacked pinned columns in the automatic layout", () => {
     }
   )
 
+  it.each<Partial<UseDataTableOptions<Row>>>([
+    {},
+    { enableColumnResizing: true },
+    { layoutMode: "grid" },
+    { enableColumnVirtualization: true },
+  ])("leave the rest of a partly pinned group behind (%j)", async (options) => {
+    const [a, b, c, ...rest] = columns
+    const [x, y] = rest.slice(-3)
+    const middle = rest.slice(0, -3)
+    render(
+      <Table
+        {...options}
+        columns={[
+          { id: "g1", header: "G1", footer: "F1", columns: [a!, b!] },
+          {
+            id: "g2",
+            header: "G2",
+            footer: "F2",
+            columns: [c!, y!, x!],
+          },
+          ...middle,
+        ]}
+        initialState={{ columnPinning: { left: ["a", "c"], right: ["x"] } }}
+      />
+    )
+    await settle()
+    await expectStacked(["a", "c"], ["x"])
+    const el = surface()
+    el.scrollLeft = 350
+    await settle()
+    const box = (row: Element, id: string) =>
+      row.querySelector(`[data-column-id="${id}"]`)!.getBoundingClientRect()
+    // The header and the footer above and below each pinned column are those
+    // of its own group, over nothing but that column.
+    for (const [groups, leaves] of [
+      document.querySelectorAll("thead tr"),
+      [...document.querySelectorAll("tfoot tr")].reverse(),
+    ]) {
+      for (const [group, id] of [
+        ["g1", "a"],
+        ["g2", "c"],
+        ["g2", "x"],
+      ] as const) {
+        const leaf = box(leaves!, id)
+        const cell = document
+          .elementFromPoint(
+            leaf.left + leaf.width / 2,
+            box(groups!, group).top + 5
+          )!
+          .closest<HTMLTableCellElement>("th, td")!
+        expect(cell.dataset.columnId).toBe(group)
+        const { left, right } = cell.getBoundingClientRect()
+        expect(Math.abs(left - leaf.left)).toBeLessThanOrEqual(1)
+        expect(Math.abs(right - leaf.right)).toBeLessThanOrEqual(1)
+      }
+    }
+    const pinned = [...document.querySelectorAll("thead tr:first-child th")]
+      .filter((th) => th.hasAttribute("data-pinned"))
+      .map((th) => th.getAttribute("data-pinned"))
+    expect(pinned).toEqual(["left", "left", "right"])
+  })
+
   it("draw no row again when a column changes width", async () => {
     const draws = vi.fn(() => "cell")
     const cols = [

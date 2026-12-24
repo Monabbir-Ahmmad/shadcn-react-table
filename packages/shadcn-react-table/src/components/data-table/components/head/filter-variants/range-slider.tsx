@@ -4,7 +4,8 @@ import type { RowData } from "@tanstack/react-table"
 
 import { Slider } from "@workspace/ui/components/slider"
 
-import { VALUELESS_MODES } from "../../../fns/filter-fns"
+import { dt } from "../../../core/internal"
+import { VALUELESS_MODES, type FilterMode } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
 import {
   getEffectiveMode,
@@ -28,9 +29,9 @@ export function RangeSliderFilterField<TData extends RowData, TValue>({
   const mode = getEffectiveMode(column, table)
   if (
     !VALUELESS_MODES.has(mode) &&
-    (BETWEEN_MODES.has(mode) || usesCustomFilterFn(column, table, mode))
+    (BETWEEN_MODES.has(mode) || usesCustomFilterFn(column, mode))
   ) {
-    return <RangeSlider column={column} table={table} />
+    return <RangeSlider column={column} table={table} mode={mode} />
   }
   // The mode menu is beside every field of this variant.
   return <NumberFilterField column={column} table={table} modeMenu={false} />
@@ -39,16 +40,28 @@ export function RangeSliderFilterField<TData extends RowData, TValue>({
 function RangeSlider<TData extends RowData, TValue>({
   column,
   table,
-}: FilterFieldProps<TData, TValue>) {
+  mode,
+}: FilterFieldProps<TData, TValue> & { mode: FilterMode }) {
   const facetedMinMax = column.getFacetedMinMaxValues()
   const min = Math.floor(facetedMinMax?.[0] ?? 0)
   const max = Math.ceil(facetedMinMax?.[1] ?? 100)
   const filterValue = column.getFilterValue()
   const [from, to] = (Array.isArray(filterValue) ? filterValue : []) as Bound[]
+  const isOpen = [from == null || from === "", to == null || to === ""]
   const current: [number, number] = [
-    from == null || from === "" ? min : Number(from),
-    to == null || to === "" ? max : Number(to),
+    isOpen[0] ? min : Number(from),
+    isOpen[1] ? max : Number(to),
   ]
+  // A thumb at the end of the slider sets no limit: the ends move with the
+  // data and the other filters, and would hide the rows that appear past them.
+  // Functions of the consumer and servers get the number there.
+  const hasOpenEnds =
+    !table.options.manualFiltering &&
+    !usesCustomFilterFn(column, mode) &&
+    // The option can also replace a built-in mode.
+    !Object.hasOwn(dt(table).filterFns, mode)
+  const ends = [min, max]
+  const endValues = hasOpenEnds ? ["", ""] : ends
   // Other filters can leave a picked end outside the slider.
   const thumbs = current.map((n) => Math.min(Math.max(n, min), max))
   return (
@@ -63,18 +76,18 @@ function RangeSlider<TData extends RowData, TValue>({
           // single-thumb slider. Normalize to a pair so both flavors index
           // safely.
           const pair = Array.isArray(next) ? next : [next, next]
-          // The thumb that did not move keeps its value. One at the end of the
-          // slider sets no limit: the ends move with the data and the other
-          // filters, and would hide the rows that appear past them.
-          const start =
-            pair[0] === thumbs[0] ? from : pair[0] === min ? "" : pair[0]
-          const end =
-            pair[1] === thumbs[1] ? to : pair[1] === max ? "" : pair[1]
-          const range = [start ?? "", end ?? ""]
+          const range = pair.map((n, i) => {
+            // The thumb that did not move keeps its value.
+            const isStill = n === thumbs[i]
+            if (isStill ? isOpen[i] : n === ends[i]) return endValues[i]
+            return isStill ? current[i] : n
+          })
           setFieldFilterValue(
             column,
             table,
-            range[0] === "" && range[1] === "" ? undefined : range
+            range.every((bound, i) => bound === endValues[i])
+              ? undefined
+              : range
           )
         }}
         aria-label={getColumnLabel(column)}
