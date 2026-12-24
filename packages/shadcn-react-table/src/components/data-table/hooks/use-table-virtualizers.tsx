@@ -55,23 +55,24 @@ export type WithHeaderSpacers = <H extends { id: string; colSpan: number }>(
  * one at the top, draw no rows and scroll there. In the first render there is
  * no surface yet, and the consumer's own values apply (or the defaults).
  */
-function startFromSurface(
+function startFromSurface<GetOffset extends (...args: never[]) => number>(
   surfaceRef: React.RefObject<HTMLElement | null>,
   axis: "x" | "y",
   own: {
-    initialOffset?: number | (() => number)
+    initialOffset?: number | GetOffset
     initialRect?: { width: number; height: number }
   } = {}
 ) {
   const { initialOffset = 0, initialRect } = own
   return {
-    initialOffset: () => {
+    // Newer versions of the virtualizer pass themselves in.
+    initialOffset: (...args: Parameters<GetOffset>) => {
       const surface = surfaceRef.current
       // Right-to-left scroll offsets run negative; the virtualizer's do not.
       if (surface)
         return axis === "x" ? Math.abs(surface.scrollLeft) : surface.scrollTop
       return typeof initialOffset === "function"
-        ? initialOffset()
+        ? initialOffset(...args)
         : initialOffset
     },
     // Read only until the virtualizer observes the surface.
@@ -218,29 +219,19 @@ export function useTableVirtualizers<TData extends RowData>(
   // surface and moves it down by the start padding only, which can put it
   // behind a sticky footer. Center it in the part the paddings leave free.
   React.useLayoutEffect(() => {
-    const getOffsetForIndex = rowVirtualizer.getOffsetForIndex
-    // The instance's own method, which `scrollToIndex` asks for its target.
-    rowVirtualizer.getOffsetForIndex = (index, align) => {
-      const { count, scrollPaddingStart, scrollPaddingEnd } =
-        rowVirtualizer.options
-      const row =
-        align === "center"
-          ? rowVirtualizer.measurementsCache[
-              Math.max(0, Math.min(index, count - 1))
-            ]
-          : undefined
-      if (!row) return getOffsetForIndex(index, align)
-      return [
-        rowVirtualizer.getOffsetForAlignment(
-          row.start + (scrollPaddingEnd - scrollPaddingStart) / 2,
-          "center",
-          row.size
-        ),
-        "center",
-      ] as const
+    const getOffsetForAlignment = rowVirtualizer.getOffsetForAlignment
+    // The instance's own method, which `scrollToIndex` asks for its target. It
+    // gets a row's size only for a row, and its start less the start padding.
+    rowVirtualizer.getOffsetForAlignment = (toOffset, align, rowSize) => {
+      const { scrollPaddingStart, scrollPaddingEnd } = rowVirtualizer.options
+      const shift =
+        align === "center" && rowSize !== undefined
+          ? (scrollPaddingStart + scrollPaddingEnd) / 2
+          : 0
+      return getOffsetForAlignment(toOffset + shift, align, rowSize)
     }
     return () => {
-      rowVirtualizer.getOffsetForIndex = getOffsetForIndex
+      rowVirtualizer.getOffsetForAlignment = getOffsetForAlignment
     }
   }, [rowVirtualizer])
 
