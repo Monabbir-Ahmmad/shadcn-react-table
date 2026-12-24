@@ -372,7 +372,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead.",
+      "Double-clicking a column's resize handle auto-sizes it to fit its widest value in the rows of the current page (in all of them without pagination). Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead.",
   },
   {
     name: "enableRowOrdering",
@@ -630,7 +630,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Content of the row-actions column, replacing the default edit and menu buttons.",
+      "Your own content in the row-actions column, shown next to the built-in edit button and menu.",
   },
   {
     name: "renderCellActionMenuItems",
@@ -1235,65 +1235,11 @@ export const dataTableOptions: ApiMember[] = [
     description: "Override any subset of the table's icons.",
   },
   {
-    name: "filterFns",
-    type: "Record<string, DataTableFilterFn<TData>>",
-    required: true,
-    default: null,
-    description: "The consumer's own filter functions, by name.",
-  },
-  {
     name: "columnFilterModeOptions",
     type: "FilterMode[] | undefined",
     required: true,
     default: null,
     description: "Table-wide filter-mode menu modes, if restricted.",
-  },
-  {
-    name: "globalFilterModeOptions",
-    type: "GlobalFilterMode[]",
-    required: true,
-    default: null,
-    description: "The global search mode menu's modes.",
-  },
-  {
-    name: "enableGlobalFilter",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Show the expandable global search in the toolbar. Default true.",
-  },
-  {
-    name: "enableGlobalFilterModes",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Show the global search mode menu (fuzzy/contains/…). Default true.",
-  },
-  {
-    name: "enableAdvancedFilter",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Compound AND/OR filter panel (independent of, and additive to, the per-column filters and global search).",
-  },
-  {
-    name: "isLoading",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Show the loading affordances (progress bar; skeletons when empty; a dimming overlay over existing rows). Toggle each independently below.",
-  },
-  {
-    name: "isSaving",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons, and turns Save off in the row and create forms.",
   },
   {
     name: "showProgressBars",
@@ -1327,6 +1273,122 @@ export const dataTableOptions: ApiMember[] = [
       "Dim existing rows with an overlay while loading. Default: `isLoading`.",
   },
   {
+    name: "enableColumnFilters",
+    type: "boolean",
+    required: true,
+    default: null,
+    description: "Whether per-column filters are on.",
+  },
+  {
+    name: "enableColumnAutosize",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Double-clicking a column's resize handle auto-sizes it to fit its widest value in the rows of the current page (in all of them without pagination). Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead.",
+  },
+  {
+    name: "enableRowOrdering",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      'Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack\'s `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.',
+  },
+  {
+    name: "getRowCanDrag",
+    type: "(row: DataTableRow<TData>) => boolean",
+    required: false,
+    default: null,
+    description:
+      "Whether a row can be dragged, when `enableRowOrdering` is a function.",
+  },
+  {
+    name: "enableExpanding",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping or when `renderDetailPanel`/`getSubRows` is provided.",
+  },
+  {
+    name: "enableEditing",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Whether editing is on (a per-row `enableEditing` function counts).",
+  },
+  {
+    name: "getCanEditRow",
+    type: "(row: DataTableRow<TData>) => boolean",
+    required: true,
+    default: null,
+    description:
+      "Whether a row can be edited: the `enableEditing` function's answer, or `enableEditing` itself.",
+  },
+  {
+    name: "cancelEditing",
+    type: "() => void",
+    required: true,
+    default: null,
+    description:
+      "Cancel as the user does: calls `onEditingRowCancel` / `onCreatingRowCancel`, then `cancelEdit`.",
+  },
+  {
+    name: "displayColumnDefOptions",
+    type: "| Partial< Record<DisplayColumnId, Partial<DataTableColumnDef<TData, unknown>>> > | undefined",
+    required: true,
+    default: null,
+    description:
+      "Overrides for the columns the table adds itself, by id. A new object re-renders the rows, so memoize it when you pass functions.",
+  },
+  {
+    name: "defaultDisplayColumn",
+    type: "Partial<DataTableColumnDef<TData, unknown>> | undefined",
+    required: true,
+    default: null,
+    description: "Overrides for every column the table adds itself.",
+  },
+  {
+    name: "slotProps",
+    type: "DataTableSlots<TData> | undefined",
+    required: true,
+    default: null,
+    description: "Props for the table's parts; see the `slotProps` option.",
+  },
+  {
+    name: "enableRowSelection",
+    type: "boolean",
+    required: true,
+    default: null,
+    description: "Whether rows can be selected.",
+  },
+  {
+    name: "refs",
+    type: "DataTableRefs",
+    required: true,
+    default: null,
+    description:
+      "DOM refs to the table's structural elements (populated after mount).",
+  },
+  {
+    name: "isLoading",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Show the loading affordances (progress bar; skeletons when empty; a dimming overlay over existing rows). Toggle each independently below.",
+  },
+  {
+    name: "isSaving",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons, and turns Save off in the row and create forms.",
+  },
+  {
     name: "enableFacetedValues",
     type: "boolean",
     required: true,
@@ -1343,13 +1405,6 @@ export const dataTableOptions: ApiMember[] = [
       "Shows the column-actions menu in each header (sort, filter, pin, hide, group…). Default `true`.",
   },
   {
-    name: "enableColumnFilters",
-    type: "boolean",
-    required: true,
-    default: null,
-    description: "Whether per-column filters are on.",
-  },
-  {
     name: "enableColumnFilterModes",
     type: "boolean",
     required: true,
@@ -1363,6 +1418,62 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description: "Highlight matched substrings in cells. Default true.",
+  },
+  {
+    name: "enableGlobalFilter",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Show the expandable global search in the toolbar. Default true.",
+  },
+  {
+    name: "enableGlobalFilterModes",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Show the global search mode menu (fuzzy/contains/…). Default true.",
+  },
+  {
+    name: "filterFns",
+    type: "Record<string, DataTableFilterFn<TData>>",
+    required: true,
+    default: null,
+    description:
+      "Your own filter functions, by name (TanStack's filter function signature). Name one on a column's `filterFn`, as a column's `meta.filterMode`, or in `columnFilterModeOptions` / `globalFilterModeOptions` to offer it in the mode menus (labelled by `localization.filterModes[name]`, else the name). The names are read when the table is created; the functions stay current.",
+  },
+  {
+    name: "globalFilterModeOptions",
+    type: "GlobalFilterMode[]",
+    required: true,
+    default: null,
+    description:
+      "Restrict (and order) the global search mode menu: built-in modes and custom `filterFns` names.",
+  },
+  {
+    name: "enableBatchRowSelection",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Shift-click a row's checkbox to select (or clear) every row since the last one clicked. Default true.",
+  },
+  {
+    name: "pageSizeOptions",
+    type: "number[]",
+    required: true,
+    default: null,
+    description:
+      "Choices in the rows-per-page select. Default `[5, 10, 25, 50, 100]`.",
+  },
+  {
+    name: "enableAdvancedFilter",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      "Enable the advanced filter panel: compound rules joined by AND/OR, applied on top of the per-column filters. A toolbar button opens the panel and shows the active-rule count. Default false.",
   },
   {
     name: "enableColumnOrdering",
@@ -1392,23 +1503,8 @@ export const dataTableOptions: ApiMember[] = [
     type: "LayoutMode",
     required: true,
     default: null,
-    description: "How the table sizes its columns (see {@link LayoutMode}).",
-  },
-  {
-    name: "enableColumnAutosize",
-    type: "boolean",
-    required: true,
-    default: null,
     description:
-      "Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead.",
-  },
-  {
-    name: "enableRowOrdering",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      'Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack\'s `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again.',
+      'How the table sizes its columns. `"semantic"` (default) uses the browser\'s table layout. `"grid"` keeps every column at its size and shares the spare width between the growing columns by weight (see the column\'s `meta.grow`; the table\'s own columns never grow), so the table fills its container. `"grid-no-grow"` keeps every column at its size and the table as wide as its columns.',
   },
   {
     name: "rowDragMode",
@@ -1416,30 +1512,7 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description:
-      "What starts a row drag: a handle column, or a press on the row.",
-  },
-  {
-    name: "getRowCanDrag",
-    type: "(row: DataTableRow<TData>) => boolean",
-    required: false,
-    default: null,
-    description:
-      "Whether a row can be dragged, when `enableRowOrdering` is a function.",
-  },
-  {
-    name: "enableTreeGuides",
-    type: "boolean",
-    required: true,
-    default: null,
-    description: "Whether tree rows draw a guide line per depth level.",
-  },
-  {
-    name: "canDropRow",
-    type: "( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean",
-    required: false,
-    default: null,
-    description:
-      "Whether a dragged row may be dropped on a target row, in row mode.",
+      'What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row\'s controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged.',
   },
   {
     name: "enableRowPinning",
@@ -1464,12 +1537,36 @@ export const dataTableOptions: ApiMember[] = [
       '"static" tracks the current view (page-aware); "original" uses source index.',
   },
   {
+    name: "enableRowDragging",
+    type: "boolean",
+    required: true,
+    default: null,
+    description:
+      'Adds a drag handle to each row (none with `rowDragMode: "row"`) for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false.',
+  },
+  {
+    name: "onRowDragEnd",
+    type: "(props: { row: DataTableRow<TData> table: DataTableInstance<TData> over: RowDropTarget }) => void",
+    required: false,
+    default: null,
+    description:
+      "Called when a row is dropped on another table or a drop zone in the same `DataTableDndProvider`. Move the row in your data.",
+  },
+  {
     name: "onRowOrderChange",
     type: "(activeRowId: string, overRowId: string) => void",
     required: false,
     default: null,
     description:
-      "Called on a row drag-and-drop reorder; the consumer reorders its data.",
+      'Called on a row drag-and-drop reorder; the consumer reorders its data. With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put it under that row, for instance), not moved to its place.',
+  },
+  {
+    name: "canDropRow",
+    type: "( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean",
+    required: false,
+    default: null,
+    description:
+      'With `rowDragMode: "row"`, whether `row` may be dropped on `target`. Both rows are as they are in your data, whatever the sorting and the filters. The row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`; it calls `onRowDropRefused`, to tell the user why nothing moved. A screen reader hears that the row cannot be dropped there, then that the drag was cancelled. It does not apply to a drop on another table or on a drop zone, and it is not asked without `enableRowOrdering`, which then refuses every drop on a row of the same table. It runs while a row is dragged (at least when the row under the pointer changes, to draw its highlight), for the screen reader and when the row is dropped. Its answer must not change during a drag: the highlight is not drawn again until the pointer moves onto another row. Keep it quick, without side effects, and never throw.',
   },
   {
     name: "onRowDropRefused",
@@ -1477,7 +1574,7 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called when a row is dropped on a row of its own table that `canDropRow` or `enableRowOrdering` refuses.",
+      "Called when a row is dropped on another row of its own table that it may not go on: `canDropRow` refuses it, or `enableRowOrdering` is off. The drop moves nothing and does not call `onRowOrderChange`. Both are row ids, as for `onRowOrderChange`. Not called for a drop on the row itself, on another table or on a drop zone.",
   },
   {
     name: "enableGrouping",
@@ -1486,14 +1583,6 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       "Row grouping (group-by menu + drop-to-group zone + aggregated group rows).",
-  },
-  {
-    name: "enableExpanding",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping or when `renderDetailPanel`/`getSubRows` is provided.",
   },
   {
     name: "enableStickyFooter",
@@ -1508,30 +1597,16 @@ export const dataTableOptions: ApiMember[] = [
     type: "RowPinningDisplayMode",
     required: true,
     default: null,
-    description: "Where pinned rows show and how rows get pinned.",
-  },
-  {
-    name: "enableRowDragging",
-    type: "boolean",
-    required: true,
-    default: null,
     description:
-      "Whether rows have a drag handle for moving them out of the table.",
-  },
-  {
-    name: "onRowDragEnd",
-    type: "(props: { row: DataTableRow<TData> table: DataTableInstance<TData> over: RowDropTarget }) => void",
-    required: false,
-    default: null,
-    description:
-      "Called when a row is dropped on another table or a drop zone in the same `DataTableDndProvider`. Move the row in your data.",
+      'Where pinned rows show and how rows get pinned (see {@link RowPinningDisplayMode}). Default `"top-and-bottom"`.',
   },
   {
     name: "enableTableHead",
     type: "boolean",
     required: true,
     default: null,
-    description: "Whether the header rows render.",
+    description:
+      "Render the header rows. Default true; `false` shows the body only.",
   },
   {
     name: "enableTableFooter",
@@ -1539,14 +1614,15 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description:
-      "Whether the footer rows render (when columns define footers).",
+      "Render the footer rows when columns define a `footer`. Default true.",
   },
   {
     name: "enableExpandAll",
     type: "boolean",
     required: true,
     default: null,
-    description: "Whether the expand column's header toggles every row.",
+    description:
+      "Show the expand-all toggle in the expand column's header. Default true.",
   },
   {
     name: "renderDetailPanel",
@@ -1554,37 +1630,6 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description: "Render an expanding detail panel for each row.",
-  },
-  {
-    name: "enableEditing",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Whether editing is on (a per-row `enableEditing` function counts).",
-  },
-  {
-    name: "displayColumnDefOptions",
-    type: "| Partial< Record<DisplayColumnId, Partial<DataTableColumnDef<TData, unknown>>> > | undefined",
-    required: true,
-    default: null,
-    description:
-      "Overrides for the columns the table adds itself, by id. A new object re-renders the rows, so memoize it when you pass functions.",
-  },
-  {
-    name: "defaultDisplayColumn",
-    type: "Partial<DataTableColumnDef<TData, unknown>> | undefined",
-    required: true,
-    default: null,
-    description: "Overrides for every column the table adds itself.",
-  },
-  {
-    name: "getCanEditRow",
-    type: "(row: DataTableRow<TData>) => boolean",
-    required: true,
-    default: null,
-    description:
-      "Whether a row can be edited: the `enableEditing` function's answer, or `enableEditing` itself.",
   },
   {
     name: "editDisplayMode",
@@ -1600,53 +1645,6 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       'How the create form is surfaced, independent of `editDisplayMode`: `"modal"` (dialog, default), `"row"` (an inline editable row at the top of the table), or `"custom"` (you render it from `isCreating` + `rowDraft`).',
-  },
-  {
-    name: "cancelEditing",
-    type: "() => void",
-    required: true,
-    default: null,
-    description:
-      "Cancel as the user does: calls `onEditingRowCancel` / `onCreatingRowCancel`, then `cancelEdit`.",
-  },
-  {
-    name: "onEditingRowCancel",
-    type: "(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => void",
-    required: false,
-    default: null,
-    description:
-      "Called when the user cancels a row edit (Cancel, closing the dialog).",
-  },
-  {
-    name: "onCreatingRowCancel",
-    type: "(props: { table: DataTableInstance<TData> }) => void",
-    required: false,
-    default: null,
-    description: "Called when the user cancels the create form.",
-  },
-  {
-    name: "renderEditRowDialogContent",
-    type: "( props: EditDialogContentProps<TData> & { row: DataTableRow<TData> } ) => React.ReactNode",
-    required: false,
-    default: null,
-    description:
-      "Replace the edit dialog's content. You get the built-in fields as `internalEditComponents`, plus `save()` / `cancel()`.",
-  },
-  {
-    name: "renderCreateRowDialogContent",
-    type: "( props: EditDialogContentProps<TData> ) => React.ReactNode",
-    required: false,
-    default: null,
-    description:
-      "Replace the create dialog's content (same props, without `row`).",
-  },
-  {
-    name: "positionCreatingRow",
-    type: '"top" | "bottom" | number',
-    required: true,
-    default: null,
-    description:
-      'Where the inline create row (`createDisplayMode: "row"`) appears: `"top"` (default), `"bottom"`, or a row index on the current page to insert it before (with row virtualization an index means `"top"`).',
   },
   {
     name: "enableClickToCopy",
@@ -1689,12 +1687,51 @@ export const dataTableOptions: ApiMember[] = [
       "Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it; it closes only the form this save came from.",
   },
   {
+    name: "onEditingRowCancel",
+    type: "(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => void",
+    required: false,
+    default: null,
+    description:
+      "Called when the user cancels a row edit (Cancel, closing the dialog).",
+  },
+  {
+    name: "onCreatingRowCancel",
+    type: "(props: { table: DataTableInstance<TData> }) => void",
+    required: false,
+    default: null,
+    description: "Called when the user cancels the create form.",
+  },
+  {
+    name: "renderEditRowDialogContent",
+    type: "( props: EditDialogContentProps<TData> & { row: DataTableRow<TData> } ) => React.ReactNode",
+    required: false,
+    default: null,
+    description:
+      "Replace the edit dialog's content. You get the built-in fields as `internalEditComponents`, plus `save()` / `cancel()`.",
+  },
+  {
+    name: "renderCreateRowDialogContent",
+    type: "( props: EditDialogContentProps<TData> ) => React.ReactNode",
+    required: false,
+    default: null,
+    description:
+      "Replace the create dialog's content (same props, without `row`).",
+  },
+  {
+    name: "positionCreatingRow",
+    type: '"top" | "bottom" | number',
+    required: true,
+    default: null,
+    description:
+      'Where the inline create row (`createDisplayMode: "row"`) appears: `"top"` (default), `"bottom"`, or a row index on the current page to insert it before (with row virtualization an index means `"top"`).',
+  },
+  {
     name: "renderRowActions",
     type: "(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => React.ReactNode",
     required: false,
     default: null,
     description:
-      "Content of the row-actions column, replacing the default edit and menu buttons.",
+      "Your own content in the row-actions column, shown next to the built-in edit button and menu.",
   },
   {
     name: "renderCellActionMenuItems",
@@ -1767,14 +1804,6 @@ export const dataTableOptions: ApiMember[] = [
       "Called when a cell is double-clicked. Double-clicks on controls inside the cell are ignored.",
   },
   {
-    name: "refs",
-    type: "DataTableRefs",
-    required: true,
-    default: null,
-    description:
-      "DOM refs to the table's structural elements (populated after mount).",
-  },
-  {
     name: "enableRowVirtualization",
     type: "boolean",
     required: true,
@@ -1809,7 +1838,8 @@ export const dataTableOptions: ApiMember[] = [
     type: "number",
     required: false,
     default: null,
-    description: "Flat height (px) applied to every row.",
+    description:
+      "Flat height (px) applied to every row. Overridden per-row by `getRowHeight`. Also seeds the virtualizer estimate.",
   },
   {
     name: "getRowHeight",
@@ -1817,7 +1847,7 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      'Per-row height: a px number, `"auto"` (wrap + grow), or `null` for default.',
+      'Per-row height. Return a px number to pin the row, `"auto"` to let it wrap and grow to fit its content (even with column resizing on), or `null` to fall back to `rowHeight` / the density default. Applies to data rows.',
   },
   {
     name: "rowVirtualizerOptions",
@@ -1873,7 +1903,7 @@ export const dataTableOptions: ApiMember[] = [
     required: true,
     default: null,
     description:
-      "Load more rows as the user scrolls near the bottom (auto-hides the pager).",
+      "Load more rows as the user scrolls near the bottom (infinite append). When on, the pager is hidden and pagination is forced to a single growing page, so all appended rows render. Fully controlled: the table calls `onLoadMore` only when the bottom sentinel nears the viewport AND `hasNextPage` AND `!isFetchingNextPage`. Pairs directly with TanStack Query's `useInfiniteQuery` (`fetchNextPage`/`hasNextPage`/`isFetchingNextPage`). Default false.",
   },
   {
     name: "onLoadMore",
@@ -1881,28 +1911,30 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called when the sentinel nears the viewport and more rows can be loaded.",
+      "Called to request the next chunk, once each time the bottom comes near. Append the result to `data`, in a new array also when the chunk was empty: the next one follows, up to 10 times in a row without new rows. After a load that left the same array (it failed), it is called again when the user scrolls away and back.",
   },
   {
     name: "hasNextPage",
     type: "boolean",
     required: true,
     default: null,
-    description: "Consumer flag: more rows exist to load.",
+    description: "Whether more rows remain to be loaded. Default false.",
   },
   {
     name: "isFetchingNextPage",
     type: "boolean",
     required: true,
     default: null,
-    description: "Consumer flag: a load is currently in flight.",
+    description:
+      "Whether a load is currently in flight (blocks re-triggering). Default false.",
   },
   {
     name: "infiniteScrollThreshold",
     type: "number",
     required: true,
     default: null,
-    description: "Distance (px) from the bottom at which to prefetch.",
+    description:
+      "Distance in px from the bottom at which to prefetch. Default 200.",
   },
   {
     name: "positionPagination",
@@ -1919,20 +1951,6 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       'Pagination control style: `"default"` (range label + first/prev/next/last buttons), `"pages"` (numbered page buttons), or `"custom"` (render your own via `renderBottomToolbarCustomActions`). Default "default".',
-  },
-  {
-    name: "pageSizeOptions",
-    type: "number[]",
-    required: true,
-    default: null,
-    description: "Choices in the rows-per-page select.",
-  },
-  {
-    name: "slotProps",
-    type: "DataTableSlots<TData> | undefined",
-    required: true,
-    default: null,
-    description: "Props for the table's parts; see the `slotProps` option.",
   },
   {
     name: "columnFilterDisplayMode",
@@ -1967,11 +1985,12 @@ export const dataTableOptions: ApiMember[] = [
       'Where the group-by drop zone renders (grouping only). Default "top".',
   },
   {
-    name: "enableRowSelection",
+    name: "enableTreeGuides",
     type: "boolean",
     required: true,
     default: null,
-    description: "Whether rows can be selected.",
+    description:
+      'Tree data: draw a vertical guide line per depth level, full row height. With `positionExpandColumn: "inline"` each level is as wide as the chevron slot and its gap; without it, a narrower level.',
   },
   {
     name: "selectAllMode",
@@ -1988,14 +2007,6 @@ export const dataTableOptions: ApiMember[] = [
     default: null,
     description:
       "Show the select-all checkbox in the selection column header. Default true.",
-  },
-  {
-    name: "enableBatchRowSelection",
-    type: "boolean",
-    required: true,
-    default: null,
-    description:
-      "Shift-click a row's checkbox to select or clear the range since the last click.",
   },
   {
     name: "enableTopToolbar",
@@ -2179,7 +2190,7 @@ export const tableMethods: ApiMember[] = [
     required: true,
     default: null,
     description:
-      "Resize a single column to fit its widest visible value (header + data).",
+      "Resize a single column to fit its widest value (header + data) in the rows of the current page, or in all of them without pagination.",
   },
   {
     name: "autoSizeAllColumns",
@@ -2311,20 +2322,6 @@ export const localizationKeys: ApiMember[] = [
     description: "",
   },
   {
-    name: "sortedAscending",
-    type: "string",
-    required: true,
-    default: "Sorted ascending",
-    description: "",
-  },
-  {
-    name: "sortedDescending",
-    type: "string",
-    required: true,
-    default: "Sorted descending",
-    description: "",
-  },
-  {
     name: "columnActions",
     type: "string",
     required: true,
@@ -2416,31 +2413,10 @@ export const localizationKeys: ApiMember[] = [
     description: "",
   },
   {
-    name: "groupedBy",
-    type: "string",
-    required: true,
-    default: "Grouped by",
-    description: "",
-  },
-  {
     name: "dropToGroupBy",
     type: "string",
     required: true,
     default: "Drag a column here to group by it",
-    description: "",
-  },
-  {
-    name: "expand",
-    type: "string",
-    required: true,
-    default: "Expand",
-    description: "",
-  },
-  {
-    name: "collapse",
-    type: "string",
-    required: true,
-    default: "Collapse",
     description: "",
   },
   {
@@ -2469,13 +2445,6 @@ export const localizationKeys: ApiMember[] = [
     type: "string",
     required: true,
     default: "Column visibility",
-    description: "",
-  },
-  {
-    name: "toggleColumnVisibility",
-    type: "string",
-    required: true,
-    default: "Toggle column visibility",
     description: "",
   },
   {
@@ -2834,20 +2803,6 @@ export const localizationKeys: ApiMember[] = [
     description: "",
   },
   {
-    name: "delete",
-    type: "string",
-    required: true,
-    default: "Delete",
-    description: "",
-  },
-  {
-    name: "create",
-    type: "string",
-    required: true,
-    default: "Create",
-    description: "",
-  },
-  {
     name: "createNewRow",
     type: "string",
     required: true,
@@ -2859,13 +2814,6 @@ export const localizationKeys: ApiMember[] = [
     type: "string",
     required: true,
     default: "Edit row",
-    description: "",
-  },
-  {
-    name: "required",
-    type: "string",
-    required: true,
-    default: "Required",
     description: "",
   },
   {
@@ -2985,6 +2933,69 @@ export const localizationKeys: ApiMember[] = [
     required: true,
     default: '(position) => `Row ${position.toLocaleString("en")}`',
     description: "",
+  },
+  {
+    name: "sortedAscending",
+    type: "string",
+    required: false,
+    default: "Sorted ascending",
+    description: "Not used by the table.",
+  },
+  {
+    name: "sortedDescending",
+    type: "string",
+    required: false,
+    default: "Sorted descending",
+    description: "Not used by the table.",
+  },
+  {
+    name: "groupedBy",
+    type: "string",
+    required: false,
+    default: "Grouped by",
+    description: "Not used by the table.",
+  },
+  {
+    name: "expand",
+    type: "string",
+    required: false,
+    default: "Expand",
+    description: "Not used by the table.",
+  },
+  {
+    name: "collapse",
+    type: "string",
+    required: false,
+    default: "Collapse",
+    description: "Not used by the table.",
+  },
+  {
+    name: "toggleColumnVisibility",
+    type: "string",
+    required: false,
+    default: "Toggle column visibility",
+    description: "Not used by the table.",
+  },
+  {
+    name: "delete",
+    type: "string",
+    required: false,
+    default: "Delete",
+    description: "Not used by the table.",
+  },
+  {
+    name: "create",
+    type: "string",
+    required: false,
+    default: "Create",
+    description: "Not used by the table.",
+  },
+  {
+    name: "required",
+    type: "string",
+    required: false,
+    default: "Required",
+    description: "Not used by the table.",
   },
 ]
 

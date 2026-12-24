@@ -18,7 +18,10 @@ import {
   getInlineExpandAllWidth,
   type HeaderControlsOptions,
 } from "../helpers/header-controls"
-import { measureColumnWidth } from "../helpers/measure-column-width"
+import {
+  applyTextTransform,
+  measureColumnWidth,
+} from "../helpers/measure-column-width"
 import { getTreeCellInsetRem } from "../helpers/tree-inset"
 
 /**
@@ -42,8 +45,9 @@ export function useColumnAutosize<TData extends RowData>(
         .filter((column) => column.getCanResize())
       if (columns.length === 0) return
 
-      // Font + horizontal padding come from real rendered cells so measurement
-      // matches the actual type scale and density; fall back to sane defaults.
+      // The text style and horizontal padding come from real rendered cells so
+      // measurement matches the actual type scale and density; fall back to
+      // sane defaults.
       const containerEl = table.dataTable.refs.tableContainerRef.current
       const readCell = (selector: string) => {
         const cell = containerEl?.querySelector<HTMLElement>(selector)
@@ -52,10 +56,20 @@ export function useColumnAutosize<TData extends RowData>(
         return {
           font: cs.font || "14px sans-serif",
           padding: parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight),
+          // "normal" is no number.
+          letterSpacing: parseFloat(cs.letterSpacing) || 0,
+          textTransform: cs.textTransform,
+          text: cell.textContent ?? "",
         }
       }
       const sample = readCell(`tbody td${NOT_IN_LEAVE_COPY}`) ??
-        readCell("thead th") ?? { font: "14px sans-serif", padding: 24 }
+        readCell("thead th") ?? {
+          font: "14px sans-serif",
+          padding: 24,
+          letterSpacing: 0,
+          textTransform: "none",
+          text: "",
+        }
 
       // A column's raw values are all that its cells show, except in these
       // cases. The room for the header controls then stays beside the values
@@ -86,11 +100,6 @@ export function useColumnAutosize<TData extends RowData>(
       for (const column of columns) {
         const columnId = column.id
         const rows = allRows.filter((row) => isUnspanned(row, columnId))
-        const values = rows.map((row) => {
-          const value = row.getValue(columnId)
-          return value == null ? "" : String(value)
-        })
-        const headerText = getColumnLabel(column)
         // The tree column holds the indentation of each row (and its inline
         // chevron) and the expand-all button.
         const isTreeColumn = columnId === indentedColumnId
@@ -123,10 +132,24 @@ export function useColumnAutosize<TData extends RowData>(
         const cell =
           readCell(`tbody td${inColumn}${NOT_IN_LEAVE_COPY}`) ?? sample
         const headerCell = readCell(`thead th${inColumn}`) ?? sample
+        // A total is often wider than each of the values it adds up.
+        const footerCell = readCell(`tfoot td${inColumn}[colspan="1"]`)
 
-        const width = measureColumnWidth(values, headerText, {
+        const values = rows.map((row) => {
+          const value = row.getValue(columnId)
+          return value == null
+            ? ""
+            : applyTextTransform(String(value), cell.textTransform)
+        })
+        const headerText = applyTextTransform(
+          getColumnLabel(column),
+          headerCell.textTransform
+        )
+
+        const valuesWidth = measureColumnWidth(values, headerText, {
           ...cell,
           headerFont: headerCell.font,
+          headerLetterSpacing: headerCell.letterSpacing,
           headerPadding: Math.max(headerCell.padding, sample.padding),
           headerExtraWidth,
           valueExtraWidth:
@@ -135,6 +158,14 @@ export function useColumnAutosize<TData extends RowData>(
               : 0,
           valueInsets,
         })
+        const footerWidth = footerCell
+          ? measureColumnWidth(
+              [applyTextTransform(footerCell.text, footerCell.textTransform)],
+              "",
+              footerCell
+            )
+          : 0
+        const width = Math.max(valuesWidth, footerWidth)
 
         // Respect any per-column size bounds from the column def.
         const { maxSize } = column.columnDef

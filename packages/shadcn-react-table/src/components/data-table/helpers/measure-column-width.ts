@@ -3,10 +3,15 @@ export interface MeasureColumnWidthOptions {
   font: string
   /** Total horizontal padding (left + right) of the column's cells in px. */
   padding: number
+  /** Extra space after each character of a value, in px. Default 0. */
+  letterSpacing?: number
   /** CSS `font` shorthand of the header. Default: `font`. */
   headerFont?: string
   /** Total horizontal padding of the header cell in px. Default: `padding`. */
   headerPadding?: number
+  /** Extra space after each character of the header in px. Default:
+   *  `letterSpacing`. */
+  headerLetterSpacing?: number
   /** Extra space beside the header text for its controls (sort icon, actions
    *  trigger). Default 0. */
   headerExtraWidth?: number
@@ -35,13 +40,27 @@ function getContext(): CanvasRenderingContext2D | null {
   return sharedCtx
 }
 
+/** The text as a cell with this CSS `text-transform` shows it. */
+export function applyTextTransform(text: string, transform: string): string {
+  switch (transform) {
+    case "uppercase":
+      return text.toUpperCase()
+    case "lowercase":
+      return text.toLowerCase()
+    case "capitalize":
+      return text.replace(/(^|\s)\S/g, (start) => start.toUpperCase())
+    default:
+      return text
+  }
+}
+
 /**
  * Measure the width a column needs to fit its widest value without wrapping.
  *
  * Canvas text measurement covers every value the caller passes in, also those
  * of rows that virtualization does not render, at the cost of not accounting
- * for custom cell markup: it measures the raw strings. Falls back to a rough character estimate when no
- * canvas is available (non-browser environments).
+ * for custom cell markup: it measures the raw strings. Falls back to a rough
+ * character estimate when no canvas is available (non-browser environments).
  */
 export function measureColumnWidth(
   values: string[],
@@ -51,8 +70,10 @@ export function measureColumnWidth(
   const {
     font,
     padding,
+    letterSpacing = 0,
     headerFont = font,
     headerPadding = padding,
+    headerLetterSpacing = letterSpacing,
     headerExtraWidth = 0,
     valueExtraWidth = 0,
     valueInsets,
@@ -73,12 +94,16 @@ export function measureColumnWidth(
   const capped = (text: string, space: number) =>
     Math.min(maxWidth, measure(text) + space)
   setFont(headerFont)
-  let width = capped(headerText, headerPadding + headerExtraWidth)
+  let width = capped(
+    headerText,
+    headerPadding + headerExtraWidth + headerText.length * headerLetterSpacing
+  )
   setFont(font)
   values.forEach((value, index) => {
     width = Math.max(
       width,
-      capped(value, padding + valueExtraWidth) + (valueInsets?.[index] ?? 0)
+      capped(value, padding + valueExtraWidth + value.length * letterSpacing) +
+        (valueInsets?.[index] ?? 0)
     )
   })
   return Math.ceil(width)

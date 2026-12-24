@@ -35,6 +35,8 @@ function mount(options: Partial<UseDataTableOptions<Row>> = {}) {
       enableColumnResizing: true,
       // Draws every column at its size.
       layoutMode: "grid-no-grow",
+      // The new widths are there at once, to be measured.
+      enableAnimations: false,
       ...options,
     })
     instance = table
@@ -94,6 +96,39 @@ describe("fitting a column to its values", () => {
       const cell = mark.closest("td")!
       expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth)
     }
+  })
+
+  it.each(["uppercase", "capitalize", "tracking-widest"])(
+    "fits values and a header that are drawn %s",
+    async (className) => {
+      const table = mount({
+        slotProps: { bodyCell: { className }, headCell: { className } },
+      })
+      await fit(table)
+      const cell = longCell("a")
+      expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth)
+      // It still leaves no room to spare.
+      expect(cell.clientWidth - neededWidth(cell)).toBeLessThanOrEqual(3)
+      const label = screen.getByText(LONG_HEADER)
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth)
+    }
+  )
+
+  it("fits a footer that is wider than the values", async () => {
+    const table = mount({
+      data: [{ id: "1", a: "7", b: "7", c: "7" }],
+      columns: [
+        { accessorKey: "a", header: "A", footer: "Total: 777,777,777.75" },
+        { accessorKey: "b", header: "B", footer: () => <div>1</div> },
+      ],
+    })
+    await fit(table)
+    const footer = document.querySelector<HTMLElement>(
+      'tfoot td[data-column-id="a"]'
+    )!
+    expect(footer.scrollWidth).toBeLessThanOrEqual(footer.clientWidth)
+    // A block in the footer is as wide as the column, and must not hold it.
+    expect(table.getColumn("b")!.getSize()).toBeLessThan(120)
   })
 
   it.each<Density>(["compact", "comfortable", "spacious"])(
