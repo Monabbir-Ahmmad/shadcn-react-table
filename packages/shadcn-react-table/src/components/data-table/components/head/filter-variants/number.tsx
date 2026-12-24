@@ -5,6 +5,7 @@ import type { RowData } from "@tanstack/react-table"
 import { InputGroupInput } from "@workspace/ui/components/input-group"
 
 import { VALUELESS_MODES, type FilterMode } from "../../../fns/filter-fns"
+import { getColumnLabel } from "../../../helpers/column-label"
 import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
 import {
   BETWEEN_MODES,
@@ -77,6 +78,7 @@ function NumberRangeInputs<TData extends RowData, TValue>({
 
   const input = (index: 0 | 1) => {
     const label = index === 0 ? localization.min : localization.max
+    const field = localization.filterByColumn(getColumnLabel(column))
     const withBound = (bound: Bound): readonly [Bound, Bound] =>
       index === 0 ? [bound, draft[1]] : [draft[0], bound]
     return (
@@ -96,7 +98,7 @@ function NumberRangeInputs<TData extends RowData, TValue>({
           value={String(draft[index])}
           onChange={(e) => change(withBound(e.target.value))}
           placeholder={label}
-          aria-label={label}
+          aria-label={`${field} (${label})`}
           className={GROUP_CONTROL_CLASS}
         />
       </FilterInputGroup>

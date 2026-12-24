@@ -18,6 +18,7 @@ import type {
 } from "../../../core/types"
 import type { DataTableColumn } from "../../../core/table-types"
 import { getModeFn, type FilterMode } from "../../../fns/filter-fns"
+import { asNumber } from "../../../fns/filter-modes"
 import { getColumnLabel } from "../../../helpers/column-label"
 import {
   getEffectiveMode,
@@ -216,6 +217,18 @@ export function usesCustomFilterFn<TData extends RowData, TValue>(
   return !getModeFn(mode) || !isModeFilterFn(column.columnDef.filterFn)
 }
 
+const collator = new Intl.Collator(undefined, { numeric: true })
+
+/** Numbers by value first, then text, where "Item 2" goes before "Item 10". */
+function compareOptions(a: string, b: string): number {
+  const numberA = asNumber(a)
+  const numberB = asNumber(b)
+  if (numberA !== null && numberB !== null) return numberA - numberB
+  if (numberA !== null) return -1
+  if (numberB !== null) return 1
+  return collator.compare(a, b)
+}
+
 /**
  * Options for select-style variants: explicit `meta.filterSelectOptions` or
  * faceted values. A `picked` value the list has lost (another filter left no
@@ -230,7 +243,9 @@ export function useSelectOptions<TData extends RowData, TValue>(
     const counts = new Map<string, number>()
     for (const [value, count] of facets) {
       if (value == null) continue
-      counts.set(String(value), count)
+      // 1 and "1" are one option.
+      const key = String(value)
+      counts.set(key, (counts.get(key) ?? 0) + count)
     }
     const kept = (Array.isArray(picked) ? picked : [picked])
       .filter((value) => value != null && value !== "")
@@ -244,7 +259,9 @@ export function useSelectOptions<TData extends RowData, TValue>(
       return { options, counts }
     }
     const options = Array.from(new Set([...counts.keys(), ...kept]))
-      .sort((a, b) => a.localeCompare(b))
+      // Picking a blank one would only clear the filter.
+      .filter((value) => value !== "")
+      .sort(compareOptions)
       .map((value) => ({ label: value, value }))
     return { options, counts }
   }, [facets, column.columnDef.meta?.filterSelectOptions, picked])

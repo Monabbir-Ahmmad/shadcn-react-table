@@ -86,17 +86,30 @@ export async function copyText(text: string): Promise<boolean> {
     }
   }
   if (typeof document === "undefined") return false
+  // Selected text of the page, not a field: a field takes the focus from the
+  // cell, and an open dialog or the full-screen table takes it back before the
+  // copy.
+  const el = document.createElement("span")
+  el.textContent = text
+  el.style.cssText =
+    "position:fixed;opacity:0;white-space:pre;-webkit-user-select:text;user-select:text"
+  // The plain text, without the page's fonts and colors.
+  el.addEventListener("copy", (event) => {
+    event.stopPropagation()
+    if (!event.clipboardData) return
+    event.preventDefault()
+    event.clipboardData.setData("text/plain", text)
+  })
+  document.body.appendChild(el)
   try {
-    const el = document.createElement("textarea")
-    el.value = text
-    el.style.position = "fixed"
-    el.style.opacity = "0"
-    document.body.appendChild(el)
-    el.select()
+    const selection = document.getSelection()
+    selection?.selectAllChildren(el)
     const ok = document.execCommand("copy")
-    document.body.removeChild(el)
+    selection?.removeAllRanges()
     return ok
   } catch {
     return false
+  } finally {
+    el.remove()
   }
 }

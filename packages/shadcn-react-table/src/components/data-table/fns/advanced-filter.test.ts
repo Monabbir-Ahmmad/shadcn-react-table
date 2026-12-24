@@ -107,6 +107,23 @@ describe("advanced filter rules on dates and times", () => {
   )
 })
 
+describe("advanced filter rules on numbers", () => {
+  it.each<[AdvancedFilterOperator, string, string | undefined, number[]]>([
+    ["equals", "10.0", undefined, [10]],
+    ["notEquals", "10.0", undefined, [9, 11]],
+    ["greaterThan", "9.5", undefined, [10, 11]],
+    ["lessThanOrEqual", "10", undefined, [9, 10]],
+    ["between", "9.5", "10", [10]],
+  ])("%s %s %s", (operator, value, value2, expected) => {
+    for (const variant of ["range", "range-slider"] as const) {
+      const passing = [9, 10, 11].filter((cell) =>
+        applyOperator(cell, operator, value, value2, variant)
+      )
+      expect(passing).toEqual(expected)
+    }
+  })
+})
+
 describe("isActiveRule", () => {
   it("needs every value the operator compares with", () => {
     expect(isActiveRule({ operator: "contains", value: "" })).toBe(false)

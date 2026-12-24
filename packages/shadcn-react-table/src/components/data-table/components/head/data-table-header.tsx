@@ -69,7 +69,7 @@ export function DataTableHeader<TData extends RowData>({
   // are drawn apart from them, at the edges, and stay in place.
   const sortableColumnIds = table
     .getCenterVisibleLeafColumns()
-    .map((c) => dndId(c.id))
+    .map((c) => dndId("column", c.id))
 
   const filterRowVisible = isFilterRowVisible(table)
   const headerGroups = table.getHeaderGroups()

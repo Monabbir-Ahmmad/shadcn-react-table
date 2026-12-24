@@ -63,15 +63,19 @@ export function ExpandAllButton<TData extends RowData>({
   if (!dt(table).enableExpandAll || !table.getCanSomeRowsExpand()) {
     return children
   }
+  // What a click does follows this same check, so the name and the icon do too.
+  const isAllExpanded = table.getIsAllRowsExpanded()
   return (
     <Button
       variant="ghost"
       size="icon-xs"
-      aria-label={localization.expandAll}
+      aria-label={
+        isAllExpanded ? localization.collapseAll : localization.expandAll
+      }
       onClick={table.getToggleAllRowsExpandedHandler()}
       className={className}
     >
-      {table.getIsAllRowsExpanded() ? (
+      {isAllExpanded ? (
         <icons.expanded />
       ) : (
         <icons.collapsed className="rtl:rotate-180" />

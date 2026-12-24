@@ -100,7 +100,7 @@ export function shouldShowColumnFilterButton<TData extends RowData, TValue>(
 /**
  * Width (px) to reserve beside the label for the header affordances that will
  * actually render for this column — the sort indicator plus any of the drag
- * grip, actions trigger, and filter button. Used as `extraWidth` when
+ * grip, actions trigger, and filter button. Used as `headerExtraWidth` when
  * autosizing and as the controls portion of {@link getHeaderControlsMinWidth}.
  */
 export function getHeaderControlsWidth<TData extends RowData, TValue>(

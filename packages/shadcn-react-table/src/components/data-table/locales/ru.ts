@@ -173,4 +173,17 @@ export const dataTableLocalizationRu: DataTableLocalization = {
   dragInstructionsRow:
     "Чтобы взять строку, переведите фокус на одну из её ячеек и нажмите пробел. Во время перетаскивания перемещайте её стрелками вверх и вниз. Нажмите пробел ещё раз, чтобы отпустить строку, или Escape, чтобы отменить.", // needs review
   dragOverRefused: (label, over) => `Нельзя отпустить на ${over}: ${label}.`, // needs review
+  aggregationFns: {
+    sum: "Сумма", // needs review
+    mean: "Среднее", // needs review
+    median: "Медиана", // needs review
+    min: "Мин", // needs review
+    max: "Макс", // needs review
+    count: "Количество", // needs review
+    unique: "Уникальные", // needs review
+    uniqueCount: "Количество уникальных", // needs review
+    extent: "Диапазон", // needs review
+    first: "Первое", // needs review
+    last: "Последнее", // needs review
+  },
 }

@@ -11,7 +11,14 @@ import type { DataTableInstance } from "../../../core/types"
 import type { DataTableHeader } from "../../../core/table-types"
 import { dt } from "../../../core/internal"
 
-/** Drag handle to grab the resize edge of a column header. */
+type PressEvent = React.MouseEvent | React.TouchEvent
+
+/** Where a mouse or touch event is, from the left of the window. */
+const getPointerX = (event: PressEvent | MouseEvent | TouchEvent) =>
+  ("touches" in event ? event.touches[0] : event)?.clientX
+
+/** Drag handle to grab the resize edge of a column header, or of a group
+ *  header, which resizes the columns under it. */
 export function ColumnResizeHandle<TData extends RowData, TValue>({
   header,
   table,
@@ -20,7 +27,12 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   table: DataTableInstance<TData>
 }) {
   if (!header.column.getCanResize()) return null
-  const { column } = header
+  // The columns that this handle resizes: the header's own, or the ones under
+  // a group header, whose width is theirs added up.
+  const leaves = header
+    .getLeafHeaders()
+    .filter((leaf) => !leaf.subHeaders.length)
+    .map((leaf) => leaf.column)
   // In grid mode a growing column is wider than its size by its share of the
   // spare width (written on the surface, see `useColumnGrow`). Read when
   // used: the shares change without re-rendering the header.
@@ -31,17 +43,48 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
       Number(surface.style.getPropertyValue(getColumnGrowVar(columnId))) || 0
     )
   }
-  const size = column.getSize()
-  const { minSize, maxSize } = column.columnDef
-  const min = typeof minSize === "number" ? minSize : 0
-  const max =
-    typeof maxSize === "number" && maxSize < Number.MAX_SAFE_INTEGER
-      ? maxSize
-      : undefined
+  type Leaf = (typeof leaves)[number]
+  const shownOf = (leaf: Leaf) => leaf.getSize() + growOf(leaf.id)
+  const minOf = (leaf: Leaf) => leaf.columnDef.minSize ?? 0
+  const maxOf = (leaf: Leaf) => leaf.columnDef.maxSize ?? Infinity
+  const sum = (widthOf: (leaf: Leaf) => number) =>
+    leaves.reduce((total, leaf) => total + widthOf(leaf), 0)
+  const max = sum(maxOf)
+  // A column without a maximum has a huge one from TanStack.
+  const hasMax = max < Number.MAX_SAFE_INTEGER
 
-  const resizeTo = (next: number) => {
-    const clamped = Math.round(Math.min(max ?? Infinity, Math.max(min, next)))
-    table.setColumnSizing((prev) => ({ ...prev, [column.id]: clamped }))
+  const resizeTo = (widthOf: (leaf: Leaf) => number) => {
+    const sizes = leaves.map((leaf) => [
+      leaf.id,
+      Math.min(maxOf(leaf), Math.max(minOf(leaf), widthOf(leaf))),
+    ])
+    table.setColumnSizing((prev) => ({
+      ...prev,
+      ...Object.fromEntries(sizes),
+    }))
+  }
+
+  // The columns under a group header share the step in proportion to their
+  // widths, as they share the distance of a drag.
+  const resizeBy = (step: number) => {
+    const shown = sum(shownOf)
+    const next = Math.max(0, Math.round(shown + step))
+    resizeTo((leaf) => {
+      const share = shown > 0 ? shownOf(leaf) / shown : 1 / leaves.length
+      return Math.round(next * share * 100) / 100
+    })
+  }
+
+  // Fits the columns to their content, or gives them their first size back.
+  const fit = () => {
+    if (dt(table).enableColumnAutosize) {
+      dt(table).autoSizeColumn(header.column.id)
+      return
+    }
+    const ids = new Set(leaves.map((leaf) => leaf.id))
+    table.setColumnSizing((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([id]) => !ids.has(id)))
+    )
   }
 
   // Arrow keys resize by 10px (Shift: 50px), toward the column's far edge on
@@ -51,15 +94,12 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
     const step = event.shiftKey ? 50 : 10
     const grow = dt(table).direction === "rtl" ? "ArrowLeft" : "ArrowRight"
     const shrink = grow === "ArrowRight" ? "ArrowLeft" : "ArrowRight"
-    const shown = size + growOf(column.id)
-    if (event.key === grow) resizeTo(shown + step)
-    else if (event.key === shrink) resizeTo(shown - step)
-    else if (event.key === "Home") resizeTo(min)
-    else if (event.key === "End" && max != null) resizeTo(max)
-    else if (event.key === "Enter") {
-      if (dt(table).enableColumnAutosize) dt(table).autoSizeColumn(column.id)
-      else column.resetSize()
-    } else return
+    if (event.key === grow) resizeBy(step)
+    else if (event.key === shrink) resizeBy(-step)
+    else if (event.key === "Home") resizeTo(minOf)
+    else if (event.key === "End" && hasMax) resizeTo(maxOf)
+    else if (event.key === "Enter") fit()
+    else return
     event.preventDefault()
     event.stopPropagation()
   }
@@ -69,22 +109,43 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   // the drag moves its edge from where it is), committed before TanStack
   // reads the start size.
   const resizeHandler = header.getResizeHandler()
-  const startResize = (event: unknown) => {
-    const grown = header
-      .getLeafHeaders()
-      .filter((leaf) => !leaf.subHeaders.length)
-      .flatMap(({ column: leaf }) => {
-        const grow = growOf(leaf.id)
-        return grow > 0 ? [[leaf.id, leaf.getSize() + grow] as const] : []
-      })
-    if (grown.length)
-      flushSync(() =>
-        table.setColumnSizing((prev) => ({
-          ...prev,
-          ...Object.fromEntries(grown),
-        }))
-      )
+  const startResize = (event: PressEvent) => {
+    if (leaves.some((leaf) => growOf(leaf.id) > 0)) {
+      flushSync(() => resizeTo(shownOf))
+    }
     resizeHandler(event)
+  }
+
+  // A press resizes once the pointer moves sideways. Until then nothing is
+  // written, so a click leaves the sizes as they are: TanStack writes the
+  // size of every column it resizes on release, also when it did not change,
+  // and a column with a size of its own no longer grows.
+  const onPress = (event: PressEvent) => {
+    const isTouch = "touches" in event
+    // The right button opens a menu, which can take the release: the column
+    // would then follow the pointer with no button pressed.
+    if (isTouch ? event.touches.length > 1 : event.button !== 0) return
+    const startX = getPointerX(event)
+    const waiting = new AbortController()
+    const stopWaiting = () => waiting.abort()
+    // On the window and in the capture phase, so TanStack's own listeners on
+    // the document still receive this first move.
+    const options = { capture: true, signal: waiting.signal }
+    const onMove = (move: MouseEvent | TouchEvent) => {
+      // Released where the page could not see it, such as over a menu.
+      const isReleased = "buttons" in move && move.buttons === 0
+      if (!isReleased && getPointerX(move) === startX) return
+      stopWaiting()
+      if (!isReleased) startResize(event)
+    }
+    if (isTouch) {
+      window.addEventListener("touchmove", onMove, options)
+      window.addEventListener("touchend", stopWaiting, options)
+      window.addEventListener("touchcancel", stopWaiting, options)
+    } else {
+      window.addEventListener("mousemove", onMove, options)
+      window.addEventListener("mouseup", stopWaiting, options)
+    }
   }
 
   return (
@@ -92,18 +153,14 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
       role="separator"
       tabIndex={0}
       aria-orientation="vertical"
-      aria-valuenow={Math.round(size)}
-      aria-valuemin={min}
-      aria-valuemax={max}
+      aria-valuenow={Math.round(header.getSize())}
+      aria-valuemin={sum(minOf)}
+      aria-valuemax={hasMax ? max : undefined}
       onKeyDown={onKeyDown}
       aria-label={dt(table).localization.resizeColumn}
-      onMouseDown={startResize}
-      onTouchStart={startResize}
-      onDoubleClick={() =>
-        dt(table).enableColumnAutosize
-          ? dt(table).autoSizeColumn(header.column.id)
-          : header.column.resetSize()
-      }
+      onMouseDown={onPress}
+      onTouchStart={onPress}
+      onDoubleClick={fit}
       className={cn(
         // Hidden at rest; a faint divider appears while the cursor is anywhere
         // in the header row (group/th), strengthens to primary on direct hover,

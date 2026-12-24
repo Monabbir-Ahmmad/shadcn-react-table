@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
@@ -58,6 +58,39 @@ function mount(options: Options = {}) {
   const view = render(<Harness {...options} onTable={(t) => (instance = t)} />)
   return { view, table: () => instance }
 }
+
+describe("the footer", () => {
+  const status = columns[1]!
+
+  it("goes away with the last column that has one", () => {
+    const { table } = mount({
+      columns: [{ accessorKey: "name", header: "Name" }, status],
+    })
+    expect(document.querySelector("tfoot")).not.toBeNull()
+    act(() => table().setColumnVisibility({ status: false }))
+    expect(document.querySelector("tfoot")).toBeNull()
+    act(() => table().setColumnVisibility({}))
+    expect(document.querySelector("tfoot")).not.toBeNull()
+  })
+
+  it("shows one that only a column group has", () => {
+    const { table } = mount({
+      enableKeyboardNavigation: true,
+      columns: [
+        {
+          id: "person",
+          header: "Person",
+          footer: "Everyone",
+          columns: [{ accessorKey: "name", header: "Name" }],
+        },
+        { accessorKey: "status", header: "Status" },
+      ],
+    })
+    expect(screen.getByText("Everyone").closest("tfoot")).not.toBeNull()
+    act(() => table().setColumnVisibility({ name: false }))
+    expect(document.querySelector("tfoot")).toBeNull()
+  })
+})
 
 describe("footer cells", () => {
   it("paint an opaque background so pinned/sticky cells cover body text", () => {

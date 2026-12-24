@@ -177,6 +177,40 @@ describe.each(layouts)("scrollToIndex with %s", (_, options) => {
   })
 })
 
+describe("rows listed in the body above the virtualized ones", () => {
+  it.each<[string, Partial<UseDataTableOptions<Row>>]>([
+    ["pinned", {}],
+    // Its form is one row more.
+    ["pinned and created", { state: { isCreating: true } }],
+  ])("leave no blank space when they are many: %s", async (_, options) => {
+    render(
+      <Table
+        enableRowPinning
+        rowPinningDisplayMode="static"
+        createDisplayMode="row"
+        initialState={{
+          rowPinning: {
+            top: rows.slice(0, 20).map((row) => row.id),
+            bottom: [],
+          },
+        }}
+        {...options}
+      />
+    )
+    await settle()
+    const list = document.querySelector("tbody")!
+    for (const scrollTop of [600, 1200, 3000, 8000]) {
+      surface().scrollTop = scrollTop
+      await settle()
+      const box = surface().getBoundingClientRect()
+      for (const spacer of list.querySelectorAll("tr[aria-hidden]")) {
+        const { top, bottom } = spacer.getBoundingClientRect()
+        expect(bottom <= box.top || top >= box.bottom).toBe(true)
+      }
+    }
+  })
+})
+
 describe("scrollToIndex", () => {
   it("follows a filter row that opens and closes", async () => {
     const { rerender } = render(<Table state={{ showColumnFilters: false }} />)

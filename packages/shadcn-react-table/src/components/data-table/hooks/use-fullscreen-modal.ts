@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { NOT_IN_MOTION_COPY } from "../core/motion"
+import { isTextEntry } from "../helpers/key-press"
 import { CELL, DRAGGING, ROVING } from "./use-grid-navigation"
 
 // Never the controls of what motion leaves on screen for a moment: a leaving
@@ -17,8 +18,6 @@ export const TABBABLE = [
 ]
   .map((selector) => selector + NOT_IN_MOTION_COPY)
   .join(", ")
-
-const EDITABLE = new Set(["INPUT", "TEXTAREA", "SELECT"])
 
 /**
  * A menu, popover or listbox that is open: its trigger says so, also while the
@@ -61,8 +60,7 @@ function trapTab(event: KeyEvent, paper: HTMLElement) {
  *  or an open popup it closes, a cell control it goes back from. */
 function ownsEscape(paper: HTMLElement, target: HTMLElement) {
   return (
-    EDITABLE.has(target.tagName) ||
-    target.isContentEditable ||
+    isTextEntry(target) ||
     // The cell itself owns nothing: Escape goes from its control to the cell,
     // then out of full screen.
     target.closest(`[${ROVING}], ${CELL} [role="combobox"]`) !== null ||

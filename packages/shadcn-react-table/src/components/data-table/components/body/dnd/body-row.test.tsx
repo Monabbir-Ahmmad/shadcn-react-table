@@ -130,6 +130,30 @@ describe("rows and drag and drop", () => {
   })
 })
 
+describe("a table that becomes a table of editors", () => {
+  it("keeps a refused text when row ordering is turned on later", () => {
+    const options: Partial<UseDataTableOptions<Row>> = {
+      editDisplayMode: "table",
+      columns: [
+        {
+          accessorKey: "name",
+          header: "Name",
+          meta: { validate: () => "Too short" },
+        },
+      ],
+    }
+    const { rerender } = render(<Table {...options} />)
+    rerender(<Table {...options} enableEditing />)
+    const input = screen.getByDisplayValue("Mason")
+    fireEvent.change(input, { target: { value: "Ma" } })
+    fireEvent.blur(input)
+    rerender(<Table {...options} enableEditing enableRowOrdering />)
+    expect(screen.getByDisplayValue("Ma")).toBe(input)
+    expect(screen.getAllByText("Too short")).not.toHaveLength(0)
+    expect(handles()).toHaveLength(3)
+  })
+})
+
 describe("DataTableDndProvider", () => {
   it("does not render its tables again when it renders", () => {
     let tables = 0

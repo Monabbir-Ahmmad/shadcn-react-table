@@ -174,4 +174,17 @@ export const dataTableLocalizationRo: DataTableLocalization = {
   dragInstructionsRow:
     "Pentru a ridica un rând, focalizați una dintre celulele sale și apăsați bara de spațiu. În timpul tragerii, folosiți săgețile sus și jos pentru a-l muta. Apăsați din nou bara de spațiu pentru a-l lăsa sau Escape pentru a anula.", // needs review
   dragOverRefused: (label, over) => `${label} nu poate fi plasată pe ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Sumă", // needs review
+    mean: "Medie", // needs review
+    median: "Mediană", // needs review
+    min: "Min", // needs review
+    max: "Max", // needs review
+    count: "Număr", // needs review
+    unique: "Valori unice", // needs review
+    uniqueCount: "Număr de valori unice", // needs review
+    extent: "Interval", // needs review
+    first: "Prima", // needs review
+    last: "Ultima", // needs review
+  },
 }

@@ -1,4 +1,6 @@
 import { cn } from "@workspace/ui/lib/utils"
+
+import { mergeDefined } from "../helpers/undefined-values"
 import {
   ArrowDown,
   ArrowUp,
@@ -206,8 +208,8 @@ const PIN_SLOTS = ["pinLeft", "pinRight", "pinTop", "pinBottom"] as const
 export function resolveIcons(
   ...layers: (Partial<DataTableIcons> | undefined)[]
 ): DataTableIcons {
-  const overrides: Partial<DataTableIcons> = Object.assign({}, ...layers)
-  const resolved = { ...defaultIcons, ...overrides }
+  const overrides = mergeDefined<Partial<DataTableIcons>>({}, ...layers)
+  const resolved = mergeDefined(defaultIcons, overrides)
   if (overrides.pin) {
     for (const slot of PIN_SLOTS) {
       if (!overrides[slot]) resolved[slot] = overrides.pin

@@ -175,4 +175,17 @@ export const dataTableLocalizationId: DataTableLocalization = {
     "Untuk mengambil baris, fokuskan salah satu selnya lalu tekan spasi. Saat menyeret, gunakan tombol panah atas dan bawah untuk memindahkannya. Tekan spasi lagi untuk menjatuhkannya, atau tekan Escape untuk membatalkan.", // needs review
   dragOverRefused: (label, over) =>
     `${label} tidak dapat dijatuhkan di ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Jumlah", // needs review
+    mean: "Rata-rata", // needs review
+    median: "Median", // needs review
+    min: "Min", // needs review
+    max: "Maks", // needs review
+    count: "Hitungan", // needs review
+    unique: "Unik", // needs review
+    uniqueCount: "Hitungan unik", // needs review
+    extent: "Rentang", // needs review
+    first: "Pertama", // needs review
+    last: "Terakhir", // needs review
+  },
 }

@@ -37,7 +37,8 @@ export function hasRowDraftErrors<TData extends RowData>(
   return getEditableColumns(table, row).some((column) => {
     const value =
       column.id in rowDraft ? rowDraft[column.id] : row?.getValue(column.id)
-    return column.columnDef.meta?.validate?.(value) != null
+    // An empty message is no error: the field would show no reason for it.
+    return Boolean(column.columnDef.meta?.validate?.(value))
   })
 }
 

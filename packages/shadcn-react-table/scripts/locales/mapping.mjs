@@ -8,7 +8,8 @@
 //                                function parameter. `params` renames the
 //                                placeholders inside the referenced MRT
 //                                strings to our parameter names.
-//   { object: { sub: Mapping } } for `filterModes`/`advancedFilterOperators`
+//   { object: { sub: Mapping } } for `filterModes`, `advancedFilterOperators`
+//                                and `aggregationFns`
 //   { fromLocaleId: true }       set from the locale id (`language`)
 //   { gap: true }                translated by hand (no usable MRT equivalent)
 
@@ -115,6 +116,23 @@ const MAPPING = {
       lessThanOrEqual: { mrt: "filterLessThanOrEqualTo" },
       between: { mrt: "filterBetween" },
       notContains: { gap: true },
+    },
+  },
+  // MRT's `min` and `max` label the two inputs of a range filter ("From" and
+  // "To" in Vietnamese), so they are not reused as names of a calculation.
+  aggregationFns: {
+    object: {
+      sum: { gap: true },
+      mean: { gap: true },
+      median: { gap: true },
+      min: { gap: true },
+      max: { gap: true },
+      count: { gap: true },
+      unique: { gap: true },
+      uniqueCount: { gap: true },
+      extent: { gap: true },
+      first: { gap: true },
+      last: { gap: true },
     },
   },
 }

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { nextFrame } from "../../../../test/browser/pointer"
 import { DataTable } from "./data-table"
 import type { DataTableColumnDef } from "./table-types"
-import type { DataTableInstance } from "./types"
+import type { DataTableInstance, UseDataTableOptions } from "./types"
 import { useDataTable } from "./use-data-table"
 
 afterEach(cleanup)
@@ -380,6 +380,57 @@ describe("pinned row dividers", () => {
   })
 })
 
+describe("sticky pinned rows", () => {
+  function Sections(options: Partial<UseDataTableOptions<Row>>) {
+    const table = useDataTable<Row>({
+      slotProps: { surface: { className: "max-h-[300px]" } },
+      columns: columns
+        .slice(0, 3)
+        .map((column, i) => ({ ...column, footer: `foot-${i}` })),
+      data,
+      getRowId: (row) => row.id,
+      enablePagination: false,
+      enableRowPinning: true,
+      enableAnimations: false,
+      enableStickyFooter: true,
+      initialState: { rowPinning: { top: ["150"], bottom: ["160"] } },
+      ...options,
+    })
+    return <DataTable table={table} />
+  }
+  const box = (el: Element | null) => el!.getBoundingClientRect()
+
+  it("make room for a header and a footer that come later", async () => {
+    const { rerender } = render(
+      <Sections enableTableHead={false} enableTableFooter={false} />
+    )
+    await nextFrame()
+    rerender(<Sections />)
+    await nextFrame()
+    await nextFrame()
+    const pinned = (side: string) =>
+      document.querySelector(`tbody[data-pinned-rows="${side}"]`)
+    expect(box(pinned("bottom")).bottom).toBeLessThanOrEqual(
+      box(document.querySelector("tfoot")).top + 1
+    )
+    surfaceOf(pinned("top")!).scrollTop = 1000
+    await nextFrame()
+    expect(box(pinned("top")).top).toBeGreaterThanOrEqual(
+      box(document.querySelector("thead")).bottom - 1
+    )
+
+    // And move back to the edges when both go.
+    rerender(<Sections enableTableHead={false} enableTableFooter={false} />)
+    await nextFrame()
+    await nextFrame()
+    const surface = box(surfaceOf(pinned("top")!))
+    expect(Math.abs(box(pinned("top")).top - surface.top)).toBeLessThan(2)
+    expect(
+      Math.abs(box(pinned("bottom")).bottom - surface.bottom)
+    ).toBeLessThan(2)
+  })
+})
+
 type RangeRow = { id: string; amount: number; opens: string }
 
 function RangeFilters() {
@@ -427,7 +478,7 @@ describe("range filters", () => {
     render(<RangeFilters />)
     await nextFrame()
     const pairs: [string, string][] = [
-      ["Min", "Max"],
+      ["Filter by Amount (Min)", "Filter by Amount (Max)"],
       ["Filter by Opens (Min)", "Filter by Opens (Max)"],
     ]
     for (const [min, max] of pairs) {

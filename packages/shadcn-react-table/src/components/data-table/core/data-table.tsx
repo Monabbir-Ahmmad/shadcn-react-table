@@ -394,8 +394,9 @@ function DataTableRoot<TData extends RowData>({
   useRowPinningDisplay({
     table,
     surfaceRef: gridRef,
-    stickyHeader: enableStickyHeader,
-    stickyFooter: dt(table).enableStickyFooter,
+    // Only while they are there, so the hook starts over when they come.
+    stickyHeader: enableStickyHeader && enableTableHead,
+    stickyFooter: dt(table).enableStickyFooter && showFooter,
   })
 
   const fullscreen = useFullscreenModal({
@@ -593,15 +594,20 @@ function DataTableRoot<TData extends RowData>({
           {renderCaption && (
             <TableCaption>{renderCaption({ table })}</TableCaption>
           )}
-          {/* Without a header row, a span in the first body row would lose
-              the column widths (see ColumnSizing). */}
-          {!enableTableHead && useSizeVars && getHasColumnSpans(table) && (
-            <ColumnSizing
-              table={table}
-              virtualColumns={virtualColumns}
-              totalWidth={columnVirtualizer.getTotalSize()}
-            />
-          )}
+          {/* The browser takes the widths from the first row. A cell there
+              that spans columns (a header group, or a span in the first body
+              row when there is no header) would lose them (see
+              ColumnSizing). */}
+          {useSizeVars &&
+            (enableTableHead
+              ? table.getHeaderGroups().length > 1
+              : getHasColumnSpans(table)) && (
+              <ColumnSizing
+                table={table}
+                virtualColumns={virtualColumns}
+                totalWidth={columnVirtualizer.getTotalSize()}
+              />
+            )}
           {enableTableHead && (
             <HeaderRegion
               table={table}

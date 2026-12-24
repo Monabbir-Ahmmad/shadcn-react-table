@@ -82,11 +82,14 @@ export function DataTableGlobalFilter<TData extends RowData>({
     canAnimate()
 
   const external = (table.getState().globalFilter ?? "") as string
-  // A value set from outside opens the box (also when the table starts with
-  // a search in `initialState`).
-  const [openedFor, setOpenedFor] = React.useState("")
-  if (external.length > 0 && !expanded && external !== openedFor) {
-    setOpenedFor(external)
+  // A search the table starts with (`initialState`) opens the box. One set from
+  // outside later does too (`onExternalChange`), but not one typed here: the
+  // box can be closed while it holds that.
+  const [opensAtStart, setOpensAtStart] = React.useState(
+    external.length > 0 && !expanded
+  )
+  if (opensAtStart) {
+    setOpensAtStart(false)
     setExpanded(true)
   }
 

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { DataTable } from "./data-table"
@@ -62,6 +63,66 @@ function mount(options: Options = {}) {
   const view = render(<Harness {...options} onTable={(t) => (instance = t)} />)
   return { view, table: () => instance }
 }
+
+describe("clicks in a dialog that a cell opens outside the table", () => {
+  const withDialog: DataTableColumnDef<Person>[] = [
+    {
+      accessorKey: "name",
+      header: "Name",
+      cell: ({ row }) => (
+        <>
+          <span>{row.original.name}</span>
+          {row.id === "1" &&
+            createPortal(
+              <button type="button">In dialog</button>,
+              document.body
+            )}
+        </>
+      ),
+    },
+  ]
+
+  it("reach no row or cell handler", () => {
+    const handlers = {
+      onRowClick: vi.fn(),
+      onCellClick: vi.fn(),
+      onRowDoubleClick: vi.fn(),
+      onCellDoubleClick: vi.fn(),
+    }
+    mount({ columns: withDialog, ...handlers })
+    const button = screen.getByRole("button", { name: "In dialog" })
+    fireEvent.click(button)
+    fireEvent.doubleClick(button)
+    for (const handler of Object.values(handlers)) {
+      expect(handler).not.toHaveBeenCalled()
+    }
+    fireEvent.click(screen.getByText("Mason"))
+    fireEvent.doubleClick(screen.getByText("Mason"))
+    for (const handler of Object.values(handlers)) {
+      expect(handler).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it("do not hide a click on content that the click itself removes", () => {
+    const onRowClick = vi.fn()
+    mount({
+      onRowClick,
+      columns: [
+        {
+          accessorKey: "name",
+          header: "Name",
+          cell: ({ row }) => (
+            <span onClick={(event) => event.currentTarget.replaceChildren()}>
+              <b>{row.original.name}</b>
+            </span>
+          ),
+        },
+      ],
+    })
+    fireEvent.click(screen.getByText("Mason"))
+    expect(onRowClick).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe("in-row controls do not bubble to row/cell click handlers", () => {
   it("still fires onRowClick and onCellClick for a plain cell click", () => {

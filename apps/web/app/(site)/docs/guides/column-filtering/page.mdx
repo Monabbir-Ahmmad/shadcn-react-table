@@ -27,7 +27,7 @@ The slider picks a range. In a mode that compares with one number (Equals, Less 
 
 The date, date-time and time variants share the same modes (equals, before, after, between, empty…); the `-range` variants start in "between".
 
-For `select`, `multi-select` and `autocomplete`, supply `meta.filterSelectOptions` as an array of `{ label, value }`. If you omit them, the options are derived from the column's faceted unique values.
+For `select`, `multi-select` and `autocomplete`, supply `meta.filterSelectOptions` as an array of `{ label, value }`. If you omit them, the options are derived from the column's faceted unique values. When a cell holds a list (tags, say), return its entries from the column's `getUniqueValues`: each one becomes an option, and a row matches when its list has a picked one.
 
 An `autocomplete` filter suggests up to 100 values at a time. When the column has more, typing brings up the ones that contain the text.
 

@@ -173,4 +173,17 @@ export const dataTableLocalizationHe: DataTableLocalization = {
   dragInstructionsRow:
     "כדי להרים שורה, התמקדו באחד התאים שלה ולחצו על רווח. בזמן הגרירה, השתמשו בחצים למעלה ולמטה כדי להזיז אותה. לחצו שוב על רווח כדי להניח אותה, או על Escape כדי לבטל.", // needs review
   dragOverRefused: (label, over) => `לא ניתן לשחרר את ${label} על ${over}.`, // needs review
+  aggregationFns: {
+    sum: "סכום", // needs review
+    mean: "ממוצע", // needs review
+    median: "חציון", // needs review
+    min: "מינימום", // needs review
+    max: "מקסימום", // needs review
+    count: "ספירה", // needs review
+    unique: "ייחודיים", // needs review
+    uniqueCount: "ספירת ייחודיים", // needs review
+    extent: "טווח", // needs review
+    first: "ראשון", // needs review
+    last: "אחרון", // needs review
+  },
 }

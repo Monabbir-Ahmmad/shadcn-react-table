@@ -175,6 +175,84 @@ describe("keyboard navigation", () => {
     expect(tabStops()).toBe(1)
   })
 
+  it.each([
+    ["Alt", "ArrowLeft"],
+    ["Alt", "ArrowRight"],
+    ["Meta", "ArrowLeft"],
+    ["Meta", "ArrowUp"],
+    ["Meta", "Home"],
+    ["Control", "ArrowDown"],
+    ["Control", "PageDown"],
+  ])("leaves %s+%s to the browser", async (modifier, key) => {
+    render(<Table rowCount={5} colCount={4} />)
+    await settle()
+    focusCell("r2c1")
+    // Not a real press: that one would leave the page of the test.
+    const event = new KeyboardEvent("keydown", {
+      key,
+      altKey: modifier === "Alt",
+      metaKey: modifier === "Meta",
+      ctrlKey: modifier === "Control",
+      bubbles: true,
+      cancelable: true,
+    })
+    document.activeElement!.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+    expect(activeText()).toBe("r2c1")
+  })
+
+  it("mirrors the arrows right to left, but not Home, End and Ctrl", async () => {
+    render(
+      <div dir="rtl">
+        <Table rowCount={5} colCount={4} columnResizeDirection="rtl" />
+      </div>
+    )
+    await settle()
+    focusCell("r2c1")
+    await userEvent.keyboard("[ArrowLeft]")
+    expect(activeText()).toBe("r2c2")
+    await userEvent.keyboard("[ArrowRight]")
+    expect(activeText()).toBe("r2c1")
+    await userEvent.keyboard("{Control>}[End]{/Control}")
+    expect(activeText()).toBe("r5c3")
+    await userEvent.keyboard("{Control>}[Home]{/Control}")
+    expect(activeText()).toBe("r1c0")
+  })
+
+  it.each([
+    ["contenteditable", { contentEditable: true }],
+    ["role=textbox", { role: "textbox", tabIndex: 0 }],
+  ])("leaves the keys to a %s editor in a cell", async (_, editor) => {
+    const columns = makeColumns(3)
+    columns[1]!.meta = {
+      renderEditCell: () => (
+        <div {...editor} data-testid="editor" suppressContentEditableWarning>
+          rich text
+        </div>
+      ),
+    }
+    render(
+      <Table
+        rowCount={3}
+        colCount={3}
+        columns={columns}
+        enableEditing
+        editDisplayMode="row"
+      />
+    )
+    await settle()
+    screen.getAllByRole("button", { name: "Edit" })[1]!.click()
+    await settle()
+    const box = screen.getByTestId("editor")
+    box.focus()
+    for (const key of ["ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"]) {
+      await userEvent.keyboard(`{${key}}`)
+      expect(document.activeElement).toBe(box)
+    }
+    await userEvent.keyboard("{Tab}")
+    expect(document.activeElement).toBe(screen.getByDisplayValue("r2c2"))
+  })
+
   it("steps over an open detail panel", async () => {
     render(
       <Table

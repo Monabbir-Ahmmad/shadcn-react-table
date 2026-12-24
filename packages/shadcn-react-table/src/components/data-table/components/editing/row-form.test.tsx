@@ -233,3 +233,35 @@ describe("fields of the create form", () => {
     expect(onEditingRowSave).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("a `validate` that returns an empty message", () => {
+  const options: Options = {
+    enableEditing: true,
+    createRowDefaults: { name: "New", city: "Paris" },
+    columns: [
+      { accessorKey: "name", header: "Name", meta: { validate: () => "" } },
+      { accessorKey: "city", header: "City" },
+    ],
+  }
+
+  it.each(MODES)("does not block the save (%s)", (mode) => {
+    const onEditingRowSave = vi.fn()
+    const onCreatingRowSave = vi.fn()
+    const { create, edit } = mount({
+      ...options,
+      editDisplayMode: mode,
+      createDisplayMode: mode,
+      onEditingRowSave,
+      onCreatingRowSave,
+    })
+    edit("1")
+    expect(saveButton().disabled).toBe(false)
+    press("Save")
+    expect(onEditingRowSave).toHaveBeenCalledTimes(1)
+    press("Cancel")
+    create()
+    expect(saveButton().disabled).toBe(false)
+    press("Save")
+    expect(onCreatingRowSave).toHaveBeenCalledTimes(1)
+  })
+})

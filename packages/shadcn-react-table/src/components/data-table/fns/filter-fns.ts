@@ -23,5 +23,5 @@ export {
   createGlobalFilterFn,
   type CustomFilterFns,
 } from "./filter-factories"
-export { rankGlobalFuzzy, createRankedSortedRowModel } from "./ranked-row-model"
+export { createRankedSortedRowModel } from "./ranked-row-model"
 export { defaultModeForVariant, modeOptionsForVariant } from "./variant-modes"

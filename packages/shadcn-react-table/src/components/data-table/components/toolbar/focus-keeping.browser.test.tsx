@@ -56,6 +56,29 @@ describe("focus stays in the table", () => {
     expect(focused()?.getAttribute("aria-label")).toBe("Go to next page")
   })
 
+  it("moves to the nearest page button in the pages pagination", async () => {
+    render(
+      <Harness
+        paginationDisplayMode="pages"
+        initialState={{ pagination: { pageSize: 5, pageIndex: 1 } }}
+      />
+    )
+    const next = screen.getByRole("button", { name: "Go to next page" })
+    next.focus()
+    await userEvent.keyboard("{Enter}")
+    await nextFrame()
+    expect(next).toHaveProperty("disabled", true)
+    expect(focused()?.getAttribute("aria-label")).toBe("Go to page 3")
+
+    const previous = screen.getByRole("button", { name: "Go to previous page" })
+    previous.focus()
+    await userEvent.keyboard("{Enter}")
+    await userEvent.keyboard("{Enter}")
+    await nextFrame()
+    expect(previous).toHaveProperty("disabled", true)
+    expect(focused()?.getAttribute("aria-label")).toBe("Go to page 1")
+  })
+
   it.each([["top"], ["head-overlay"]] as const)(
     "moves to select-all after Clear selection (%s banner)",
     async (position) => {

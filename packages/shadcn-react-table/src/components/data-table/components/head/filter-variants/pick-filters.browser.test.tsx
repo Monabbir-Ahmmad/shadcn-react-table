@@ -245,6 +245,61 @@ describe("select filters", () => {
     expect(trigger.textContent).toBe("1Bob Jones")
   })
 
+  it("lists derived options in order, with the counts of like values added", async () => {
+    mount(
+      [{ ...field("multi-select"), accessorKey: "n" }],
+      [10, 2, "1", 1, 1.5, 1.25, -5, -10, "Item 10", "Item 2", "", null].map(
+        (n, i) => ({ id: String(i), n })
+      )
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Filter by S" }))
+    expect(
+      screen.getAllByRole("option").map((option) =>
+        Array.from(option.querySelectorAll("span"))
+          .map((span) => span.textContent)
+          .filter(Boolean)
+          .join(": ")
+      )
+    ).toEqual([
+      "-10: 1",
+      "-5: 1",
+      "1: 2",
+      "1.25: 1",
+      "1.5: 1",
+      "2: 1",
+      "10: 1",
+      "Item 2: 1",
+      "Item 10: 1",
+    ])
+  })
+
+  it("finds the rows whose list has the picked entry", async () => {
+    const tagged = [
+      { id: "1", s: "red blue" },
+      { id: "2", s: "blue" },
+      { id: "3", s: "green" },
+    ]
+    mount(
+      [
+        {
+          id: "s",
+          header: "S",
+          accessorFn: (row) => row.s!.split(" "),
+          getUniqueValues: (row) => row.s!.split(" "),
+          cell: ({ row }) => row.original.s,
+          meta: { filterVariant: "multi-select" },
+        },
+      ],
+      tagged
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Filter by S" }))
+    expect(options()).toEqual(["blue2", "green1", "red1"])
+    await userEvent.click(screen.getByRole("option", { name: /^red/ }))
+    expect(ids()).toEqual(["1"])
+    await userEvent.click(screen.getByRole("option", { name: /^green/ }))
+    expect(ids()).toEqual(["1", "3"])
+  })
+
   // Another filter leaves no row with the picked value.
   const lost = (value: unknown): Options => ({
     initialState: {

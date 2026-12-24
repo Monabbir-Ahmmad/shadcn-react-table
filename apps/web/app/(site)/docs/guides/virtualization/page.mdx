@@ -45,6 +45,8 @@ const table = useDataTable({
 })
 ```
 
+A custom `rangeExtractor` picks the rendered rows or columns. The table adds what it must keep rendered: a row being dragged, and pinned columns.
+
 To drive the virtualizer imperatively (for example, to scroll to a row), pass a ref via `rowVirtualizerInstanceRef` / `columnVirtualizerInstanceRef`:
 
 ```tsx

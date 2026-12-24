@@ -1,9 +1,15 @@
 import { cleanup, render, screen } from "@testing-library/react"
+import * as React from "react"
 import { afterEach, describe, expect, it } from "vitest"
+import { userEvent } from "vitest/browser"
 
 import { dragMouse, nextFrame } from "../../../../../../test/browser/pointer"
 import { DataTable } from "../../../core/data-table"
 import type { DataTableColumnDef } from "../../../core/table-types"
+import type {
+  DataTableInstance,
+  UseDataTableOptions,
+} from "../../../core/types"
 import { useDataTable } from "../../../core/use-data-table"
 
 afterEach(cleanup)
@@ -20,15 +26,29 @@ const data: Row[] = [
   { id: "2", a: "xx", b: "yy" },
 ]
 
-function Table() {
+let instance: DataTableInstance<Row>
+
+function Table({
+  width,
+  ...options
+}: Partial<UseDataTableOptions<Row>> & { width?: number }) {
   const table = useDataTable<Row>({
     columns,
     data,
     getRowId: (row) => row.id,
     enablePagination: false,
     enableColumnResizing: true,
+    ...options,
   })
-  return <DataTable table={table} />
+  // Read by the tests only, never while rendering.
+  React.useEffect(() => {
+    instance = table
+  })
+  return (
+    <div style={{ width }}>
+      <DataTable table={table} />
+    </div>
+  )
 }
 
 // The table fills its container, so a column's rendered width also absorbs
@@ -70,5 +90,110 @@ describe("column resizing", () => {
     expect(sizeOf("a")).toBeLessThan(dragged - 20)
     const cell = screen.getByText("xx").closest("td")!
     expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth + 1)
+  })
+
+  /** The handle, with an id that the real mouse finds it by. */
+  const foundHandle = () => {
+    const handle = resizeHandle()
+    handle.dataset.testid = "resize-handle"
+    return handle
+  }
+
+  /** Fires a mouse event at the handle, moved sideways by `dx`. */
+  const mouse = async (
+    target: EventTarget,
+    type: string,
+    { dx = 0, ...init }: MouseEventInit & { dx?: number } = {}
+  ) => {
+    const rect = resizeHandle().getBoundingClientRect()
+    target.dispatchEvent(
+      new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: rect.left + 1 + dx,
+        clientY: rect.top + 5,
+        ...init,
+      })
+    )
+    await nextFrame()
+  }
+
+  /** Fires a touch event on the handle, moved sideways by `dx`. */
+  const touch = async (type: string, x: number) => {
+    const target = resizeHandle()
+    const touches =
+      type === "touchend"
+        ? []
+        : [new Touch({ identifier: 1, target, clientX: x, clientY: 5 })]
+    target.dispatchEvent(
+      new TouchEvent(type, { bubbles: true, cancelable: true, touches })
+    )
+    await nextFrame()
+  }
+
+  it("does not resize with the right button", async () => {
+    render(<Table />)
+    await mouse(resizeHandle(), "mousedown", { button: 2, buttons: 2 })
+    // The menu took the release.
+    await mouse(document, "mousemove", { dx: 60, buttons: 0 })
+    await mouse(document, "mousemove", { dx: 80, buttons: 2 })
+    expect(instance.getState().columnSizing).toEqual({})
+    expect(instance.getState().columnSizingInfo.isResizingColumn).toBe(false)
+  })
+
+  it("does not resize after a press whose release the page did not see", async () => {
+    render(<Table />)
+    await mouse(resizeHandle(), "mousedown", { ctrlKey: true, buttons: 1 })
+    await mouse(document, "mousemove", { dx: 60, buttons: 0 })
+    await mouse(document, "mousemove", { dx: 80, buttons: 0 })
+    expect(instance.getState().columnSizing).toEqual({})
+    expect(instance.getState().columnSizingInfo.isResizingColumn).toBe(false)
+  })
+
+  it("resizes with a finger, also with a single move", async () => {
+    render(<Table />)
+    await touch("touchstart", 200)
+    await touch("touchmove", 260)
+    expect(instance.getState().columnSizingInfo.isResizingColumn).toBe("a")
+    await touch("touchend", 260)
+    expect(instance.getState().columnSizing).toEqual({ a: 260 })
+    expect(instance.getState().columnSizingInfo.isResizingColumn).toBe(false)
+  })
+
+  it.each([
+    ["click", () => userEvent.click(foundHandle(), { force: true })],
+    [
+      "tap",
+      async () => {
+        await touch("touchstart", 200)
+        await touch("touchend", 200)
+      },
+    ],
+  ])("keeps a column growing after a %s on its handle", async (_name, act) => {
+    const changes: unknown[] = []
+    const props: React.ComponentProps<typeof Table> = {
+      layoutMode: "grid",
+      onColumnSizingChange: (updater) => changes.push(updater),
+    }
+    const { rerender } = render(<Table {...props} width={600} />)
+    await nextFrame()
+    const widthOf = (label: string) =>
+      screen.getByText(label).closest("th")!.offsetWidth
+    await act()
+    await nextFrame()
+    expect(changes).toEqual([])
+    rerender(<Table {...props} width={1000} />)
+    await expect.poll(() => widthOf("Alpha")).toBeGreaterThan(450)
+    expect(Math.abs(widthOf("Alpha") - widthOf("Bravo"))).toBeLessThan(2)
+  })
+
+  it("autosizes a growing column with a real double click", async () => {
+    render(<Table layoutMode="grid" width={1000} />)
+    await nextFrame()
+    await userEvent.dblClick(foundHandle(), { force: true })
+    await nextFrame()
+    const { columnSizing } = instance.getState()
+    expect(Object.keys(columnSizing)).toEqual(["a"])
+    expect(columnSizing.a).toBeLessThan(200)
   })
 })

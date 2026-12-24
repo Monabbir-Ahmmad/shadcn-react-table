@@ -1314,7 +1314,9 @@ export interface UseDataTableOptions<TData extends RowData> extends Omit<
    *  Accepts an object or a `({ table }) => options` function. */
   rowVirtualizerOptions?: RowVirtualizerOptions<TData>
   /** Partial `@tanstack/react-virtual` options merged into the column
-   *  virtualizer. Accepts an object or a `({ table }) => options` function. */
+   *  virtualizer. A `rangeExtractor` picks the rendered columns; pinned columns
+   *  are added to its result. Accepts an object or a
+   *  `({ table }) => options` function. */
   columnVirtualizerOptions?: ColumnVirtualizerOptions<TData>
   /** Ref populated with the row `Virtualizer` instance for imperative control
    *  (e.g. `scrollToIndex`). Only set when `enableRowVirtualization`. */

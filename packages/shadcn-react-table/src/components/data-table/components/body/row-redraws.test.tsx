@@ -3,12 +3,15 @@ import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { DataTable } from "../../core/data-table"
-import type { DataTableColumnDef } from "../../core/table-types"
+import type { DataTableColumnDef, DataTableRow } from "../../core/table-types"
 import type { DataTableInstance, UseDataTableOptions } from "../../core/types"
 import { useDataTable } from "../../core/use-data-table"
 
 // Vitest globals are off, so Testing Library does not auto-unmount.
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 type Row = { id: string; name: string; children?: Row[] }
 type Options = Partial<UseDataTableOptions<Row>>
@@ -35,6 +38,11 @@ const columns: DataTableColumnDef<Row>[] = [
   },
 ]
 
+// No cell of the consumer, so nothing here can read the state of other rows.
+const plainColumns: DataTableColumnDef<Row>[] = [
+  { accessorKey: "name", header: "Name" },
+]
+
 let table!: DataTableInstance<Row>
 const keep = (instance: DataTableInstance<Row>) => {
   table = instance
@@ -50,6 +58,21 @@ function Table(options: Options) {
   })
   keep(instance)
   return <DataTable table={instance} />
+}
+
+/** Records the rows that are drawn from here on, by the read of their cells. */
+function watchRows() {
+  const prototype = Object.getPrototypeOf(
+    table.getRowModel().rows[0]
+  ) as DataTableRow<Row>
+  const getVisibleCells = prototype.getVisibleCells
+  vi.spyOn(prototype, "getVisibleCells").mockImplementation(function (
+    this: DataTableRow<Row>
+  ) {
+    drawn.push(this.id)
+    return getVisibleCells.call(this)
+  })
+  drawn.length = 0
 }
 
 /** Renders the table, then renders it again with `after`. */
@@ -264,6 +287,29 @@ describe("rows are drawn again for what they show", () => {
   })
 })
 
+it("an inline slotProps function follows what stateSelector picks", () => {
+  function Selecting() {
+    const instance = useDataTable<Row>({
+      columns: plainColumns,
+      data,
+      getRowId: (row) => row.id,
+      enableAnimations: false,
+      stateSelector: (state) => state.isFullscreen,
+      slotProps: {
+        bodyRow: ({ table }) => ({
+          title: table.getState().isFullscreen ? "full" : "normal",
+        }),
+      },
+    })
+    keep(instance)
+    return <DataTable table={instance} />
+  }
+  render(<Selecting />)
+  expect(screen.getAllByTitle("normal")).toHaveLength(ROWS)
+  act(() => table.setIsFullscreen(true))
+  expect(screen.getAllByTitle("full")).toHaveLength(ROWS)
+})
+
 describe("a save that is running", () => {
   const saves = () =>
     screen
@@ -288,6 +334,17 @@ describe("a save that is running", () => {
     render(<Table {...options} isSaving />)
     act(() => table.beginRowEdit(table.getRow("2")))
     expect(saves()).toEqual([true])
+  })
+
+  it("turns Save on again there once the save is over", () => {
+    const { rerender } = render(<Table {...options} />)
+    act(() => table.beginRowEdit(table.getRow("1")))
+    rerender(<Table {...options} isSaving />)
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    act(() => table.beginRowEdit(table.getRow("2")))
+    expect(saves()).toEqual([true])
+    rerender(<Table {...options} />)
+    expect(saves()).toEqual([false])
   })
 
   it("calls the newest callbacks of the row form", () => {
@@ -325,6 +382,7 @@ describe("expanding a row", () => {
     { id: "c", name: "c" },
   ]
   const treeOptions: Options = {
+    columns: plainColumns,
     data: tree,
     getSubRows: (row) => row.children,
   }
@@ -332,8 +390,10 @@ describe("expanding a row", () => {
   it("draws only that row when it opens a detail panel", () => {
     const renderDetailPanel: Options["renderDetailPanel"] = ({ row }) =>
       `detail ${row.id}`
-    render(<Table renderDetailPanel={renderDetailPanel} />)
-    drawn.length = 0
+    render(
+      <Table columns={plainColumns} renderDetailPanel={renderDetailPanel} />
+    )
+    watchRows()
     act(() => table.getRow("2").toggleExpanded())
     expect(drawnRows()).toEqual(["2"])
     expect(screen.getByText("detail 2")).toBeTruthy()
@@ -342,7 +402,7 @@ describe("expanding a row", () => {
     expect(isOpen()).not.toContain(false)
     // The header's button follows too.
     drawn.length = 0
-    fireEvent.click(screen.getByRole("button", { name: "Expand all" }))
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }))
     expect(isOpen()).not.toContain(true)
     expect(screen.queryByText("detail 2")).toBeNull()
   })
@@ -357,7 +417,7 @@ describe("expanding a row", () => {
           positionExpandColumn={positionExpandColumn}
         />
       )
-      drawn.length = 0
+      watchRows()
       act(() => table.getRow("b").toggleExpanded())
       expect(drawnRows()).toEqual(["b", "b1", "c"])
       expect(isOpen()).toEqual([false, true])
@@ -370,6 +430,133 @@ describe("expanding a row", () => {
       expect(screen.queryByText("b1")).toBeNull()
     }
   )
+
+  describe("draws the other rows too when they can show it", () => {
+    const countOpen = (instance: Pick<DataTableInstance<Row>, "getState">) =>
+      `${Object.values(instance.getState().expanded).filter(Boolean).length} open`
+    const detail = { columns: plainColumns, renderDetailPanel: () => "detail" }
+
+    it.each<[string, Options]>([
+      [
+        "a bodyRow function",
+        {
+          slotProps: {
+            bodyRow: ({ table }) => ({ title: countOpen(table) }),
+          },
+        },
+      ],
+      [
+        "a bodyCell function",
+        {
+          slotProps: {
+            bodyCell: ({ table, column }) => ({
+              title: column.id === "name" ? countOpen(table) : undefined,
+            }),
+          },
+        },
+      ],
+      [
+        "a column's bodyCell function",
+        {
+          columns: [
+            {
+              accessorKey: "name",
+              header: "Name",
+              meta: {
+                slotProps: {
+                  bodyCell: ({ table }) => ({ title: countOpen(table) }),
+                },
+              },
+            },
+          ],
+        },
+      ],
+      [
+        "a custom cell",
+        {
+          columns: [
+            {
+              accessorKey: "name",
+              header: "Name",
+              cell: ({ table }) => (
+                <i title={countOpen(table as DataTableInstance<Row>)} />
+              ),
+            },
+          ],
+        },
+      ],
+      [
+        "a cell of a column the table adds",
+        {
+          displayColumnDefOptions: {
+            "cn-expand": {
+              cell: ({ table }) => (
+                <i title={countOpen(table as DataTableInstance<Row>)} />
+              ),
+            },
+          },
+        },
+      ],
+      [
+        "row actions",
+        {
+          renderRowActions: ({ table }) => <i title={countOpen(table)} />,
+        },
+      ],
+    ])("%s", (_, options) => {
+      render(<Table {...detail} {...options} />)
+      expect(screen.getAllByTitle("0 open")).toHaveLength(ROWS)
+      act(() => table.getRow("2").toggleExpanded())
+      expect(screen.getAllByTitle("1 open")).toHaveLength(ROWS)
+    })
+
+    it("a tree row's cell that counts its open children", () => {
+      const nested: Row[] = [
+        {
+          id: "a",
+          name: "a",
+          children: [
+            { id: "a1", name: "a1", children: [{ id: "a11", name: "a11" }] },
+          ],
+        },
+      ]
+      render(
+        <Table
+          {...treeOptions}
+          data={nested}
+          initialState={{ expanded: { a: true } }}
+          columns={[
+            {
+              accessorKey: "name",
+              header: "Name",
+              cell: ({ row }) =>
+                `${row.id}: ${row.subRows.filter((r) => r.getIsExpanded()).length}`,
+            },
+          ]}
+        />
+      )
+      act(() => table.getRow("a1").toggleExpanded())
+      expect(screen.getByText("a: 1")).toBeTruthy()
+    })
+
+    it("only the open rows for what a detail panel reads", () => {
+      render(
+        <Table
+          columns={plainColumns}
+          renderDetailPanel={({ table }) => countOpen(table)}
+          slotProps={{
+            detailPanel: ({ table }) => ({ title: countOpen(table) }),
+          }}
+          initialState={{ expanded: { "5": true } }}
+        />
+      )
+      watchRows()
+      act(() => table.getRow("2").toggleExpanded())
+      expect(screen.getAllByText("2 open")).toHaveLength(2)
+      expect(screen.getAllByTitle("2 open")).toHaveLength(2)
+      expect(drawnRows().sort()).toEqual(["2", "5"])
+    })
+  })
 
   it("turns the chevron of a group", () => {
     render(

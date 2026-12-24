@@ -1,5 +1,6 @@
 import { cleanup, render } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import * as React from "react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { DataTable } from "./data-table"
 import type { DataTableColumnDef } from "./table-types"
@@ -58,6 +59,88 @@ describe("filter match highlighting", () => {
         }}
       />
     )
+    expect(marks(container)).toEqual([])
+  })
+})
+
+describe("search matches in a column that the search leaves out", () => {
+  type Pair = { id: string; name: string; city: string }
+  const pairs: Pair[] = Array.from({ length: 5 }, (_, i) => ({
+    id: String(i + 1),
+    name: `Mason ${i}`,
+    city: `Mainz ${i}`,
+  }))
+
+  function Pairs({
+    leaveOut,
+    ...options
+  }: Partial<UseDataTableOptions<Pair>> & { leaveOut?: boolean }) {
+    const pairColumns = React.useMemo<DataTableColumnDef<Pair>[]>(
+      () => [
+        { accessorKey: "name", header: "Name" },
+        {
+          accessorKey: "city",
+          header: "City",
+          enableGlobalFilter: !leaveOut,
+        },
+      ],
+      [leaveOut]
+    )
+    const table = useDataTable<Pair>({
+      columns: pairColumns,
+      data: pairs,
+      getRowId: (row) => row.id,
+      initialState: { globalFilter: "ma" },
+      ...options,
+    })
+    return <DataTable table={table} />
+  }
+
+  it("are not marked", () => {
+    const { container, rerender } = render(<Pairs leaveOut />)
+    expect(marks(container)).toHaveLength(pairs.length)
+    rerender(<Pairs />)
+    expect(marks(container)).toHaveLength(pairs.length * 2)
+  })
+
+  it("are marked where a filter of the column finds them", () => {
+    const { container } = render(
+      <Pairs
+        leaveOut
+        initialState={{
+          globalFilter: "ma",
+          columnFilters: [{ id: "city", value: "inz" }],
+        }}
+      />
+    )
+    expect(marks(container)).toHaveLength(pairs.length * 2)
+    expect(marks(container)).toContain("inz")
+  })
+
+  it("follow the answer of getColumnCanGlobalFilter, asked per column", () => {
+    const only = (id: string) =>
+      vi.fn((column: { id: string }) => column.id === id)
+    const { container, rerender } = render(
+      <Pairs getColumnCanGlobalFilter={only("name")} />
+    )
+    expect(marks(container)).toEqual(pairs.map(() => "Ma"))
+    const city = only("city")
+    rerender(<Pairs getColumnCanGlobalFilter={city} />)
+    expect(
+      [...container.querySelectorAll("tbody mark")].every((mark) =>
+        mark.closest("td")!.textContent!.startsWith("Mainz")
+      )
+    ).toBe(true)
+    // Not once for every cell.
+    city.mockClear()
+    rerender(<Pairs getColumnCanGlobalFilter={city} rowHeight={40} />)
+    expect(city.mock.calls.length).toBeLessThan(pairs.length * 2)
+  })
+
+  it("go away when the search is switched off", () => {
+    const { container, rerender } = render(<Pairs />)
+    expect(marks(container)).toHaveLength(pairs.length * 2)
+    rerender(<Pairs enableGlobalFilter={false} />)
     expect(marks(container)).toEqual([])
   })
 })

@@ -175,4 +175,17 @@ export const dataTableLocalizationDe: DataTableLocalization = {
     "Um eine Zeile aufzunehmen, setzen Sie den Fokus auf eine ihrer Zellen und drücken Sie die Leertaste. Während des Ziehens bewegen Sie sie mit den Pfeiltasten nach oben und unten. Drücken Sie erneut die Leertaste, um sie abzulegen, oder Escape, um abzubrechen.", // needs review
   dragOverRefused: (label, over) =>
     `${label} kann nicht auf ${over} abgelegt werden.`, // needs review
+  aggregationFns: {
+    sum: "Summe", // needs review
+    mean: "Mittelwert", // needs review
+    median: "Median", // needs review
+    min: "Min", // needs review
+    max: "Max", // needs review
+    count: "Anzahl", // needs review
+    unique: "Eindeutig", // needs review
+    uniqueCount: "Anzahl eindeutig", // needs review
+    extent: "Bereich", // needs review
+    first: "Erster", // needs review
+    last: "Letzter", // needs review
+  },
 }

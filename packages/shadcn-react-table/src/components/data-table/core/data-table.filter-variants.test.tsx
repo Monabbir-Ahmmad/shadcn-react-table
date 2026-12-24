@@ -224,8 +224,8 @@ describe("filter input groups", () => {
         columnFilters: [{ id: "opens", value: ["", "9"] }],
       },
     })
-    const min = group(screen.getByLabelText("Min"))
-    const max = group(screen.getByLabelText("Max"))
+    const min = group(screen.getByLabelText("Filter by When (Min)"))
+    const max = group(screen.getByLabelText("Filter by When (Max)"))
     expect(min).not.toBeNull()
     expect(max).not.toBeNull()
     expect(min).not.toBe(max)
@@ -238,7 +238,28 @@ describe("filter input groups", () => {
     const clear = screen.getByRole("button", { name: "Clear filter (Max)" })
     expect(max!.contains(clear)).toBe(true)
     fireEvent.click(clear)
-    expect((screen.getByLabelText("Max") as HTMLInputElement).value).toBe("")
+    expect(
+      (screen.getByLabelText("Filter by When (Max)") as HTMLInputElement).value
+    ).toBe("")
+  })
+
+  it("names each number bound after its column", () => {
+    mount({
+      columns: [
+        { accessorKey: "name", header: "Price", id: "price" },
+        { accessorKey: "opens", header: "Stock" },
+      ].map((def) => ({ ...def, meta: { filterVariant: "range" as const } })),
+      initialState: { showColumnFilters: true },
+    })
+    const bounds = Array.from(
+      document.querySelectorAll('thead input[type="number"]')
+    ).map((input) => input.getAttribute("aria-label"))
+    expect(bounds).toEqual([
+      "Filter by Price (Min)",
+      "Filter by Price (Max)",
+      "Filter by Stock (Min)",
+      "Filter by Stock (Max)",
+    ])
   })
 
   it("keeps a select filter's mode menu beside the field", () => {
@@ -366,5 +387,35 @@ describe("date filters", () => {
     expect(
       screen.getByRole("button", { name: /^filter by when/i }).textContent
     ).toMatch(value === "empty" ? /pick/i : /jan 10, 2025/i)
+  })
+})
+
+describe("the filter mode menu", () => {
+  it("keeps the typed text when the ticked mode is picked", () => {
+    mount({
+      columns: [
+        {
+          accessorKey: "name",
+          header: "Name",
+          meta: { filterMode: "contains" },
+        },
+      ],
+      initialState: {
+        showColumnFilters: true,
+        columnFilters: [{ id: "name", value: "ea" }],
+      },
+    })
+    const pick = (mode: string) => {
+      const trigger = screen.getByRole("button", { name: "Change filter mode" })
+      fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
+      fireEvent.click(trigger)
+      fireEvent.click(screen.getByRole("menuitemradio", { name: mode }))
+    }
+    pick("Contains")
+    expect(names()).toEqual(["Early"])
+
+    // Another mode still starts with an empty field.
+    pick("Starts with")
+    expect(names()).toEqual(["Early", "Day", "Late", "Next"])
   })
 })

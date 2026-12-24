@@ -131,12 +131,15 @@ describe("typing in a column filter", () => {
 
   it("keeps both bounds of a number range while the state catches up", () => {
     render(<Lagging lag={50} />)
-    type("Min", "1")
+    type("Filter by Age (Min)", "1")
     wait(20)
-    type("Min", "15")
-    type("Max", "20")
+    type("Filter by Age (Min)", "15")
+    type("Filter by Age (Max)", "20")
     wait(200)
-    expect([input("Min").value, input("Max").value]).toEqual(["15", "20"])
+    expect([
+      input("Filter by Age (Min)").value,
+      input("Filter by Age (Max)").value,
+    ]).toEqual(["15", "20"])
     expect(filters()).toEqual([{ id: "age", value: ["15", "20"] }])
   })
 
@@ -176,10 +179,10 @@ describe("resetting a column filter whose text is still on its way", () => {
 
   it("empties both bounds of a number range", () => {
     render(<Merging lag={100} />)
-    type("Min", "15")
+    type("Filter by Age (Min)", "15")
     act(() => table.resetColumnFilters())
     wait(500)
-    expect(input("Min").value).toBe("")
+    expect(input("Filter by Age (Min)").value).toBe("")
   })
 
   it("keeps the text when another column's filter changes", () => {
@@ -235,7 +238,7 @@ describe("typing in a column filter under manualFiltering", () => {
   it.each([
     ["text", "Filter by Name", "abc"],
     ["autocomplete", "Filter by Name", "abc"],
-    ["number", "Min", ["15", ""]],
+    ["number", "Filter by Age (Min)", ["15", ""]],
   ] as const)(
     "sends one change for a burst of keystrokes in a %s filter",
     (variant, label, value) => {
@@ -371,7 +374,7 @@ describe("a column filter field that goes before the pause is over", () => {
 
   it.each([
     ["name", "empty", "Filter by Name", [{ id: "name", value: "empty" }]],
-    ["age", "lessThan", "Min", []],
+    ["age", "lessThan", "Filter by Age (Min)", []],
   ])("sends nothing when %s changes to %s", (id, mode, label, expected) => {
     mountStrict()
     type(label, "15")

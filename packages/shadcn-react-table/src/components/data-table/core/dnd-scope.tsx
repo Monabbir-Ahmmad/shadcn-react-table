@@ -57,11 +57,14 @@ export const DndKeyContext = React.createContext<string | null>(null)
 
 const SEPARATOR = "::"
 
-/** A drag id unique across the tables of a provider (unchanged outside one). */
+/** A drag id unique across the tables of a provider and the kinds of things
+ *  in a table: a row can have the id of a column, and the drag context keeps
+ *  one item per id. The drag data holds the plain ids. */
 export function useDndId() {
   const key = React.useContext(DndKeyContext)
   return React.useCallback(
-    (id: string) => (key == null ? id : `${key}${SEPARATOR}${id}`),
+    (type: string, id: string) =>
+      [key, type, id].filter((part) => part != null).join(SEPARATOR),
     [key]
   )
 }

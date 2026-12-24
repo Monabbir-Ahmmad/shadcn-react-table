@@ -8,7 +8,7 @@ import {
   type FilterMode,
   type GlobalFilterMode,
 } from "./filter-modes"
-import type { DataTableFilterFn } from "../core/table-types"
+import type { DataTableFilterFn, DataTableRow } from "../core/table-types"
 
 /** The consumer's `filterFns`, by name. */
 export type CustomFilterFns<TData extends RowData> = Record<
@@ -44,6 +44,13 @@ export function createDynamicFilterFn<TData extends RowData>(
   return fn
 }
 
+/** A cell's text for the fuzzy search. A blank cell is "": match-sorter would
+ *  read it as the word "null" or "undefined", which a search can match. */
+export const searchText = <TData extends RowData>(
+  row: DataTableRow<TData>,
+  columnId: string
+): string => String(row.getValue(columnId) ?? "")
+
 /**
  * Mode-aware global search. `fuzzy` uses match-sorter's `rankItem` (MRT's own
  * choice); other modes reuse the column mode functions. Matches across every
@@ -66,10 +73,9 @@ export function createGlobalFilterFn<TData extends RowData>(
     if (custom) return custom(row, columnId, value, addMeta)
     if (mode === "fuzzy") {
       // Stash the rank so `enableGlobalFilterRankedResults` can order rows by
-      // match quality; `rankGlobalFuzzy` reads it back off columnFiltersMeta.
-      // A blank cell ranks as "": match-sorter would read it as the word
-      // "null" or "undefined", which a search can match.
-      const itemRank = rankItem(String(row.getValue(columnId) ?? ""), value)
+      // match quality; the ranked row model reads it back off
+      // columnFiltersMeta.
+      const itemRank = rankItem(searchText(row, columnId), value)
       addMeta?.(itemRank)
       return itemRank.passed
     }

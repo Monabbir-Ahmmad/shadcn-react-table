@@ -26,3 +26,21 @@ export function getOpenChangeKey(
   const event = details?.event ?? window.event
   return event && "key" in event ? (event as KeyboardEvent) : undefined
 }
+
+/** Selects the elements a user types or picks a value in: fields, and the
+ *  text boxes that editor libraries build from other elements. */
+export const TEXT_ENTRY = [
+  "input",
+  "textarea",
+  "select",
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="textbox"]',
+]
+
+/**
+ * Whether an element uses the keys itself, as fields do: the arrows move its
+ * caret and Escape is its own. `isContentEditable` is also true inside an
+ * editable element.
+ */
+export const isTextEntry = (el: HTMLElement): boolean =>
+  el.isContentEditable || el.matches(TEXT_ENTRY.join(", "))

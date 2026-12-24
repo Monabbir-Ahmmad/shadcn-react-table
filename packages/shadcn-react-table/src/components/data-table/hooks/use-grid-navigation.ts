@@ -2,6 +2,9 @@
 
 import * as React from "react"
 
+import { copyText } from "../components/body/click-to-copy"
+import { isTextEntry, TEXT_ENTRY } from "../helpers/key-press"
+
 const NAV_KEYS = new Set([
   "ArrowUp",
   "ArrowDown",
@@ -37,10 +40,8 @@ const FOCUSABLE = [
  *  its own (provided by DataTable). */
 export const GridSyncContext = React.createContext<(() => void) | null>(null)
 
-const EDITABLE = new Set(["INPUT", "TEXTAREA", "SELECT"])
-
 /** An editor's field: its row keeps its controls in the Tab order. */
-const EDITOR = ["input", "textarea", "select", '[role="combobox"]']
+const EDITOR = [...TEXT_ENTRY, '[role="combobox"]']
   .map((selector) => selector + NOT_HIDDEN_FIELD)
   .join(", ")
 
@@ -347,7 +348,7 @@ export function useGridNavigation<T extends HTMLElement>({
       // Tab then moves between (see `onControlKey`).
       const press =
         controls.length === 1 &&
-        !EDITABLE.has(control.tagName) &&
+        !isTextEntry(control) &&
         !control.matches(KEY_DRIVEN)
       if (press) control.click()
       else control.focus()
@@ -357,7 +358,7 @@ export function useGridNavigation<T extends HTMLElement>({
       (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c"
     if (isCopy && !window.getSelection()?.toString()) {
       event.preventDefault()
-      void navigator.clipboard?.writeText(cell.textContent?.trim() ?? "")
+      void copyText(cell.textContent?.trim() ?? "")
     }
   }
 
@@ -401,7 +402,7 @@ export function useGridNavigation<T extends HTMLElement>({
     if (event.defaultPrevented) return
 
     const active = document.activeElement as HTMLElement | null
-    if (active && EDITABLE.has(active.tagName)) return
+    if (active && isTextEntry(active)) return
     // A drag handle that picked its row up keeps every key: the keyboard
     // sensor moves the row with the arrows and listens after the grid.
     if (active?.closest(DRAGGING)) return
@@ -418,6 +419,11 @@ export function useGridNavigation<T extends HTMLElement>({
       }
       return
     }
+    // With a modifier the keys are shortcuts of the browser or the system:
+    // Alt+Left (Cmd+Left on macOS) goes back a page. Only Ctrl+Home and
+    // Ctrl+End are the grid's.
+    const isEdgeKey = event.key === "Home" || event.key === "End"
+    if (event.altKey || event.metaKey || (event.ctrlKey && !isEdgeKey)) return
 
     // Focus is on a cell, or parked on the grid itself (see above).
     // A cell of a nested grid is moved from by that grid.
@@ -444,11 +450,9 @@ export function useGridNavigation<T extends HTMLElement>({
     // or its chevron: from another control of the cell (a link of a custom
     // `cell`) the arrows move the focus, as from any other cell.
     const sideways = event.key === "ArrowRight" || event.key === "ArrowLeft"
-    const hasModifier =
-      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
     const toggle =
       sideways &&
-      !hasModifier &&
+      !event.shiftKey &&
       current &&
       (active === current || active?.matches(TREE_TOGGLE)) &&
       controlsOf(root, current).find((control) => control.matches(TREE_TOGGLE))
@@ -510,7 +514,7 @@ export function useGridNavigation<T extends HTMLElement>({
     // columns it spans. Home and End still pick the column that a move up or
     // down then keeps, and the page does not scroll.
     if (current && containsPosition(current, { row, col })) {
-      if (event.key === "Home" || event.key === "End") {
+      if (isEdgeKey) {
         activeCellRef.current = { row, col }
         event.preventDefault()
       }

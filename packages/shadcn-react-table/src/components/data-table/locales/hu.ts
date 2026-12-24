@@ -174,4 +174,17 @@ export const dataTableLocalizationHu: DataTableLocalization = {
   dragInstructionsRow:
     "Egy sor felvételéhez fókuszáljon az egyik cellájára, és nyomja meg a szóközt. Húzás közben a fel és le nyílbillentyűkkel mozgathatja. A leejtéshez nyomja meg újra a szóközt, a megszakításhoz pedig az Escape billentyűt.", // needs review
   dragOverRefused: (label, over) => `${label} nem engedhető el ide: ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Összeg", // needs review
+    mean: "Átlag", // needs review
+    median: "Medián", // needs review
+    min: "Min", // needs review
+    max: "Max", // needs review
+    count: "Darab", // needs review
+    unique: "Egyedi", // needs review
+    uniqueCount: "Egyediek száma", // needs review
+    extent: "Tartomány", // needs review
+    first: "Első", // needs review
+    last: "Utolsó", // needs review
+  },
 }

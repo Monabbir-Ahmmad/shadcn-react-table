@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -85,6 +92,51 @@ describe("showGlobalFilter", () => {
     act(() => table().setGlobalFilter("li"))
     expect(searchInput()).not.toBeNull()
     expect(table().getState().showGlobalFilter).toBe(true)
+  })
+
+  it("opens for a search the table starts with", () => {
+    mount({ initialState: { globalFilter: "li" } })
+    expect((searchInput() as HTMLInputElement).value).toBe("li")
+  })
+
+  it("closes from the method while it holds a typed search", async () => {
+    const { table } = mount()
+    fireEvent.click(screen.getByRole("button", { name: "Search" }))
+    fireEvent.change(searchInput()!, { target: { value: "li" } })
+    await waitFor(() => expect(table().getState().globalFilter).toBe("li"))
+    act(() => table().setShowGlobalFilter(false))
+    expect(searchInput()).toBeNull()
+    expect(table().getState().showGlobalFilter).toBe(false)
+    // Another search from outside still opens it.
+    act(() => table().setGlobalFilter("ma"))
+    expect((searchInput() as HTMLInputElement).value).toBe("ma")
+  })
+
+  it("closes from the button when the search is stored late", async () => {
+    const LAG = 20
+    let stored = ""
+    function Late() {
+      const [globalFilter, setGlobalFilter] = React.useState("")
+      React.useLayoutEffect(() => {
+        stored = globalFilter
+      })
+      return (
+        <Harness
+          state={{ globalFilter }}
+          onGlobalFilterChange={(next) =>
+            setTimeout(() => setGlobalFilter(next ?? ""), LAG)
+          }
+        />
+      )
+    }
+    render(<Late />)
+    fireEvent.click(screen.getByRole("button", { name: "Search" }))
+    fireEvent.change(searchInput()!, { target: { value: "li" } })
+    await waitFor(() => expect(stored).toBe("li"))
+    fireEvent.click(screen.getByRole("button", { name: "Search" }))
+    expect(searchInput()).toBeNull()
+    await waitFor(() => expect(stored).toBe(""))
+    expect(searchInput()).toBeNull()
   })
 
   it("renders a controlled UI state change (density) right away", () => {

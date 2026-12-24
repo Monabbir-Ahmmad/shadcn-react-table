@@ -1,6 +1,7 @@
 import {
   constructRow,
   createFilteredRowModel,
+  type ColumnFiltersState,
   type RowData,
 } from "@tanstack/react-table"
 
@@ -19,7 +20,7 @@ import type {
 } from "../core/table-types"
 import { parseDate } from "../helpers/parse-date"
 import {
-  getModeFn,
+  asNumber,
   VARIANT_MODE_FNS,
   type BuiltInFilterMode,
 } from "./filter-modes"
@@ -31,16 +32,6 @@ function isEmptyValue(value: unknown): boolean {
     value === "" ||
     (Array.isArray(value) && value.length === 0)
   )
-}
-
-/** Parse a number from a value, or null if it isn't numeric. */
-function asNumber(value: unknown): number | null {
-  if (typeof value === "number") return Number.isNaN(value) ? null : value
-  if (typeof value === "string" && value.trim() !== "") {
-    const n = Number(value)
-    return Number.isNaN(n) ? null : n
-  }
-  return null
 }
 
 /** Parse an epoch time from a Date or date-ish string, or null. */
@@ -130,9 +121,13 @@ export function applyOperator(
   if (operator === "isEmpty") return isEmptyValue(cellValue)
   if (operator === "isNotEmpty") return !isEmptyValue(cellValue)
 
+  // Numbers have their own way for some operators only; the rest compare below.
   const dateMode = DATE_MODES[operator]
-  if (dateMode && variant && Object.hasOwn(VARIANT_MODE_FNS, variant)) {
-    const compare = getModeFn(dateMode, variant)!
+  const compare =
+    dateMode && variant && Object.hasOwn(VARIANT_MODE_FNS, variant)
+      ? VARIANT_MODE_FNS[variant]![dateMode]
+      : undefined
+  if (compare) {
     return compare(cellValue, dateModeValue(operator, value, value2))
   }
 
@@ -323,7 +318,8 @@ function filterRowModel<TData extends RowData>(
  * TanStack memoizes its filtered model on state only, never on the filter
  * functions, so the delegate is rebuilt whenever `options.globalFilterFn`
  * changes identity (e.g. a global filter mode switch or a consumer swapping
- * the fn); the fresh memo then recomputes with the new function.
+ * the fn); the fresh memo then recomputes with the new function. The same goes
+ * for a filtered column whose mode changes while its value stays.
  *
  * A consumer `globalFilterFn` must therefore be identity-stable: a new function
  * on every render re-filters on every render.
@@ -334,30 +330,40 @@ function filterRowModel<TData extends RowData>(
 export function createAdvancedFilteredRowModel<TData extends RowData>(
   getGroup: () => AdvancedFilterGroup,
   getGlobalFilterMode: () => unknown = () => undefined,
-  runFilterPass: <T>(filterRows: () => T) => T = (filterRows) => filterRows()
+  runFilterPass: <T>(filterRows: () => T) => T = (filterRows) => filterRows(),
+  /** How the given column filters are applied (their modes), as a key. */
+  getColumnFilterKey: (filters: ColumnFiltersState) => string = () => ""
 ): DataTableRowModelFactory<TData> {
   const base = createFilteredRowModel<DataTableFeatures, TData>()
   return (table) => {
     // TanStack memoizes the filtered model on state only (column filters,
     // global filter, pre-filtered rows), never on the filter functions or our
-    // global search mode. Key the delegate on both and rebuild it when either
+    // filter modes. Key the delegate on these and rebuild it when one of them
     // changes; the fresh memo recomputes.
     let delegate = base(table)
     let delegateFor = table.options.globalFilterFn
     let delegateMode = getGlobalFilterMode()
+    let delegateFilters: ColumnFiltersState | undefined
+    let delegateFilterKey = ""
     let cachedFor: DataTableRowModel<TData> | null = null
     let cachedGroup: AdvancedFilterGroup | null = null
     let cached: DataTableRowModel<TData> | null = null
     const getModel = () => {
       const mode = getGlobalFilterMode()
+      const filters = table.atoms.columnFilters?.get()
+      const filterKey = filters?.length ? getColumnFilterKey(filters) : ""
       if (
         table.options.globalFilterFn !== delegateFor ||
-        mode !== delegateMode
+        mode !== delegateMode ||
+        // New filters recompute by themselves.
+        (filters === delegateFilters && filterKey !== delegateFilterKey)
       ) {
         delegate = base(table)
         delegateFor = table.options.globalFilterFn
         delegateMode = mode
       }
+      delegateFilters = filters
+      delegateFilterKey = filterKey
       const model = delegate()
       const group = getGroup()
       if (cached && cachedFor === model && cachedGroup === group) return cached

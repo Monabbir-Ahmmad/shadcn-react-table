@@ -1,10 +1,11 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { userEvent } from "vitest/browser"
+import { cdp, userEvent } from "vitest/browser"
 
 import { dragPointer, nextFrame } from "../../../../../../test/browser/pointer"
 import { DataTable } from "../../../core/data-table"
+import { DataTableDndProvider } from "../../../core/dnd-scope"
 import type { DataTableColumnDef } from "../../../core/table-types"
 import type {
   DataTableInstance,
@@ -346,6 +347,170 @@ describe("column reordering", () => {
     await dragPointer(columnGrip("Alpha"), { dx: width * 0.7 })
     await nextFrame()
     expect(headerOrder()).toEqual(["Charlie", "Bravo", "Alpha"])
+  })
+})
+
+describe("column groups", () => {
+  it.each([0.6, 0.7])(
+    "moves a column as soon as in a table without groups (%f of its width)",
+    async (fraction) => {
+      const leaves = columns.slice(0, 2)
+      for (const shown of [
+        leaves,
+        [{ id: "group", header: "Group", columns: leaves }],
+      ]) {
+        const { unmount } = render(
+          <div style={{ width: 700 }}>
+            <Table columns={shown} enableColumnOrdering />
+          </div>
+        )
+        await nextFrame()
+        await dragPointer(columnGrip("Alpha"), {
+          dx: headOf("Alpha").offsetWidth * fraction,
+        })
+        await nextFrame()
+        expect(instance.getState().columnOrder).toEqual(["b", "a"])
+        unmount()
+      }
+    }
+  )
+})
+
+describe("a row with the id of a column", () => {
+  const sameIds = data.map((row, i) => ({
+    ...row,
+    id: ["a", "b"][i] ?? row.id,
+  }))
+  const dragged = () =>
+    [...document.querySelectorAll("[data-dragging]")].map((el) => el.tagName)
+
+  it.each([false, true])(
+    "is left alone while the column is dragged (in a provider: %s)",
+    async (inProvider) => {
+      const table = (
+        <Table data={sameIds} enableColumnOrdering enableRowOrdering />
+      )
+      render(
+        inProvider ? (
+          <DataTableDndProvider>{table}</DataTableDndProvider>
+        ) : (
+          table
+        )
+      )
+      const release = await holdAt(
+        columnGrip("Alpha"),
+        centerOf(headOf("Bravo"))
+      )
+      expect(dragged()).toEqual(["TH"])
+      await release()
+      expect(headerOrder()).toEqual(["Bravo", "Alpha", "Charlie"])
+    }
+  )
+
+  it("is dragged without the column", async () => {
+    const onRowOrderChange = vi.fn()
+    render(
+      <Table
+        data={sameIds}
+        enableColumnOrdering
+        enableRowOrdering
+        onRowOrderChange={onRowOrderChange}
+      />
+    )
+    const rowOf = (id: string) =>
+      document.querySelector(`tr[data-row-id="${id}"]`)!
+    const release = await holdAt(
+      within(rowOf("a") as HTMLElement).getByRole("button", {
+        name: /reorder row/i,
+      }),
+      centerOf(rowOf("b"))
+    )
+    expect(dragged()).toEqual(["TR"])
+    await release()
+    expect(onRowOrderChange.mock.calls).toEqual([["a", "b"]])
+  })
+})
+
+describe("dragging without animations", () => {
+  const reduceMotion = (value: string) =>
+    cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value }],
+    })
+
+  const expectNoSlide = async (options: Partial<UseDataTableOptions<Row>>) => {
+    render(<Table enableColumnOrdering enableRowOrdering {...options} />)
+    await nextFrame()
+    const row = screen.getByText("b2").closest("tr")!
+    const top = row.getBoundingClientRect().top
+    let release = await holdAt(columnGrip("Alpha"), centerOf(headOf("Bravo")))
+    const head = headOf("Bravo")
+    expect(head.style.transform).not.toBe("")
+    expect(head.style.transition).toBe("")
+    expect(getComputedStyle(row.cells[2]!).transitionDuration).toBe("0s")
+    await release()
+
+    const handles = screen.getAllByRole("button", { name: /reorder row/i })
+    release = await holdAt(handles[0]!, centerOf(row))
+    expect(row.getBoundingClientRect().top).toBeLessThan(top)
+    expect(row.style.transition).toBe("")
+    await release()
+  }
+
+  it("moves the other columns and rows at once with animations off", () =>
+    expectNoSlide({ enableAnimations: false }))
+
+  it("moves the other columns and rows at once under reduced motion", async () => {
+    await reduceMotion("reduce")
+    try {
+      await expectNoSlide({})
+    } finally {
+      await reduceMotion("")
+    }
+  })
+})
+
+describe("turning row ordering on while a row has the focus", () => {
+  const cellOf = (text: string) => screen.getByText(text).closest("td")!
+
+  it.each([true, false])(
+    "keeps it on the same control (keyboard navigation: %s)",
+    async (enableKeyboardNavigation) => {
+      const options = { enableEditing: true, enableKeyboardNavigation }
+      const { rerender } = render(<Table {...options} />, {
+        reactStrictMode: true,
+      })
+      screen.getByText("b3").closest("button")!.focus()
+      rerender(<Table {...options} enableRowOrdering />)
+      await nextFrame()
+      expect(document.activeElement).toBe(
+        screen.getByText("b3").closest("button")
+      )
+    }
+  )
+
+  it("keeps it on the same cell, from where the keys go on", async () => {
+    const { rerender } = render(<Table />)
+    cellOf("b3").focus()
+    rerender(<Table enableRowOrdering />)
+    await nextFrame()
+    expect(document.activeElement).toBe(cellOf("b3"))
+    await userEvent.keyboard("[ArrowRight]")
+    expect(document.activeElement).toBe(cellOf("c3"))
+  })
+
+  it("leaves a focus outside the rows alone", async () => {
+    const ui = (options: Partial<UseDataTableOptions<Row>>) => (
+      <>
+        <button type="button">Outside</button>
+        <Table {...options} />
+      </>
+    )
+    const { rerender } = render(ui({}))
+    const outside = screen.getByRole("button", { name: "Outside" })
+    outside.focus()
+    rerender(ui({ enableRowOrdering: true }))
+    await nextFrame()
+    expect(document.activeElement).toBe(outside)
   })
 })
 

@@ -173,4 +173,17 @@ export const dataTableLocalizationPl: DataTableLocalization = {
   dragInstructionsRow:
     "Aby podnieść wiersz, ustaw fokus na jednej z jego komórek i naciśnij spację. Podczas przeciągania przesuwaj go strzałkami w górę i w dół. Naciśnij spację ponownie, aby go upuścić, lub Escape, aby anulować.", // needs review
   dragOverRefused: (label, over) => `Nie można upuścić ${label} na: ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Suma", // needs review
+    mean: "Średnia", // needs review
+    median: "Mediana", // needs review
+    min: "Min.", // needs review
+    max: "Maks.", // needs review
+    count: "Liczba", // needs review
+    unique: "Unikatowe", // needs review
+    uniqueCount: "Liczba unikatowych", // needs review
+    extent: "Zakres", // needs review
+    first: "Pierwsza", // needs review
+    last: "Ostatnia", // needs review
+  },
 }

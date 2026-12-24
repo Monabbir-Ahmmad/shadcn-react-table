@@ -86,6 +86,39 @@ describe("useDataTable engine behaviour", () => {
     expect(ids(result.current.getRowModel().rows)).toEqual(["3", "2", "1"])
   })
 
+  it("ranks a row by its best column, not the first that matches", () => {
+    const { result } = setup({
+      enableGlobalFilterRankedResults: true,
+      data: [
+        { ...people[0]!, id: "loose", name: "b o b", dept: "x" },
+        { ...people[0]!, id: "inside", name: "say bob now", dept: "x" },
+        { ...people[0]!, id: "exact", name: "b o b", dept: "bob" },
+      ],
+    })
+    act(() => result.current.setGlobalFilter("bob"))
+    expect(ids(result.current.getRowModel().rows)).toEqual([
+      "exact",
+      "inside",
+      "loose",
+    ])
+  })
+
+  it("ranks by the searched columns only", () => {
+    const { result } = setup({
+      enableGlobalFilterRankedResults: true,
+      columns: [
+        { accessorKey: "name", header: "Name" },
+        { accessorKey: "dept", header: "Dept", enableGlobalFilter: false },
+      ],
+      data: [
+        { ...people[0]!, id: "loose", name: "b o b", dept: "bob" },
+        { ...people[0]!, id: "inside", name: "say bob now", dept: "x" },
+      ],
+    })
+    act(() => result.current.setGlobalFilter("bob"))
+    expect(ids(result.current.getRowModel().rows)).toEqual(["inside", "loose"])
+  })
+
   it("re-filters when the global filter mode changes", () => {
     const { result } = setup()
     act(() => result.current.setGlobalFilter("ann"))
@@ -421,6 +454,21 @@ describe("useDataTable engine behaviour", () => {
     act(() => result.current.setColumnFilterMode("name", "empty"))
     expect(onColumnFiltersChange).toHaveBeenCalledTimes(1)
   })
+
+  it.each(["contains", "empty"] as const)(
+    "keeps the filter when its own mode is set again: %s",
+    (mode) => {
+      const onColumnFiltersChange = vi.fn()
+      const value = mode === "empty" ? "empty" : "ann"
+      const { result } = setup({
+        onColumnFiltersChange,
+        state: { columnFilters: [{ id: "name", value }] },
+        initialState: { columnFilterModes: { name: mode } },
+      })
+      act(() => result.current.setColumnFilterMode("name", mode))
+      expect(onColumnFiltersChange).not.toHaveBeenCalled()
+    }
+  )
 
   it("does not rank rows by a global filter when enableFilters is false", () => {
     const { result } = setup({

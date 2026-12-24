@@ -176,4 +176,17 @@ export const dataTableLocalizationEl: DataTableLocalization = {
     "Για να πιάσετε μια γραμμή, εστιάστε σε ένα από τα κελιά της και πατήστε το πλήκτρο διαστήματος. Κατά τη μεταφορά, χρησιμοποιήστε τα βέλη πάνω και κάτω για να τη μετακινήσετε. Πατήστε ξανά διάστημα για να την αφήσετε ή Escape για ακύρωση.", // needs review
   dragOverRefused: (label, over) =>
     `Το στοιχείο ${label} δεν μπορεί να αφεθεί πάνω στο ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Άθροισμα", // needs review
+    mean: "Μέσος όρος", // needs review
+    median: "Διάμεσος", // needs review
+    min: "Ελάχιστο", // needs review
+    max: "Μέγιστο", // needs review
+    count: "Πλήθος", // needs review
+    unique: "Μοναδικά", // needs review
+    uniqueCount: "Πλήθος μοναδικών", // needs review
+    extent: "Εύρος", // needs review
+    first: "Πρώτο", // needs review
+    last: "Τελευταίο", // needs review
+  },
 }

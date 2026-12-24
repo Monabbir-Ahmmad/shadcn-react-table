@@ -27,6 +27,7 @@ import {
 import type { DataTableInstance } from "../../core/types"
 import { modeOptionsForVariant, type FilterMode } from "../../fns/filter-fns"
 import { getEffectiveMode } from "../../helpers/effective-filter-mode"
+import { isModeFilterFn } from "../../hooks/use-column-filter-modes"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
 
@@ -34,7 +35,8 @@ import { dt } from "../../core/internal"
  * The `Filter` adornment that opens a mode menu (contains/equals/…; numeric and
  * date variants get their own sets). Swapping the mode changes the column's
  * `filterFn` and resets the stale value. Hidden when the variant has a single
- * fixed mode or modes are disabled. With `addon`, it renders as the leading
+ * fixed mode, modes are disabled or a `filterFn` of the consumer filters the
+ * column, whatever the mode. With `addon`, it renders as the leading
  * addon of the filter's `InputGroup` (text-like filters), else as a standalone
  * button beside the field.
  */
@@ -74,7 +76,13 @@ export function DataTableFilterModeMenu<TData extends RowData, TValue>({
       )
     : variantModes
 
-  if (!enabled || modes.length === 0) return null
+  if (
+    !enabled ||
+    modes.length === 0 ||
+    !isModeFilterFn(column.columnDef.filterFn)
+  ) {
+    return null
+  }
 
   const current = getEffectiveMode(column, table)
 

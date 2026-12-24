@@ -42,6 +42,9 @@ function positionInView<TData extends RowData>(
 ): number | undefined {
   const onPage = indexOfRow(table.getRowModel().rows, row)
   if (onPage !== -1) {
+    // The `pagination` state outlives `enablePagination`: with every row shown,
+    // the rows start at 1 whatever the last page was.
+    if (!table.dataTable.enablePagination) return onPage + 1
     const { pageIndex, pageSize } = table.getState().pagination
     return onPage + 1 + pageIndex * pageSize
   }

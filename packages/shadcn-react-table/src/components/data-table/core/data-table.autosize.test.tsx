@@ -38,10 +38,10 @@ const data: Row[] = [
 ]
 
 // jsdom has no canvas, so a character counts for 8px.
-const WIDTHS = { title: 252, note: 252, city: 180 }
+const WIDTHS = { title: 202, note: 202, city: 180 }
 // Row 4 draws no span while its covered note is edited: its title and note
-// count, and the note reaches the 400px limit.
-const EDITED_WIDTHS = { title: 340, note: 400, city: 180 }
+// count.
+const EDITED_WIDTHS = { title: 290, note: 354, city: 180 }
 
 const columns: DataTableColumnDef<Row>[] = [
   {

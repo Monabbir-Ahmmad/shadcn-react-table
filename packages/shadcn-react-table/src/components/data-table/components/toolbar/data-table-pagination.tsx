@@ -132,7 +132,10 @@ export function DataTablePagination<TData extends RowData>({
       </div>
 
       {paginationDisplayMode === "pages" ? (
-        <div className="flex items-center gap-1">
+        <div
+          data-slot="data-table-pagination-buttons"
+          className="flex items-center gap-1"
+        >
           <PaginationButton
             label={localization.goToPreviousPage}
             onClick={() => table.previousPage()}

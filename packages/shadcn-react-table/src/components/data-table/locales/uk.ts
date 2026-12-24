@@ -173,4 +173,17 @@ export const dataTableLocalizationUk: DataTableLocalization = {
   dragInstructionsRow:
     "Щоб узяти рядок, переведіть фокус на одну з його комірок і натисніть пробіл. Під час перетягування переміщуйте його стрілками вгору та вниз. Натисніть пробіл ще раз, щоб відпустити рядок, або Escape, щоб скасувати.", // needs review
   dragOverRefused: (label, over) => `${label} не можна відпустити на ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Сума", // needs review
+    mean: "Середнє", // needs review
+    median: "Медіана", // needs review
+    min: "Мін", // needs review
+    max: "Макс", // needs review
+    count: "Кількість", // needs review
+    unique: "Унікальні", // needs review
+    uniqueCount: "Кількість унікальних", // needs review
+    extent: "Діапазон", // needs review
+    first: "Перше", // needs review
+    last: "Останнє", // needs review
+  },
 }

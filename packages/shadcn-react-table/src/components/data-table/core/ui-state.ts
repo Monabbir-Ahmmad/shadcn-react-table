@@ -102,6 +102,14 @@ export function createUiStateFeature(
  * A change handler for one UI slice: stores the next value unless the slice is
  * controlled (then the owner's next `state` brings it in), and reports the
  * value to the consumer's callback either way.
+ *
+ * The owner gets a value, not an updater, and the store only has it after the
+ * owner's next render. Until then a second update of the same event starts
+ * from the value just reported, as it would from the pending state of a
+ * `useState` setter; starting from the store, it would drop the first one.
+ * The owner may refuse or change what it is given, without a render to tell,
+ * so the reported value is forgotten as soon as the running code ends. A
+ * render makes new handlers, which start from the store too.
  */
 export function makeUiStateHandler<K extends DataTableUiStateKey>(
   getTable: () => StoreTable | null,
@@ -109,13 +117,21 @@ export function makeUiStateHandler<K extends DataTableUiStateKey>(
   isControlled: boolean,
   onChange?: (value: DataTableUiState[K]) => void
 ) {
+  let reported: { value: DataTableUiState[K] } | null = null
   return (updater: Updater<DataTableUiState[K]>) => {
     const table = getTable()
     if (!table) return
-    const current = getUiState(table)[key]
+    const current = reported ? reported.value : getUiState(table)[key]
     const next = functionalUpdate(updater, current)
     if (Object.is(next, current)) return
-    if (!isControlled) (table.baseAtoms as WritableAtoms)[key]?.set(() => next)
+    if (isControlled) {
+      reported = { value: next }
+      queueMicrotask(() => {
+        reported = null
+      })
+    } else {
+      ;(table.baseAtoms as WritableAtoms)[key]?.set(() => next)
+    }
     onChange?.(next)
   }
 }

@@ -149,10 +149,10 @@ export function useTableVirtualizers<TData extends RowData>(
     (typeof rowVirtualizerOptions === "function"
       ? rowVirtualizerOptions({ table })
       : rowVirtualizerOptions) ?? {}
-  const columnVOptions =
-    typeof columnVirtualizerOptions === "function"
+  const { rangeExtractor: userColumnRangeExtractor, ...columnVOptions } =
+    (typeof columnVirtualizerOptions === "function"
       ? columnVirtualizerOptions({ table })
-      : columnVirtualizerOptions
+      : columnVirtualizerOptions) ?? {}
 
   // The row being dragged stays rendered while the drag scrolls it out of the
   // window: unmounting it would end the drag. Added on top of the window from
@@ -260,14 +260,16 @@ export function useTableVirtualizers<TData extends RowData>(
     getScrollElement: () => gridRef.current,
     estimateSize: (index) => leafColumns[index]?.getSize() ?? 150,
     getItemKey: (index) => leafColumns[index]?.id ?? index,
-    // Pinned columns are sticky, so they must render even when scrolled out.
-    rangeExtractor: (range) => pinnedRangeExtractor(range, pinnedIndexes),
     // Right-to-left scroll offsets run negative.
     isRtl: direction === "rtl",
     overscan: virtualOverscan,
     ...columnVOptions,
+    // Pinned columns are sticky, so they must render even when scrolled out:
+    // they are added to the columns that the consumer's extractor picks.
+    rangeExtractor: (range) =>
+      pinnedRangeExtractor(range, pinnedIndexes, userColumnRangeExtractor),
     ...startFromSurface(gridRef, "x", columnVOptions),
-    enabled: enableColumnVirtualization && columnVOptions?.enabled !== false,
+    enabled: enableColumnVirtualization && columnVOptions.enabled !== false,
   })
 
   // Sizes are estimates, which the virtualizer caches; re-measure when a

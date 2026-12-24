@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import { defaultLocalization } from "../core/localization"
 import type { DataTableLocalization } from "../core/localization"
+import type { FilterVariant } from "../core/types"
+import { modeOptionsForVariant } from "../fns/variant-modes"
 
 // Vite resolves this at build time; the package does not depend on vite directly,
 // so declare the one overload used here.
@@ -42,6 +44,26 @@ const NUMERIC_KEYS = new Set([
 ])
 // Distinct numbers that group (1,234,567) in every locale.
 const NUMBERS = [1234567, 2345678, 3456789]
+
+// Every filter variant that offers a list of modes.
+const VARIANTS_WITH_MODES: FilterVariant[] = [
+  "text",
+  "autocomplete",
+  "range",
+  "range-slider",
+  "date",
+  "date-range",
+  "datetime",
+  "datetime-range",
+  "time",
+  "time-range",
+]
+
+// Labels as a reader tells them apart: letter case alone does not.
+const duplicates = (labels: string[]) => {
+  const seen = labels.map((label) => label.trim().toLowerCase())
+  return labels.filter((_, i) => seen.indexOf(seen[i]!) !== i)
+}
 
 const callWith = (fn: (...args: never[]) => string, args: unknown[]) =>
   (fn as (...a: unknown[]) => string)(...args)
@@ -89,6 +111,31 @@ describe("locales", () => {
         }
       }
     }
+  })
+
+  it.each(locales)(
+    "%s names the modes of a filter menu differently",
+    (_lang, l) => {
+      for (const variant of VARIANTS_WITH_MODES) {
+        const labels = modeOptionsForVariant(variant).map(
+          (mode) => l.filterModes[mode]!
+        )
+        expect(labels.length, variant).toBeGreaterThan(0)
+        expect(duplicates(labels), variant).toEqual([])
+      }
+    }
+  )
+
+  it.each(locales)("%s translates the aggregation labels", (_lang, l) => {
+    const english = defaultLocalization.aggregationFns!
+    const labels = l.aggregationFns!
+    expect(Object.keys(labels).sort()).toEqual(Object.keys(english).sort())
+    // Several languages share the English "Min", "Max", "Median" or "Sum".
+    for (const name of ["mean", "count", "unique", "uniqueCount", "extent"]) {
+      expect(labels[name], name).not.toBe(english[name])
+    }
+    // One cell can show any of them side by side.
+    expect(duplicates(Object.values(labels))).toEqual([])
   })
 
   it.each(locales)("%s formats numbers in its own language", (lang, l) => {

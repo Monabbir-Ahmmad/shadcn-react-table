@@ -6,7 +6,8 @@
 //   (= tsx scripts/locales/generate-locales.mjs [--out <dir>])
 //
 // Values come from `MAPPING` (./mapping.mjs): MRT strings, templates built from
-// MRT strings, or hand-written gap translations. Keys are emitted in the order
+// MRT strings, or hand-written gap translations. A gap file may also hold a key
+// that is mapped to MRT, to correct MRT's string. Keys are emitted in the order
 // of `defaultLocalization`; every value that came from a gap (or that MRT lacks
 // for a language) carries a trailing `// needs review` comment.
 //
@@ -179,10 +180,11 @@ function resolveLeaf(path, mapping, english, lang, mrt, gaps, fallbacks) {
     fail(`${lang} ${path}: unknown mapping kind`)
     return { source: '""', review: true }
   }
-  if (mapping.gap) {
-    const value = path
-      .split(".")
-      .reduce((node, part) => (node == null ? node : node[part]), gaps)
+  // A gap file also corrects a single MRT string: its text wins over MRT's.
+  const value = path
+    .split(".")
+    .reduce((node, part) => (node == null ? node : node[part]), gaps)
+  if (mapping.gap || value !== undefined) {
     if (typeof value !== "string" || value === "") {
       fail(`${lang} ${path}: missing from gaps/${lang}.json`)
       return { source: '""', review: true }

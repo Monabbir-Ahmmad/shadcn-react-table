@@ -25,6 +25,7 @@
   "true": "Pravda",
   "false": "Nepravda",
   "filterModes": {
+    "betweenInclusive": "Medzi (vrátane)",
     "before": "Pred",
     "after": "Po",
     "betweenDates": "Medzi"
@@ -58,6 +59,19 @@
   "editRow": "Upraviť riadok",
   "required": "Povinné",
   "cellActions": "Akcie bunky",
+  "aggregationFns": {
+    "sum": "Súčet",
+    "mean": "Priemer",
+    "median": "Medián",
+    "min": "Min.",
+    "max": "Max.",
+    "count": "Počet",
+    "unique": "Jedinečné",
+    "uniqueCount": "Počet jedinečných",
+    "extent": "Rozsah",
+    "first": "Prvá",
+    "last": "Posledná"
+  },
   "loading": "Načítava sa…",
   "loadingMore": "Načítava sa viac…",
   "dragStart": "Zdvihnuté: {label}.",

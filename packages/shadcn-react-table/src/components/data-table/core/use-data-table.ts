@@ -18,6 +18,7 @@ import {
 import { flattenLeafColumns } from "../helpers/flatten-leaf-columns"
 import { mapPinningUpdater, toCorePinning } from "../helpers/column-pinning"
 import { getColumnLabel } from "../helpers/column-label"
+import { getEffectiveMode } from "../helpers/effective-filter-mode"
 import {
   getColumnDefMinWidth,
   getColumnDefPreferredWidth,
@@ -63,7 +64,8 @@ import {
   type RowModelGates,
 } from "./features"
 import { resolveIcons } from "./icons"
-import { defaultLocalization } from "./localization"
+import { defaultLocalization, mergeLocalization } from "./localization"
+import { dt } from "./internal"
 import { NOT_IN_LEAVE_COPY } from "./motion"
 import {
   changeHandlerKey,
@@ -274,23 +276,12 @@ export function useDataTable<TData extends RowData>(
   // between the built-in defaults and per-call options.
   const configCtx = useDataTableConfigContext()
   const localization = React.useMemo(
-    () => ({
-      ...defaultLocalization,
-      ...configCtx.localization,
-      ...localizationProp,
-      // Merged by key, so labelling a custom filter function keeps the
-      // built-in labels.
-      filterModes: {
-        ...defaultLocalization.filterModes,
-        ...configCtx.localization?.filterModes,
-        ...localizationProp?.filterModes,
-      },
-      aggregationFns: {
-        ...defaultLocalization.aggregationFns,
-        ...configCtx.localization?.aggregationFns,
-        ...localizationProp?.aggregationFns,
-      },
-    }),
+    () =>
+      mergeLocalization(
+        defaultLocalization,
+        configCtx.localization,
+        localizationProp
+      ),
     [configCtx.localization, localizationProp]
   )
   const icons = React.useMemo(
@@ -412,7 +403,7 @@ export function useDataTable<TData extends RowData>(
     }
   })
 
-  const { dynamicFilterFn } = useColumnFilterModes<TData>(
+  const { dynamicFilterFn, getColumnFilterKey } = useColumnFilterModes<TData>(
     columns,
     () => getUi().columnFilterModes,
     () => customFilterFns,
@@ -438,6 +429,7 @@ export function useDataTable<TData extends RowData>(
     enableAdvancedFilter,
     getGroup: () => getUi().advancedFilter,
     getGlobalFilterMode: () => getUi().globalFilterMode,
+    getColumnFilterKey,
     runFilterPass,
   })
 
@@ -641,9 +633,10 @@ export function useDataTable<TData extends RowData>(
     isExpanderInline,
     firstRenderTreeColumnId
   )
+  // Where the browser lays the columns out by their content, it never clips a
+  // header, so the columns of a header group are left alone there.
+  const hasFixedWidths = enableColumnResizing || layoutMode !== "semantic"
   const sizedColumns = React.useMemo(() => {
-    // Inside a header group only the tree column is sized: the other columns
-    // of a group have no floor of their own.
     const sizeDef = (
       def: DataTableColumnDef<TData, unknown>,
       isGrouped = false
@@ -651,7 +644,7 @@ export function useDataTable<TData extends RowData>(
       const group = (def as { columns?: DataTableColumnDef<TData, unknown>[] })
         .columns
       if (Array.isArray(group)) {
-        // A header group keeps its def unless the tree column is inside it.
+        // A header group keeps its def unless a column inside it is sized.
         const children = group.map((child) => sizeDef(child, true))
         return children.some((child, i) => child !== group[i])
           ? { ...def, columns: children }
@@ -659,7 +652,12 @@ export function useDataTable<TData extends RowData>(
       }
       const isTreeColumn =
         treeColumnId !== undefined && getColumnDefId(def) === treeColumnId
-      if (!isTreeColumn && (isGrouped || !isDataColumnDef(def))) return def
+      if (
+        !isTreeColumn &&
+        ((isGrouped && !hasFixedWidths) || !isDataColumnDef(def))
+      ) {
+        return def
+      }
       const expandAll = isTreeColumn
         ? getInlineExpandAllWidth(headerControlsOptions)
         : 0
@@ -687,6 +685,7 @@ export function useDataTable<TData extends RowData>(
     baseColumnSize,
     baseMinSize,
     treeColumnId,
+    hasFixedWidths,
   ])
 
   /* eslint-enable react-hooks/preserve-manual-memoization */
@@ -813,9 +812,14 @@ export function useDataTable<TData extends RowData>(
   // (not in useColumnFilterModes) because it needs the table instance.
   const setColumnFilterMode = React.useCallback(
     (columnId: string, mode: FilterMode) => {
-      uiActions.setColumnFilterModes((prev) => ({ ...prev, [columnId]: mode }))
       const column = table.getColumn(columnId)
-      if (!column) return
+      // Read before the new mode is stored.
+      const isActiveMode = column && getEffectiveMode(column, table) === mode
+      uiActions.setColumnFilterModes((prev) =>
+        prev[columnId] === mode ? prev : { ...prev, [columnId]: mode }
+      )
+      // The menu also reports a pick of the ticked mode, which the value fits.
+      if (!column || isActiveMode) return
       if (VALUELESS_MODES.has(mode)) {
         column.setFilterValue(mode)
       } else if (column.getFilterValue() !== undefined) {
@@ -847,27 +851,42 @@ export function useDataTable<TData extends RowData>(
   const fitColumns = React.useCallback(
     (columnIds: string[]) => {
       const columns = columnIds
-        .map((columnId) => table.getColumn(columnId))
-        .filter((column) => column !== undefined)
+        // A column group is as wide as the columns under it.
+        .flatMap(
+          (columnId) => table.getColumn(columnId)?.getLeafColumns() ?? []
+        )
         .filter((column) => column.getCanResize())
       if (columns.length === 0) return
 
-      // Font + horizontal padding come from a real rendered cell so measurement
+      // Font + horizontal padding come from real rendered cells so measurement
       // matches the actual type scale and density; fall back to sane defaults.
       const containerEl = tableContainerRef.current
-      const sampleCell =
-        containerEl?.querySelector<HTMLElement>(
-          `tbody td${NOT_IN_LEAVE_COPY}`
-        ) ??
-        containerEl?.querySelector<HTMLElement>("thead th") ??
-        null
-      let font = "14px sans-serif"
-      let padding = 24
-      if (sampleCell) {
-        const cs = getComputedStyle(sampleCell)
-        if (cs.font) font = cs.font
-        padding = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+      const readCell = (selector: string) => {
+        const cell = containerEl?.querySelector<HTMLElement>(selector)
+        if (!cell) return undefined
+        const cs = getComputedStyle(cell)
+        return {
+          font: cs.font || "14px sans-serif",
+          padding: parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight),
+        }
       }
+      const sample = readCell(`tbody td${NOT_IN_LEAVE_COPY}`) ??
+        readCell("thead th") ?? { font: "14px sans-serif", padding: 24 }
+
+      // A column's raw values are all that its cells show, except in these
+      // cases. The room for the header controls then stays beside the values
+      // too, for what else is in the cells.
+      const {
+        columnsWithCustomCell,
+        enableEditing,
+        editDisplayMode,
+        enableGrouping,
+      } = dt(table)
+      const hasFullerCells =
+        // The group chevron and row count, and labelled aggregations.
+        (enableGrouping && table.getState().grouping.length > 0) ||
+        // Every cell holds an input.
+        (enableEditing && editDisplayMode === "table")
 
       // Measure the full dataset (not just virtualized-visible rows) from raw
       // values.
@@ -909,14 +928,27 @@ export function useDataTable<TData extends RowData>(
         // render (sort indicator, drag grip, column-actions trigger, popover
         // filter button). Shared with the per-column minSize floor below so
         // measurement and the floor can never disagree — see helpers/header-controls.
-        const extraWidth =
+        const headerExtraWidth =
           getHeaderControlsWidth(column, headerControlsOptions) +
           (isTreeColumn ? getInlineExpandAllWidth(headerControlsOptions) : 0)
 
+        // The first and last columns have a wider padding than the others, so
+        // it is read from the column's own cells.
+        // (JSON quotes the id like a CSS string; jsdom has no `CSS.escape`.)
+        const inColumn = `[data-column-id=${JSON.stringify(columnId)}]`
+        const cell =
+          readCell(`tbody td${inColumn}${NOT_IN_LEAVE_COPY}`) ?? sample
+        const headerCell = readCell(`thead th${inColumn}`) ?? sample
+
         const width = measureColumnWidth(values, headerText, {
-          font,
-          padding,
-          extraWidth,
+          ...cell,
+          headerFont: headerCell.font,
+          headerPadding: Math.max(headerCell.padding, sample.padding),
+          headerExtraWidth,
+          valueExtraWidth:
+            hasFullerCells || columnsWithCustomCell.has(columnId)
+              ? headerExtraWidth
+              : 0,
           valueInsets,
         })
 

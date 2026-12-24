@@ -17,16 +17,14 @@ export function withKeptIndexes(
 }
 
 /**
- * Column-virtualizer range: the visible window plus every pinned column, so
- * sticky pinned columns stay rendered however far the table scrolls.
+ * Column-virtualizer range: the columns `extractor` picks (the visible window
+ * by default) plus every pinned column, so sticky pinned columns stay rendered
+ * however far the table scrolls.
  */
 export function pinnedRangeExtractor(
   range: Range,
-  pinnedIndexes: number[]
+  pinnedIndexes: number[],
+  extractor: (range: Range) => number[] = defaultRangeExtractor
 ): number[] {
-  return withKeptIndexes(
-    defaultRangeExtractor(range),
-    pinnedIndexes,
-    range.count
-  )
+  return withKeptIndexes(extractor(range), pinnedIndexes, range.count)
 }

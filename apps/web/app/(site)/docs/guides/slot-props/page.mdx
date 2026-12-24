@@ -33,6 +33,26 @@ Your props are merged with the table's own, so you add to the built-in behavior 
 - `ref` — both refs receive the element.
 - Anything else — yours replaces the table's.
 
+## Functions that read the table state
+
+A function for a part of the rows (`bodyRow`, `bodyCell`, `detailPanel`, `editField`, `selectCheckbox`, `skeleton`) runs when its row is drawn. Rows are drawn again when the data, the sorting, the filters, the page or the expanded rows change, so a function can read those from `table.getState()`.
+
+To stay fast, rows are **not** drawn again for state they don't show themselves: whether the table is full screen, its density, whether the filter row, the search box or the advanced filter dialog is open, whether a row is being created, and which **other** rows are selected or being edited. The same goes for loading and saving (`table.dataTable.isSaving`). If your function reads such state, name it in `stateSelector` and write the function inline. Your component then renders again when the state changes, and the new function redraws the rows:
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  stateSelector: (state) => state.isFullscreen,
+  slotProps: {
+    // Written here, not kept in a constant or `useMemo`.
+    bodyRow: ({ table }) => ({
+      className: table.getState().isFullscreen ? "text-base" : undefined,
+    }),
+  },
+})
+```
+
 ## Column-level parts
 
 A column can target its own cells through `meta.slotProps`. It supports `headCell`, `filterCell`, `bodyCell`, `footerCell` and `editField`, and is applied after the table-level props:
@@ -60,7 +80,9 @@ const columns: DataTableColumnDef<Person>[] = [
 <ApiTable of="slotParts" propLabel="Part" />
 
 <Callout variant="tip" title="The root">
-`<DataTable />`'s own props also land on the root, after `slotProps.root` — so `<DataTable table={table} className="…" />` works too.
+  `<DataTable />
+  `'s own props also land on the root, after `slotProps.root` — so `
+  <DataTable table={table} className="…" />` works too.
 </Callout>
 
 ## Related

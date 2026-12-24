@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import type { RowData } from "@tanstack/react-table"
+import type { ColumnFiltersState, RowData } from "@tanstack/react-table"
 
 import {
   createDynamicFilterFn,
@@ -21,8 +21,9 @@ export const isModeFilterFn = (filterFn: unknown): boolean =>
   typeof filterFn === "function" && modeFilterFns.has(filterFn)
 
 export interface ColumnFilterModes<TData extends RowData> {
-  /** Resolves the mode a column's filter value is applied with. */
-  getColumnMode: (columnId: string, filterValue: unknown) => FilterMode
+  /** The mode and variant each of the filters is applied with, as a key: the
+   *  rows are filtered again when it changes. Stable. */
+  getColumnFilterKey: (filters: ColumnFiltersState) => string
   /** Single dynamic filter fn assigned to every column via `defaultColumn`. */
   dynamicFilterFn: DataTableFilterFn<TData>
 }
@@ -98,8 +99,20 @@ export function useColumnFilterModes<TData extends RowData>(
   }, [getColumnMode])
   /* eslint-enable react-hooks/refs */
 
+  const getColumnFilterKey = React.useCallback(
+    (filters: ColumnFiltersState) =>
+      JSON.stringify(
+        filters.map(({ id, value }) => [
+          id,
+          getColumnMode(id, value),
+          metasRef.current[id]?.filterVariant,
+        ])
+      ),
+    [getColumnMode]
+  )
+
   return {
-    getColumnMode,
+    getColumnFilterKey,
     dynamicFilterFn,
   }
 }

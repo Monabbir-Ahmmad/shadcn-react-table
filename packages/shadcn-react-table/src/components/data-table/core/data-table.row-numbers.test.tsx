@@ -83,3 +83,21 @@ describe("static row numbers of pinned rows", () => {
     expect(numbers()).toEqual(["", "1", "2", "3", "4", "5"])
   })
 })
+
+describe("static row numbers with pagination off", () => {
+  it.each([{ enablePagination: false }, { enableInfiniteScroll: true }])(
+    "start at 1 after pagination was turned off on a later page: %o",
+    (options) => {
+      const paged = {
+        initialState: { pagination: { pageIndex: 2, pageSize: 10 } },
+        enableRowPinning: false,
+      }
+      const { rerender } = render(<Harness {...paged} />)
+      expect(numbers()[0]).toBe("21")
+
+      rerender(<Harness {...paged} {...options} />)
+      expect(numbers()).toHaveLength(people.length)
+      expect(numbers().slice(0, 3)).toEqual(["1", "2", "3"])
+    }
+  )
+})

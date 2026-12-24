@@ -13,6 +13,8 @@ import { mergeProps } from "../../../helpers/slot-props"
 import { BODY_ROW_CLASS } from "../../../core/constants"
 import { RowDragContext } from "../../../injected-columns/injected-columns"
 import { DndKeyContext, useDndId } from "../../../core/dnd-scope"
+import { dt } from "../../../core/internal"
+import { getReducedMotion } from "../../../core/motion"
 import type { DataTableRow } from "../../../core/table-types"
 import type { DataTableInstance } from "../../../core/types"
 import { getUiState } from "../../../core/ui-state"
@@ -153,19 +155,26 @@ export function DataTableBodyRow<TData extends RowData>({
   // reports the row they land on.
   const isSortable = enableRowOrdering || enableRowDragging || tableKey != null
   // Turning dragging on mounts the row again, which would drop what is typed
-  // in an open editor. So a row waits until its edit is over, and a table
-  // whose cells are all editors (`editDisplayMode: "table"`) has sortable rows
-  // from the start. Turning dragging off changes nothing: a row that was
-  // sortable stays so, only disabled.
-  const [sortable, setSortable] = React.useState(
+  // in an open editor. So a row waits until its edit is over, and the rows of
+  // a table whose cells are all editors (`editDisplayMode: "table"`) are
+  // sortable as soon as it is one, before anything is typed. Turning dragging
+  // off changes nothing: a row that was sortable stays so, only disabled.
+  const wantsSortable =
     isSortable || (enableEditing && editDisplayMode === "table")
-  )
+  const [sortable, setSortable] = React.useState(wantsSortable)
   const isEditing = editingCell?.rowId === row.id || editingRowId === row.id
-  if (isSortable && !sortable && !isEditing) setSortable(true)
+  if (wantsSortable && !sortable && !isEditing) setSortable(true)
+  // Where the focus was in the row before it was mounted again.
+  const focusRef = React.useRef<RowFocus | null>(null)
 
   if (!sortable)
     return (
-      <PlainBodyRow row={row} isExpanded={isExpanded} rowProps={rowProps} />
+      <PlainBodyRow
+        row={row}
+        isExpanded={isExpanded}
+        focusRef={focusRef}
+        rowProps={rowProps}
+      />
     )
   return (
     <SortableBodyRow
@@ -174,20 +183,62 @@ export function DataTableBodyRow<TData extends RowData>({
       canDrag={canDrag}
       dragFromRow={dragFromRow}
       canDropOn={canDropOn}
+      focusRef={focusRef}
       rowProps={rowProps}
     />
   )
+}
+
+/** The focused element of a row: its cell by column, since the drag handles
+ *  add one, and its place in the cell (-1 for the cell itself). */
+interface RowFocus {
+  columnId: string | undefined
+  index: number
+}
+
+function getRowFocus(row: HTMLTableRowElement | null): RowFocus | null {
+  const focused = document.activeElement
+  if (!row?.contains(focused)) return null
+  const cell = [...row.cells].find((c) => c.contains(focused))
+  if (!cell) return null
+  return {
+    columnId: cell.dataset.columnId,
+    index: [...cell.querySelectorAll("*")].indexOf(focused!),
+  }
+}
+
+function restoreRowFocus(row: HTMLElement | null, focus: RowFocus) {
+  const cell = [...((row as HTMLTableRowElement | null)?.cells ?? [])].find(
+    (c) => c.dataset.columnId === focus.columnId
+  )
+  const element = cell?.querySelectorAll<HTMLElement>("*")[focus.index]
+  element?.focus({ preventScroll: true })
+  // The cell itself had the focus, or it now holds something else.
+  if (!cell?.contains(document.activeElement)) {
+    cell?.focus({ preventScroll: true })
+  }
 }
 
 /** A row that takes no part in dragging. */
 function PlainBodyRow<TData extends RowData>({
   row,
   isExpanded,
+  focusRef,
   rowProps,
 }: Pick<RowDragProps<TData>, "row"> & {
   isExpanded: boolean
+  focusRef: React.RefObject<RowFocus | null>
   rowProps: RowElementProps
 }) {
+  const rowRef = React.useRef<HTMLTableRowElement>(null)
+  // The cleanup of a layout effect runs while the row is still on the page and
+  // has the focus.
+  React.useLayoutEffect(
+    () => () => {
+      focusRef.current = getRowFocus(rowRef.current)
+    },
+    [focusRef]
+  )
   // The tint of an expanded row comes and goes at once with what the row
   // opens, also in a table without animations; the other tints fade. A
   // sortable row gets the same from dnd-kit, which stops the transitions of
@@ -199,11 +250,12 @@ function PlainBodyRow<TData extends RowData>({
   // Read only to compare with the last drawn state.
   // eslint-disable-next-line react-hooks/refs
   const isToggled = wasExpanded.current !== isExpanded
-  return renderRowElement(
-    row,
-    rowProps,
-    isToggled ? { style: { transition: "none" } } : undefined
-  )
+  // The ref is handed to the row, not read during render.
+  // eslint-disable-next-line react-hooks/refs
+  return renderRowElement(row, rowProps, {
+    ref: rowRef,
+    style: isToggled ? { transition: "none" } : undefined,
+  })
 }
 
 /**
@@ -216,13 +268,18 @@ function SortableBodyRow<TData extends RowData>({
   canDrag = true,
   dragFromRow = false,
   canDropOn,
+  focusRef,
   rowProps,
-}: RowDragProps<TData> & { rowProps: RowElementProps }) {
+}: RowDragProps<TData> & {
+  focusRef: React.RefObject<RowFocus | null>
+  rowProps: RowElementProps
+}) {
   const tableKey = React.useContext(DndKeyContext)
   const dndId = useDndId()
   const {
     attributes,
     listeners,
+    node,
     setNodeRef,
     setActivatorNodeRef,
     transform,
@@ -231,7 +288,13 @@ function SortableBodyRow<TData extends RowData>({
     isOver,
     active,
   } = useSortable({
-    id: dndId(row.id),
+    id: dndId("row", row.id),
+    // Without animations the other rows make room at once.
+    transition:
+      dt(row.table as unknown as DataTableInstance<TData>).enableAnimations &&
+      !getReducedMotion()
+        ? undefined
+        : null,
     // A row that cannot be dragged stays a drop target (in dnd-kit, a
     // boolean `disabled` only stops the drag). A group row is not a target:
     // its id is made up, it is not a row of the data. When rows are dragged by
@@ -242,6 +305,12 @@ function SortableBodyRow<TData extends RowData>({
     },
     data: { type: "row", tableKey, rowId: row.id },
   })
+
+  // The row was just mounted again to become sortable: put the focus back.
+  React.useLayoutEffect(() => {
+    if (focusRef.current) restoreRowFocus(node.current, focusRef.current)
+    focusRef.current = null
+  }, [focusRef, node])
 
   // In row mode the row gets the drag listeners, each one skipped for a press
   // that starts no drag. `listeners` is undefined when the row cannot be

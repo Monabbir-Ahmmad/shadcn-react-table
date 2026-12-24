@@ -173,4 +173,17 @@ export const dataTableLocalizationDa: DataTableLocalization = {
   dragInstructionsRow:
     "For at samle en række op skal du sætte fokus på en af dens celler og trykke på mellemrum. Mens du trækker, kan du flytte den med pil op og pil ned. Tryk på mellemrum igen for at slippe den, eller tryk på Escape for at annullere.", // needs review
   dragOverRefused: (label, over) => `${label} kan ikke slippes på ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Sum", // needs review
+    mean: "Gennemsnit", // needs review
+    median: "Median", // needs review
+    min: "Min", // needs review
+    max: "Maks", // needs review
+    count: "Antal", // needs review
+    unique: "Unikke", // needs review
+    uniqueCount: "Antal unikke", // needs review
+    extent: "Interval", // needs review
+    first: "Første", // needs review
+    last: "Sidste", // needs review
+  },
 }

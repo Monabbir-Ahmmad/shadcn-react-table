@@ -174,4 +174,17 @@ export const dataTableLocalizationPtBR: DataTableLocalization = {
     "Para pegar uma linha, foque uma de suas células e pressione a barra de espaço. Enquanto arrasta, use as setas para cima e para baixo para movê-la. Pressione a barra de espaço novamente para soltá-la ou Escape para cancelar.", // needs review
   dragOverRefused: (label, over) =>
     `Não é possível soltar ${label} em ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Soma", // needs review
+    mean: "Média", // needs review
+    median: "Mediana", // needs review
+    min: "Mín.", // needs review
+    max: "Máx.", // needs review
+    count: "Contagem", // needs review
+    unique: "Únicos", // needs review
+    uniqueCount: "Contagem de únicos", // needs review
+    extent: "Intervalo", // needs review
+    first: "Primeiro", // needs review
+    last: "Último", // needs review
+  },
 }

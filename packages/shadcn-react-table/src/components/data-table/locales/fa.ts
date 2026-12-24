@@ -173,4 +173,17 @@ export const dataTableLocalizationFa: DataTableLocalization = {
   dragInstructionsRow:
     "برای برداشتن یک ردیف، روی یکی از سلول‌های آن تمرکز کنید و فاصله را فشار دهید. هنگام کشیدن، با کلیدهای جهت بالا و پایین آن را جابه‌جا کنید. برای رها کردن دوباره فاصله را فشار دهید یا برای لغو، Escape را بزنید.", // needs review
   dragOverRefused: (label, over) => `${label} را نمی‌توان روی ${over} رها کرد.`, // needs review
+  aggregationFns: {
+    sum: "مجموع", // needs review
+    mean: "میانگین", // needs review
+    median: "میانه", // needs review
+    min: "حداقل", // needs review
+    max: "حداکثر", // needs review
+    count: "تعداد", // needs review
+    unique: "یکتا", // needs review
+    uniqueCount: "تعداد یکتا", // needs review
+    extent: "بازه", // needs review
+    first: "اولین", // needs review
+    last: "آخرین", // needs review
+  },
 }

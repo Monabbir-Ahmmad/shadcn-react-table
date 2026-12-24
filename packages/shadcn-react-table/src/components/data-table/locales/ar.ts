@@ -173,4 +173,17 @@ export const dataTableLocalizationAr: DataTableLocalization = {
   dragInstructionsRow:
     "لالتقاط صف، ركّز على إحدى خلاياه واضغط على مفتاح المسافة. أثناء السحب، استخدم مفتاحي السهم لأعلى ولأسفل لتحريكه. اضغط على مفتاح المسافة مرة أخرى لإفلاته، أو اضغط على Escape للإلغاء.", // needs review
   dragOverRefused: (label, over) => `لا يمكن إفلات ${label} على ${over}.`, // needs review
+  aggregationFns: {
+    sum: "المجموع", // needs review
+    mean: "المتوسط", // needs review
+    median: "الوسيط", // needs review
+    min: "الحد الأدنى", // needs review
+    max: "الحد الأقصى", // needs review
+    count: "العدد", // needs review
+    unique: "القيم الفريدة", // needs review
+    uniqueCount: "عدد القيم الفريدة", // needs review
+    extent: "النطاق", // needs review
+    first: "الأول", // needs review
+    last: "الأخير", // needs review
+  },
 }

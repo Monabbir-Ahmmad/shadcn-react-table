@@ -13,6 +13,22 @@ export function withoutUndefined<T extends object>(source: T): T {
 }
 
 /**
+ * `base` with the layers over it, later ones winning. A key that holds
+ * `undefined` in a layer (`search: brand ? BrandSearch : undefined`) means "not
+ * given" and leaves the value below it.
+ */
+export function mergeDefined<T extends object>(
+  base: T,
+  ...layers: (Partial<T> | undefined)[]
+): T {
+  return Object.assign(
+    {},
+    base,
+    ...layers.map((layer) => layer && withoutUndefined(layer))
+  ) as T
+}
+
+/**
  * `options` with TanStack's own default in place of `undefined`, for the
  * options that have one (the change handlers, `paginateExpandedRows`,
  * `isMultiSortEvent`…). `table` is `null` until it is built; the key is left

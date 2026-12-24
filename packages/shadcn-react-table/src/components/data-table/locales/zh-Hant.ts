@@ -173,4 +173,17 @@ export const dataTableLocalizationZhHant: DataTableLocalization = {
   dragInstructionsRow:
     "若要拾起一個橫列，請將焦點移到它的其中一個儲存格並按空白鍵。拖曳時，使用上下方向鍵移動該橫列。再按一次空白鍵即可放下，或按 Esc 鍵取消。", // needs review
   dragOverRefused: (label, over) => `${label} 無法放置到 ${over}。`, // needs review
+  aggregationFns: {
+    sum: "加總", // needs review
+    mean: "平均值", // needs review
+    median: "中位數", // needs review
+    min: "最小值", // needs review
+    max: "最大值", // needs review
+    count: "計數", // needs review
+    unique: "唯一值", // needs review
+    uniqueCount: "唯一值計數", // needs review
+    extent: "範圍", // needs review
+    first: "第一個", // needs review
+    last: "最後一個", // needs review
+  },
 }

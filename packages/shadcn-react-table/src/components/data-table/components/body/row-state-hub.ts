@@ -19,30 +19,44 @@ interface RowEntry {
  */
 export class RowStateHub {
   private rows = new Map<string, RowEntry>()
-  private lastSources: readonly unknown[] = []
+  private lastSources: readonly unknown[]
   private getSources: () => readonly unknown[]
 
   /** @param getSources The state the rows' values come from: a change
    *  anywhere else (sorting, density…) skips the per-row comparison. */
   constructor(getSources: () => readonly unknown[]) {
     this.getSources = getSources
+    this.lastSources = getSources()
   }
 
+  /** @param rendered The values the row was drawn with. */
   register(
     key: string,
     select: () => readonly unknown[],
+    rendered: readonly unknown[],
     update: () => void
   ): () => void {
-    this.rows.set(key, { select, last: select(), update })
+    this.rows.set(key, { select, last: rendered, update })
+    this.refresh(key, rendered)
     return () => {
       if (this.rows.get(key)?.update === update) this.rows.delete(key)
     }
   }
 
-  /** The row rendered with new props: its values are current again. */
-  refresh(key: string) {
+  /** The row was drawn, with these values. Wakes it when they changed since:
+   *  while it was drawn, or while its effects were off in a hidden tree. */
+  refresh(key: string, rendered: readonly unknown[]) {
     const entry = this.rows.get(key)
-    if (entry) entry.last = entry.select()
+    if (!entry) return
+    entry.last = rendered
+    this.compare(entry)
+  }
+
+  private compare(entry: RowEntry) {
+    const next = entry.select()
+    if (sameItems(entry.last, next)) return
+    entry.last = next
+    entry.update()
   }
 
   /** Wakes the rows whose values changed. */
@@ -50,12 +64,7 @@ export class RowStateHub {
     const sources = this.getSources()
     if (sameItems(this.lastSources, sources)) return
     this.lastSources = sources
-    for (const entry of this.rows.values()) {
-      const next = entry.select()
-      if (sameItems(entry.last, next)) continue
-      entry.last = next
-      entry.update()
-    }
+    for (const entry of this.rows.values()) this.compare(entry)
   }
 }
 
@@ -71,6 +80,9 @@ export function useRowStateHub(
   const [hub] = React.useState(() => new RowStateHub(getSources))
   React.useEffect(() => {
     const subscription = store.subscribe(() => hub.notify())
+    // What changed before: another effect of the same mount ran first, or the
+    // table was in a hidden tree.
+    hub.notify()
     return () => subscription.unsubscribe()
   }, [store, hub])
   return hub
@@ -83,13 +95,21 @@ export function useRowStateHub(
 export function useRowState(key: string, select: () => readonly unknown[]) {
   const hub = React.useContext(RowStateHubContext)
   const [, update] = React.useReducer((n: number) => n + 1, 0)
-  const selectRef = React.useRef(select)
+  // What this render draws, to tell a change that comes before the effects.
+  const rendered = select()
+  const latest = React.useRef({ select, rendered })
   React.useLayoutEffect(() => {
-    selectRef.current = select
-    hub?.refresh(key)
+    latest.current = { select, rendered }
+    hub?.refresh(key, rendered)
   })
   React.useLayoutEffect(
-    () => hub?.register(key, () => selectRef.current(), update),
+    () =>
+      hub?.register(
+        key,
+        () => latest.current.select(),
+        latest.current.rendered,
+        update
+      ),
     [hub, key]
   )
 }

@@ -222,6 +222,33 @@ describe("full screen: Escape", () => {
     expect(isFullscreen()).toBe(true)
   })
 
+  it.each([
+    ["contenteditable", { contentEditable: true }],
+    ["role=textbox", { role: "textbox", tabIndex: 0 }],
+  ])("is left to a %s editor", async (_, editor) => {
+    await openFromPage({
+      enableKeyboardNavigation: false,
+      columns: [
+        {
+          accessorKey: "name",
+          header: "Name",
+          cell: () => (
+            <div
+              {...editor}
+              data-testid="editor"
+              suppressContentEditableWarning
+            >
+              rich text
+            </div>
+          ),
+        },
+      ],
+    })
+    screen.getAllByTestId("editor")[0]!.focus()
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(true)
+  })
+
   it("leaves the inner of two tables in full screen, then the outer", async () => {
     let inner!: DataTableInstance<Row>
     const keepInner = (instance: DataTableInstance<Row>) => {

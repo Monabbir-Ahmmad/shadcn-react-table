@@ -108,6 +108,48 @@ describe("the filter mode of a pass", () => {
     expect(countRows(table())).toBe(11)
   })
 
+  it("filters again when only the mode changes", () => {
+    const columnFilters = [{ id: "name", value: "ame 1" }]
+    const { table, update } = mount({
+      state: { columnFilterModes: { name: "contains" }, columnFilters },
+    })
+    expect(countRows(table())).toBe(111)
+    update({
+      state: { columnFilterModes: { name: "startsWith" }, columnFilters },
+    })
+    expect(countRows(table())).toBe(0)
+  })
+
+  it("filters again when the mode of the column's meta changes", () => {
+    const withMode = (filterMode: FilterMode) =>
+      columns.map((column) => ({ ...column, meta: { filterMode } }))
+    const { table, update } = mount({ columns: withMode("contains") })
+    act(() => table().getColumn("name")!.setFilterValue("ame 1"))
+    expect(countRows(table())).toBe(111)
+    update({ columns: withMode("endsWith") })
+    expect(countRows(table())).toBe(1)
+  })
+
+  it("keeps the rows when the modes are the same in a new object", () => {
+    const columnFilters = [{ id: "name", value: "name 1" }]
+    const state = () => ({
+      columnFilterModes: { name: "contains" as const },
+      columnFilters,
+    })
+    const { table, update } = mount({ state: state() })
+    const model = table().getFilteredRowModel()
+    update({ state: state() })
+    expect(table().getFilteredRowModel()).toBe(model)
+    // A chosen mode of a column without a filter changes no rows.
+    update({
+      state: {
+        columnFilters,
+        columnFilterModes: { name: "contains", city: "equals" },
+      },
+    })
+    expect(table().getFilteredRowModel()).toBe(model)
+  })
+
   it("is read live when a filter function runs outside a pass", () => {
     const { table } = mount()
     act(() => table().getColumn("name")!.setFilterValue("name 1"))

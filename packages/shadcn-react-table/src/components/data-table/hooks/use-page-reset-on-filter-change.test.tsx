@@ -56,6 +56,46 @@ describe("usePageResetOnFilterChange", () => {
     expect(pageIndex(result.current)).toBe(0)
   })
 
+  it("resets when the search mode changes during a search only", () => {
+    const result = setup()
+    act(() => result.current.setGlobalFilterMode("contains"))
+    expect(pageIndex(result.current)).toBe(2)
+
+    act(() => result.current.setGlobalFilter("name"))
+    act(() => result.current.setPageIndex(2))
+    act(() => result.current.setGlobalFilterMode("startsWith"))
+    expect(pageIndex(result.current)).toBe(0)
+  })
+
+  it("resets for a bigint filter value, and lets the state change after it", () => {
+    const result = setup({
+      columns: [{ id: "n", accessorFn: (row) => BigInt(row.id) }],
+      manualFiltering: true,
+    })
+    const setFilter = (value: unknown) =>
+      act(() => result.current.getColumn("n")!.setFilterValue(value))
+    setFilter(1n)
+    expect(pageIndex(result.current)).toBe(0)
+    act(() => result.current.setPageIndex(2))
+    act(() => result.current.setDensity("compact"))
+    expect(result.current.getState().density).toBe("compact")
+    expect(pageIndex(result.current)).toBe(2)
+    setFilter(2n)
+    expect(pageIndex(result.current)).toBe(0)
+  })
+
+  it("resets when what is in a Set filter value changes", () => {
+    const result = setup({ manualFiltering: true })
+    const setFilter = (value: unknown) =>
+      act(() => result.current.getColumn("name")!.setFilterValue(value))
+    setFilter(new Set(["a"]))
+    act(() => result.current.setPageIndex(2))
+    setFilter(new Set(["a"]))
+    expect(pageIndex(result.current)).toBe(2)
+    setFilter(new Set(["a", "b"]))
+    expect(pageIndex(result.current)).toBe(0)
+  })
+
   it("does not reset on a plain mount or a page change", () => {
     const result = setup()
     expect(pageIndex(result.current)).toBe(2)

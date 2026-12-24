@@ -1,3 +1,5 @@
+import { mergeDefined } from "../helpers/undefined-values"
+
 /**
  * Localization string table for the data table. Every user-facing string
  * (labels, aria text, pagination range) flows through here so the table can be
@@ -160,21 +162,6 @@ export interface DataTableLocalization {
   dragRowLabel: (position: number) => string
 }
 
-/** English labels for the built-in aggregation functions. */
-export const DEFAULT_AGGREGATION_LABELS: Record<string, string> = {
-  sum: "Sum",
-  mean: "Mean",
-  median: "Median",
-  min: "Min",
-  max: "Max",
-  count: "Count",
-  unique: "Unique",
-  uniqueCount: "Unique count",
-  extent: "Range",
-  first: "First",
-  last: "Last",
-}
-
 export const defaultLocalization: DataTableLocalization = {
   language: "en",
 
@@ -320,6 +307,19 @@ export const defaultLocalization: DataTableLocalization = {
 
   noRecordsToDisplay: "No records to display",
   noResultsFound: "No results found",
+  aggregationFns: {
+    sum: "Sum",
+    mean: "Mean",
+    median: "Median",
+    min: "Min",
+    max: "Max",
+    count: "Count",
+    unique: "Unique",
+    uniqueCount: "Unique count",
+    extent: "Range",
+    first: "First",
+    last: "Last",
+  },
   loading: "Loading…",
   loadingMore: "Loading more…",
 
@@ -333,4 +333,25 @@ export const defaultLocalization: DataTableLocalization = {
   dragInstructionsRow:
     "To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.",
   dragRowLabel: (position) => `Row ${position.toLocaleString("en")}`,
+}
+
+/**
+ * Merges localization layers over `base`, later ones winning. The label maps
+ * are merged by key, so labelling a custom filter function keeps the other
+ * labels.
+ */
+export function mergeLocalization<T extends Partial<DataTableLocalization>>(
+  base: T,
+  ...layers: (Partial<DataTableLocalization> | undefined)[]
+): T {
+  const mergeMap = (key: "filterModes" | "aggregationFns") =>
+    mergeDefined<Record<string, string>>(
+      base[key] ?? {},
+      ...layers.map((layer) => layer?.[key])
+    )
+  return {
+    ...mergeDefined<Partial<DataTableLocalization>>(base, ...layers),
+    filterModes: mergeMap("filterModes"),
+    aggregationFns: mergeMap("aggregationFns"),
+  } as T
 }

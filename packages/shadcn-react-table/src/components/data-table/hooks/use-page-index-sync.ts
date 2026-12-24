@@ -14,17 +14,40 @@ interface PageIndexSyncParams {
   showSkeletons: boolean
 }
 
-const filtersKey = <TData extends RowData>(table: DataTableInstance<TData>) => {
-  const { columnFilters, globalFilter, advancedFilter } = table.getState()
-  return JSON.stringify([columnFilters, globalFilter, advancedFilter])
+/** What decides which rows are shown. */
+const getFilters = <TData extends RowData>(table: DataTableInstance<TData>) => {
+  const { columnFilters, globalFilter, advancedFilter, globalFilterMode } =
+    table.getState()
+  return [
+    columnFilters,
+    globalFilter,
+    advancedFilter,
+    // Without a search, its mode changes nothing.
+    globalFilter ? globalFilterMode : undefined,
+  ]
 }
+
+// Filter values are the consumer's own, and JSON throws on a bigint and drops
+// what is in a `Set` or a `Map`.
+const toPlainValue = (_key: string, value: unknown) =>
+  typeof value === "bigint"
+    ? { bigint: String(value) }
+    : value instanceof Set || value instanceof Map
+      ? [...value]
+      : value
+
+/** Whether two sets of filters hold the same values. By content: an owner of
+ *  the state may pass new, equal objects on every render. */
+const isSameFilters = (a: unknown[], b: unknown[]) =>
+  a.every((slice, index) => Object.is(slice, b[index])) ||
+  JSON.stringify(a, toPlainValue) === JSON.stringify(b, toPlainValue)
 
 /**
  * Keeps `pageIndex` on a page that fits the rows. Skipped under manual
  * pagination (the server owns the page).
  *
  * - Goes back to the first page when the filters change (column filters,
- *   global search or the advanced filter; MRT behaviour), replacing TanStack's
+ *   global search, its mode or the advanced filter; MRT behaviour), replacing TanStack's
  *   render-phase auto-reset (which warns in React 19 dev). Left to TanStack
  *   when the consumer sets `autoResetPageIndex`.
  * - Otherwise moves to the last page when the current one no longer exists
@@ -47,7 +70,7 @@ export function usePageIndexSync<TData extends RowData>(
   }: PageIndexSyncParams
 ): void {
   const isActive = enablePagination && !manualPagination
-  const prevKeyRef = React.useRef<string | null>(null)
+  const prevFiltersRef = React.useRef<unknown[] | null>(null)
   // The page a reset was asked from, until the table has left it.
   const resetFromRef = React.useRef<number | null>(null)
 
@@ -65,16 +88,16 @@ export function usePageIndexSync<TData extends RowData>(
   // State changes may not re-render the component holding the table, so they
   // are followed through the store.
   useTableStateListener(table, () => {
-    const key = filtersKey(table)
-    const prevKey = prevKeyRef.current
-    prevKeyRef.current = key
+    const filters = getFilters(table)
+    const prevFilters = prevFiltersRef.current
+    prevFiltersRef.current = filters
     const { pageIndex } = table.getState().pagination
     if (
       isActive &&
       autoResetPageIndex == null &&
-      prevKey !== null &&
-      prevKey !== key &&
-      pageIndex !== 0
+      pageIndex !== 0 &&
+      prevFilters !== null &&
+      !isSameFilters(prevFilters, filters)
     ) {
       resetFromRef.current = pageIndex
       table.setPageIndex(0)
@@ -84,7 +107,7 @@ export function usePageIndexSync<TData extends RowData>(
   })
   // The starting filters, so the first change is compared against them.
   React.useEffect(() => {
-    if (prevKeyRef.current === null) prevKeyRef.current = filtersKey(table)
+    prevFiltersRef.current ??= getFilters(table)
   }, [table])
   // New data arrives with a render of the component holding the table.
   React.useEffect(clamp)

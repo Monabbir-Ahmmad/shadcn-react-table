@@ -53,7 +53,10 @@ export function useRowPinningDisplay<TData extends RowData>({
 }: {
   table: DataTableInstance<TData>
   surfaceRef: React.RefObject<HTMLElement | null>
+  /** Whether a sticky header shows. One that comes later is measured only
+   *  when this changes. */
   stickyHeader: boolean
+  /** Whether a sticky footer shows, likewise. */
   stickyFooter: boolean
 }) {
   React.useLayoutEffect(() => {

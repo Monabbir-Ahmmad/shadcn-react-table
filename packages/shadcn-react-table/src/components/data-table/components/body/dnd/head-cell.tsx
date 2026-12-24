@@ -17,6 +17,8 @@ import {
   getHeaderPinColumns,
 } from "../../../utils/column-styles"
 import type { IconComponent } from "../../../core/icons"
+import { dt } from "../../../core/internal"
+import { useAnimationsActive } from "../../../core/motion"
 import type { DataTableInstance } from "../../../core/types"
 import { getPinSide } from "../../../helpers/column-pinning"
 import { ColumnResizeHandle } from "./column-resize-handle"
@@ -69,6 +71,7 @@ export function DataTableHeadCell<TData extends RowData, TValue>({
   const column = header.column
   const tableKey = React.useContext(DndKeyContext)
   const dndId = useDndId()
+  const animate = useAnimationsActive(dt(table).enableAnimations)
   const {
     attributes,
     listeners,
@@ -78,15 +81,17 @@ export function DataTableHeadCell<TData extends RowData, TValue>({
     transition: sortTransition,
     isDragging,
   } = useSortable({
-    id: dndId(column.id),
+    id: dndId("column", column.id),
     disabled: !draggable,
+    transition: animate ? undefined : null,
     data: { type: "column", tableKey, columnId: column.id },
   })
 
   // While a column is dragged, its header follows the pointer and the others
   // slide aside; the same offsets go to CSS variables on the scroll surface so
   // the body, filter and footer cells move with their headers (no row
-  // re-renders). Reduced motion: no slide animation.
+  // re-renders). Without animations (`enableAnimations`, reduced motion)
+  // nothing slides.
   const offsetX = transform?.x ?? 0
   // The surface is found from this cell, not from `refs.tableContainerRef`,
   // which is briefly detached while the table commits a re-render.
@@ -106,13 +111,7 @@ export function DataTableHeadCell<TData extends RowData, TValue>({
     const key = `${offsetX}:${isDragging}`
     if (!surface || written.current === key) return
     written.current = key
-    setColumnDragVars(
-      surface,
-      column.id,
-      offsetX,
-      isDragging,
-      !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    )
+    setColumnDragVars(surface, column.id, offsetX, isDragging, animate)
   })
   React.useEffect(() => {
     const surface = surfaceOf()
@@ -131,11 +130,12 @@ export function DataTableHeadCell<TData extends RowData, TValue>({
     // Animate width for programmatic changes (autosize, pinning) but not during
     // an active drag, where the easing makes the header lag behind the cursor;
     // the other headers slide aside with dnd-kit's own transition.
-    transition: column.getIsResizing()
-      ? undefined
-      : ["width 0.15s ease", !isDragging && offsetX !== 0 && sortTransition]
-          .filter(Boolean)
-          .join(", "),
+    transition:
+      column.getIsResizing() || !animate
+        ? undefined
+        : ["width 0.15s ease", !isDragging && offsetX !== 0 && sortTransition]
+            .filter(Boolean)
+            .join(", "),
     opacity: isDragging ? 0.85 : undefined,
     // A pinned header keeps its pinning layer, above the headers under it.
     zIndex: isDragging ? 30 : pinningStyle.zIndex,

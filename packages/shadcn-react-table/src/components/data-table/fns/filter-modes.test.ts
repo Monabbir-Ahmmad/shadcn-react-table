@@ -172,6 +172,45 @@ describe("fixed modes", () => {
   })
 })
 
+describe("cells that hold a list", () => {
+  const tags = ["red", "blue"]
+
+  it("match an option that is one of their entries", () => {
+    expect(MODE_FNS.arrIncludesSome(tags, ["blue", "green"])).toBe(true)
+    expect(MODE_FNS.arrIncludesSome(tags, ["green"])).toBe(false)
+    expect(MODE_FNS.equalsString(tags, "red")).toBe(true)
+    expect(MODE_FNS.equalsString(tags, "green")).toBe(false)
+  })
+
+  it("match the whole list, the option without `getUniqueValues`", () => {
+    expect(MODE_FNS.arrIncludesSome(tags, ["red,blue"])).toBe(true)
+    expect(MODE_FNS.equalsString(tags, "red,blue")).toBe(true)
+  })
+})
+
+describe.each(["range", "range-slider"])("equals on a %s column", (variant) => {
+  const equals = getModeFn("equals", variant)!
+  const notEquals = getModeFn("notEquals", variant)!
+
+  it.each([
+    [10, "10.0", true],
+    [1.5, "1.50", true],
+    [7, "007", true],
+    [1000, "1e3", true],
+    ["10.0", "10", true],
+    [10, "11", false],
+    // Not zero.
+    [null, "0", false],
+    ["", "0", false],
+    // Not a number: compared as text.
+    ["10 kg", "10", false],
+    ["n/a", "N/A", true],
+  ])("%j, %j -> %j", (cell, value, expected) => {
+    expect(equals(cell, value)).toBe(expected)
+    expect(notEquals(cell, value)).toBe(!expected)
+  })
+})
+
 describe("mode sets and isInactive", () => {
   it("valueless modes are exactly empty/notEmpty", () => {
     expect([...VALUELESS_MODES].sort()).toEqual(["empty", "notEmpty"])

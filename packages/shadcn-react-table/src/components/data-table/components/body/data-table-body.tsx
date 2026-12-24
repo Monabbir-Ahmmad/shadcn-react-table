@@ -45,12 +45,17 @@ import { MemoRow } from "./memo-row"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { RowStateHubContext, useRowStateHub } from "./row-state-hub"
 import { getUiState } from "../../core/ui-state"
-import { getCellRenderState, renderBodyCell } from "./render-body-cell"
+import {
+  DefaultAggregatedCell,
+  getCellRenderState,
+  renderBodyCell,
+} from "./render-body-cell"
 import { SkeletonBar, SkeletonRows } from "./skeleton-rows"
 import { TreeCellContent } from "./tree-cell-content"
 import type {
   DataTableCell,
   DataTableColumn,
+  DataTableColumnDef,
   DataTableRow,
 } from "../../core/table-types"
 import { dt } from "../../core/internal"
@@ -189,7 +194,8 @@ const OPTIONS_ROWS_SKIP: ReadonlySet<string> = new Set<
 
 // A cell of the consumer may read the state too, so a slice of TanStack's own
 // is only here when each row compares its part of it: `rowSelection` (see
-// `rowState`) and `expanded` (see `tableDeps`).
+// `rowState`) and `expanded`, which redraws every row when a function of the
+// consumer can show it for other rows (see `canShowOtherRows`).
 const STATE_ROWS_SKIP: ReadonlySet<string> = new Set<keyof DataTableState>([
   "rowSelection",
   "expanded",
@@ -205,6 +211,73 @@ const STATE_ROWS_SKIP: ReadonlySet<string> = new Set<keyof DataTableState>([
   "showGlobalFilter",
   "showAdvancedFilterPanel",
 ])
+
+const isFunction = (value: unknown) => typeof value === "function"
+
+/** Whether a column draws its cells with a function of the consumer. Any
+ *  function in its `meta` counts: one that rows never call only costs a few
+ *  extra draws. */
+function hasCellFunction<TData extends RowData>(
+  def: Partial<DataTableColumnDef<TData, unknown>> | undefined
+) {
+  const { slotProps, ...meta } = def?.meta ?? {}
+  return (
+    Object.values(meta).some(isFunction) ||
+    isFunction(slotProps?.bodyCell) ||
+    isFunction(slotProps?.editField)
+  )
+}
+
+/**
+ * Whether a function of the consumer runs while a row is drawn. It gets the
+ * table or a row, so it can show which other rows are expanded: how many
+ * children of a tree row are open, or a row dimmed while another one is open.
+ * The detail panel has its own rule (see `rowAnswers`).
+ */
+function canShowOtherRows<TData extends RowData>(
+  table: DataTableInstance<TData>
+): boolean {
+  const config = dt(table)
+  const { slotProps, defaultDisplayColumn, displayColumnDefOptions } = config
+  return (
+    config.columnsWithCustomCell.size > 0 ||
+    [
+      slotProps?.bodyRow,
+      slotProps?.bodyCell,
+      slotProps?.editField,
+      slotProps?.selectCheckbox,
+      slotProps?.skeleton,
+      config.renderRowActions,
+      config.renderRowActionMenuItems,
+      config.renderCellActionMenuItems,
+      config.enableCellActions,
+      config.enableClickToCopy,
+      config.getRowHeight,
+      config.getRowCanDrag,
+    ].some(isFunction) ||
+    // Overrides of the columns the table adds, whose own cells do not count.
+    [
+      defaultDisplayColumn,
+      ...Object.values(displayColumnDefOptions ?? {}),
+    ].some((def) => def?.cell != null || hasCellFunction(def)) ||
+    table.getAllLeafColumns().some(({ columnDef }) => {
+      const { aggregatedCell } = columnDef
+      return (
+        hasCellFunction(columnDef) ||
+        (aggregatedCell != null && aggregatedCell !== DefaultAggregatedCell)
+      )
+    })
+  )
+}
+
+/**
+ * Whether an event comes from inside the element in the page. React also sends
+ * up the events of a dialog or menu that a cell opens elsewhere in the page (a
+ * portal), and a click there is no click on the row. The path is the one of
+ * the moment of the click, so it holds when the click removed its target.
+ */
+const isFromInside = (event: React.MouseEvent) =>
+  event.nativeEvent.composedPath().includes(event.currentTarget)
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== "object" || value === null) return false
@@ -334,6 +407,9 @@ export function DataTableBody<TData extends RowData>({
     return [rowSelection, rowDraft, editingCell, editingRowId]
   })
   const headerRowCount = getHeaderRowCount(table)
+  const { expanded } = table.getState()
+  // Changes to it re-render the body, so rows always see the current value.
+  const cellRenderState = getCellRenderState(table)
 
   // Event handlers read the latest options, so a row that skipped re-rendering
   // still calls the consumer's current (often inline) callback.
@@ -374,7 +450,10 @@ export function DataTableBody<TData extends RowData>({
     // Each row compares whether it is expanded itself (see `rowAnswers`), and a
     // row that moves gets a new index. With pinned rows a row can also move in
     // the row model, where its number comes from, and keep its index.
-    hasPinnedRows && table.getState().expanded,
+    (hasPinnedRows || canShowOtherRows(table)) && expanded,
+    // The columns whose cells mark the search text: options that rows skip
+    // decide it too.
+    [...cellRenderState.searchedColumnIds].join(),
     table.options.data,
     table.options.columns,
     // Options that change which cells are spanned.
@@ -394,8 +473,12 @@ export function DataTableBody<TData extends RowData>({
     row.getCanExpand(),
     row.getCanSelect(),
     getCanEditRow(row),
-    // A save running turns off the Save button of the row being edited.
-    isSaving && (rowInEdit === row.id || cellInEdit?.rowId === row.id),
+    // A save running turns off the Save button of the row being edited. The
+    // body does not draw when an edit starts, so this tells a row in no edit
+    // apart: one opened during a save is drawn again when the save is over.
+    rowInEdit === row.id || cellInEdit?.rowId === row.id ? isSaving : null,
+    // An open detail panel can show which other rows are expanded.
+    renderDetailPanel && isExpanded && expanded,
   ]
   /** What only this row reads. */
   // The state rows subscribe to themselves (the body does not re-render for
@@ -414,8 +497,6 @@ export function DataTableBody<TData extends RowData>({
   }
 
   const padding = CELL_PADDING_Y
-  // Changes to it re-render the body, so rows always see the current value.
-  const cellRenderState = getCellRenderState(table)
   const visibleColumnCount = table.getVisibleLeafColumns().length
 
   // Tree data (getSubRows) indents the first real data column by row depth so
@@ -450,7 +531,7 @@ export function DataTableBody<TData extends RowData>({
   // row, rendered or not, so it is built when the rows change, not on each
   // scroll frame.
   const sortableIds = React.useMemo(
-    () => centerRows.map((row) => dndId(row.id)),
+    () => centerRows.map((row) => dndId("row", row.id)),
     [centerRows, dndId]
   )
 
@@ -539,17 +620,21 @@ export function DataTableBody<TData extends RowData>({
                 }
               : dragStyle(cell.column),
             onClick: onCellClick
-              ? (event: React.MouseEvent<HTMLTableCellElement>) =>
+              ? (event: React.MouseEvent<HTMLTableCellElement>) => {
+                  if (!isFromInside(event)) return
                   latest.current.onCellClick?.({ cell, row, table, event })
+                }
               : undefined,
             onDoubleClick: onCellDoubleClick
-              ? (event: React.MouseEvent<HTMLTableCellElement>) =>
+              ? (event: React.MouseEvent<HTMLTableCellElement>) => {
+                  if (!isFromInside(event)) return
                   latest.current.onCellDoubleClick?.({
                     cell,
                     row,
                     table,
                     event,
                   })
+                }
               : undefined,
             className: cn(
               "relative",
@@ -705,12 +790,16 @@ export function DataTableBody<TData extends RowData>({
         className: "motion-reduce:transition-none",
         ...gridRowProps(row),
         onClick: onRowClick
-          ? (event: React.MouseEvent<HTMLTableRowElement>) =>
+          ? (event: React.MouseEvent<HTMLTableRowElement>) => {
+              if (!isFromInside(event)) return
               latest.current.onRowClick?.({ row, table, event })
+            }
           : undefined,
         onDoubleClick: onRowDoubleClick
-          ? (event: React.MouseEvent<HTMLTableRowElement>) =>
+          ? (event: React.MouseEvent<HTMLTableRowElement>) => {
+              if (!isFromInside(event)) return
               latest.current.onRowDoubleClick?.({ row, table, event })
+            }
           : undefined,
       } as React.ComponentProps<"tr"> & { "data-row-id": string },
       getSlotProps(table, "bodyRow", { row, rowIndex })

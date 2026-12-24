@@ -88,7 +88,7 @@ export const dataTableLocalizationCs: DataTableLocalization = {
     empty: "Prázdné",
     notEmpty: "Není prázdné",
     between: "Mezi",
-    betweenInclusive: "Mezi",
+    betweenInclusive: "Mezi (včetně)", // needs review
     greaterThan: "Větší než",
     greaterThanOrEqualTo: "Větší nebo rovno",
     lessThan: "Menší než",
@@ -177,4 +177,17 @@ export const dataTableLocalizationCs: DataTableLocalization = {
     "Chcete-li řádek zvednout, zaměřte jednu z jeho buněk a stiskněte mezerník. Při přetahování ho posouvejte šipkami nahoru a dolů. Dalším stisknutím mezerníku ho pustíte, klávesou Escape přetažení zrušíte.", // needs review
   dragOverRefused: (label, over) =>
     `Položku ${label} nelze upustit na položku ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Součet", // needs review
+    mean: "Průměr", // needs review
+    median: "Medián", // needs review
+    min: "Min.", // needs review
+    max: "Max.", // needs review
+    count: "Počet", // needs review
+    unique: "Jedinečné", // needs review
+    uniqueCount: "Počet jedinečných", // needs review
+    extent: "Rozsah", // needs review
+    first: "První", // needs review
+    last: "Poslední", // needs review
+  },
 }

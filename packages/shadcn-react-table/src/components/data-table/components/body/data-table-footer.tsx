@@ -39,11 +39,19 @@ interface DataTableFooterProps<TData extends RowData> {
   withHeaderSpacers: WithHeaderSpacers
 }
 
-/** Whether any leaf column defines a footer (controls whether a `<tfoot>` renders). */
+/** Whether a visible column or column group defines a footer (controls whether
+ *  a `<tfoot>` renders). */
 export function hasFooter<TData extends RowData>(
   table: DataTableInstance<TData>
 ): boolean {
-  return table.getAllLeafColumns().some((c) => c.columnDef.footer != null)
+  return table
+    .getFooterGroups()
+    .some(({ headers }) =>
+      headers.some(
+        (header) =>
+          !header.isPlaceholder && header.column.columnDef.footer != null
+      )
+    )
 }
 
 /**

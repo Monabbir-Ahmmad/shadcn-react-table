@@ -14,27 +14,44 @@ import { DataTableBodyCellContent } from "../editing/data-table-edit-cell"
 import { Highlight } from "./highlight"
 import type { DataTableCell } from "../../core/table-types"
 import { dt } from "../../core/internal"
-import {
-  DEFAULT_AGGREGATION_LABELS,
-  type DataTableLocalization,
-} from "../../core/localization"
+import type { DataTableLocalization } from "../../core/localization"
 
 /** Table state every cell reads, taken once per body render rather than per
  *  cell (reading the state costs a few microseconds, times every cell). */
 export interface CellRenderState {
   isGrouping: boolean
-  globalFilter: unknown
+  /** The search text to mark in cells, or null when none is marked. */
+  searchQuery: string | null
+  /** The columns the search covers. Empty when there is no `searchQuery`. */
+  searchedColumnIds: ReadonlySet<string>
 }
+
+const NO_COLUMNS: ReadonlySet<string> = new Set()
 
 export function getCellRenderState<TData extends RowData>(
   table: DataTableInstance<TData>
 ): CellRenderState {
   const { grouping, globalFilter } = table.getState()
+  const searchQuery =
+    typeof globalFilter === "string" &&
+    globalFilter.length > 0 &&
+    dt(table).enableFilterMatchHighlighting &&
+    SUBSTRING_MODES.has(dt(table).globalFilterMode)
+      ? globalFilter
+      : null
   return {
     // The `grouping` state outlives `enableGrouping` (switched off, or saved
     // state restored without it), but then no row is grouped.
     isGrouping: dt(table).enableGrouping && grouping.length > 0,
-    globalFilter,
+    searchQuery,
+    searchedColumnIds: searchQuery
+      ? new Set(
+          table
+            .getVisibleLeafColumns()
+            .filter((column) => column.getCanGlobalFilter())
+            .map((column) => column.id)
+        )
+      : NO_COLUMNS,
   }
 }
 
@@ -132,7 +149,7 @@ export function renderBodyCell<TData extends RowData>(
         table,
         enableHighlight,
         columnsWithCustomCell,
-        shared.globalFilter
+        shared
       )}
     />
   )
@@ -148,7 +165,7 @@ function renderCellContent<TData extends RowData>(
   table: DataTableInstance<TData>,
   enableHighlight: boolean,
   columnsWithCustomCell: ReadonlySet<string>,
-  globalFilter: unknown
+  shared: CellRenderState
 ): React.ReactNode {
   const { column } = cell
   const value = cell.getValue()
@@ -156,9 +173,7 @@ function renderCellContent<TData extends RowData>(
     enableHighlight &&
     column.columnDef.meta?.enableFilterMatchHighlighting !== false &&
     (typeof value === "string" || typeof value === "number")
-  const query = canHighlight
-    ? resolveHighlightQuery(cell, table, globalFilter)
-    : null
+  const query = canHighlight ? resolveHighlightQuery(cell, table, shared) : null
   const highlighted = query ? (
     <Highlight text={String(value)} query={query} />
   ) : null
@@ -172,11 +187,12 @@ function renderCellContent<TData extends RowData>(
   })
 }
 
-/** The active highlight query for a cell: its column filter, else global search. */
+/** The active highlight query for a cell: its column filter, else the global
+ *  search when it covers the column. */
 function resolveHighlightQuery<TData extends RowData>(
   cell: DataTableCell<TData, unknown>,
   table: DataTableInstance<TData>,
-  globalFilter: unknown
+  { searchQuery, searchedColumnIds }: CellRenderState
 ): string | null {
   const filterValue = cell.column.getFilterValue()
   if (
@@ -186,14 +202,9 @@ function resolveHighlightQuery<TData extends RowData>(
   ) {
     return filterValue
   }
-  if (
-    typeof globalFilter === "string" &&
-    globalFilter.length > 0 &&
-    SUBSTRING_MODES.has(dt(table).globalFilterMode)
-  ) {
-    return globalFilter
-  }
-  return null
+  return searchQuery && searchedColumnIds.has(cell.column.id)
+    ? searchQuery
+    : null
 }
 
 /**
@@ -232,10 +243,6 @@ function AggregationResults({
 }) {
   if (value == null || typeof value !== "object")
     return <>{String(value ?? "")}</>
-  const labels = {
-    ...DEFAULT_AGGREGATION_LABELS,
-    ...localization.aggregationFns,
-  }
   const format = (result: unknown): string =>
     typeof result === "number"
       ? result.toLocaleString(localization.language)
@@ -246,7 +253,9 @@ function AggregationResults({
     <span className="inline-flex flex-wrap gap-x-3">
       {Object.entries(value).map(([name, result]) => (
         <span key={name}>
-          <span className="text-muted-foreground">{labels[name] ?? name}</span>{" "}
+          <span className="text-muted-foreground">
+            {localization.aggregationFns?.[name] ?? name}
+          </span>{" "}
           <span className="font-medium tabular-nums">{format(result)}</span>
         </span>
       ))}

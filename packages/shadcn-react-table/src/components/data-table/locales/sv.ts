@@ -173,4 +173,17 @@ export const dataTableLocalizationSv: DataTableLocalization = {
   dragInstructionsRow:
     "Om du vill ta upp en rad sätter du fokus på en av dess celler och trycker på mellanslag. Under dragningen flyttar du den med pil upp och pil ned. Tryck på mellanslag igen för att släppa den, eller på Escape för att avbryta.", // needs review
   dragOverRefused: (label, over) => `${label} kan inte släppas på ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Summa", // needs review
+    mean: "Medelvärde", // needs review
+    median: "Median", // needs review
+    min: "Min", // needs review
+    max: "Max", // needs review
+    count: "Antal", // needs review
+    unique: "Unika", // needs review
+    uniqueCount: "Antal unika", // needs review
+    extent: "Intervall", // needs review
+    first: "Första", // needs review
+    last: "Sista", // needs review
+  },
 }

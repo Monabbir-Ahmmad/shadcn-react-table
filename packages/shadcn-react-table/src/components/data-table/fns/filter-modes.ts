@@ -60,6 +60,23 @@ const isBlank = (v: unknown): boolean =>
   v == null || v === "" || (Array.isArray(v) && v.length === 0)
 const toDate = parseDate
 
+/** Parse a number from a value, or null if it isn't numeric. */
+export function asNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isNaN(value) ? null : value
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value)
+    return Number.isNaN(n) ? null : n
+  }
+  return null
+}
+
+/** Whether a cell has the value, or holds a list with it: the options of a
+ *  column with `getUniqueValues` are the entries of its lists. Without it the
+ *  option is the whole list as text, so that matches too. */
+const holdsOneOf = (cell: unknown, values: string[]): boolean =>
+  values.includes(str(cell)) ||
+  (Array.isArray(cell) && cell.some((entry) => values.includes(str(entry))))
+
 // Each entry: (row value already resolved) decides inclusion. The dynamic
 // `filterFn` resolves `row.getValue(columnId)` and dispatches by mode.
 type ModeFn = (cellValue: unknown, filterValue: unknown) => boolean
@@ -103,11 +120,11 @@ export const MODE_FNS: Record<BuiltInFilterMode, ModeFn> = {
     return from != null || to != null
   },
 
-  equalsString: (cell, val) => str(cell) === str(val),
+  equalsString: (cell, val) => holdsOneOf(cell, [str(val)]),
   arrIncludesSome: (cell, val) => {
     const arr = (Array.isArray(val) ? val : []) as unknown[]
     if (arr.length === 0) return true
-    return arr.map(str).includes(str(cell))
+    return holdsOneOf(cell, arr.map(str))
   },
   equalsBool: (cell, val) => Boolean(cell) === Boolean(val),
 }
@@ -190,11 +207,26 @@ const DATE_MODE_FNS = comparedModes(toDay)
 const DATETIME_MODE_FNS = comparedModes(toMinute)
 const TIME_MODE_FNS = comparedModes(toMinutesOfDay)
 
-/** Variants whose values compare differently from the mode's default: dates
- *  compare by day, date-times to the minute, times by time of day. */
+/** Compares as numbers, so "10.0" typed in the filter equals 10. A cell that is
+ *  not a number compares as text. */
+const sameNumber: ModeFn = (cell, val) => {
+  const c = asNumber(cell)
+  const v = asNumber(val)
+  return c != null && v != null ? c === v : MODE_FNS.equals(cell, val)
+}
+
+const NUMBER_MODE_FNS: Partial<Record<BuiltInFilterMode, ModeFn>> = {
+  equals: sameNumber,
+  notEquals: (cell, val) => !sameNumber(cell, val),
+}
+
+/** Variants whose values compare differently from the mode's default: numbers
+ *  by value, dates by day, date-times to the minute, times by time of day. */
 export const VARIANT_MODE_FNS: Readonly<
   Record<string, Partial<Record<BuiltInFilterMode, ModeFn>>>
 > = {
+  range: NUMBER_MODE_FNS,
+  "range-slider": NUMBER_MODE_FNS,
   date: DATE_MODE_FNS,
   "date-range": DATE_MODE_FNS,
   datetime: DATETIME_MODE_FNS,

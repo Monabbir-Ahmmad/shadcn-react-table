@@ -1,10 +1,18 @@
 export interface MeasureColumnWidthOptions {
   /** CSS `font` shorthand read from a rendered cell (e.g. `getComputedStyle(cell).font`). */
   font: string
-  /** Total horizontal cell padding (left + right) in px. */
+  /** Total horizontal padding (left + right) of the column's cells in px. */
   padding: number
-  /** Extra space for header affordances (sort icon, actions trigger). Default 0. */
-  extraWidth?: number
+  /** CSS `font` shorthand of the header. Default: `font`. */
+  headerFont?: string
+  /** Total horizontal padding of the header cell in px. Default: `padding`. */
+  headerPadding?: number
+  /** Extra space beside the header text for its controls (sort icon, actions
+   *  trigger). Default 0. */
+  headerExtraWidth?: number
+  /** Extra space beside each value, for cells that show more than the value.
+   *  Default 0. */
+  valueExtraWidth?: number
   /** Extra space before each value, in px, in the order of `values` (such
    *  as the indentation of a tree row). */
   valueInsets?: number[]
@@ -46,7 +54,10 @@ export function measureColumnWidth(
   const {
     font,
     padding,
-    extraWidth = 0,
+    headerFont = font,
+    headerPadding = padding,
+    headerExtraWidth = 0,
+    valueExtraWidth = 0,
     valueInsets,
     minWidth = 0,
     maxWidth = 400,
@@ -56,16 +67,23 @@ export function measureColumnWidth(
     ? (text: string) => ctx.measureText(text).width
     : // ~8px per character is a coarse fallback for non-browser environments.
       (text: string) => text.length * 8
-  if (ctx) ctx.font = font
+  const setFont = (value: string) => {
+    if (ctx) ctx.font = value
+  }
 
   // The cap applies to each value's own width; its inset (a tree row's
   // indentation) comes on top, so a deep row with a short name does not
   // lift the cap for a long name at the top level.
-  const capped = (text: string) =>
-    Math.min(maxWidth, measure(text) + padding + extraWidth)
-  let width = capped(headerText)
+  const capped = (text: string, space: number) =>
+    Math.min(maxWidth, measure(text) + space)
+  setFont(headerFont)
+  let width = capped(headerText, headerPadding + headerExtraWidth)
+  setFont(font)
   values.forEach((value, index) => {
-    width = Math.max(width, capped(value) + (valueInsets?.[index] ?? 0))
+    width = Math.max(
+      width,
+      capped(value, padding + valueExtraWidth) + (valueInsets?.[index] ?? 0)
+    )
   })
   return Math.max(minWidth, Math.ceil(width))
 }
