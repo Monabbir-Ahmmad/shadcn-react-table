@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 import { format } from "date-fns"

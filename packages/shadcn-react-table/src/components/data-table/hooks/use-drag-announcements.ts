@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { Announcements, ScreenReaderInstructions } from "@dnd-kit/core"
 import type { RowData } from "@tanstack/react-table"

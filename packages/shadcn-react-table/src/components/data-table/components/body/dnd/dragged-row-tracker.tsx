@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import { useDndMonitor } from "@dnd-kit/core"
 

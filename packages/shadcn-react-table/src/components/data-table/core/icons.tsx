@@ -1,3 +1,5 @@
+"use no memo"
+
 import { cn } from "@workspace/ui/lib/utils"
 
 import { mergeDefined } from "../helpers/undefined-values"

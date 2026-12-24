@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import { flexRender, type RowData } from "@tanstack/react-table"
 import * as React from "react"

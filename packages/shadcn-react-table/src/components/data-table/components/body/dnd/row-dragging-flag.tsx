@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import { useDndContext } from "@dnd-kit/core"
 import * as React from "react"

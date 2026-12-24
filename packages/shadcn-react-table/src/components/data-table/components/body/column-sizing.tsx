@@ -1,3 +1,5 @@
+"use no memo"
+
 import type { RowData } from "@tanstack/react-table"
 import type { VirtualItem } from "@tanstack/react-virtual"
 import * as React from "react"

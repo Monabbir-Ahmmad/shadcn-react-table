@@ -762,7 +762,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Partial `@tanstack/react-virtual` options merged into the column virtualizer. Accepts an object or a `({ table }) => options` function.",
+      "Partial `@tanstack/react-virtual` options merged into the column virtualizer. A `rangeExtractor` picks the rendered columns; pinned columns are added to its result. Accepts an object or a `({ table }) => options` function.",
   },
   {
     name: "rowVirtualizerInstanceRef",
@@ -810,7 +810,7 @@ export const useDataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Called to request the next chunk, once each time the bottom comes near. Append the result to `data`. After a load that added no rows (it failed), it is called again when the user scrolls away and back.",
+      "Called to request the next chunk, once each time the bottom comes near. Append the result to `data`, in a new array also when the chunk was empty: the next one follows, up to 10 times in a row without new rows. After a load that left the same array (it failed), it is called again when the user scrolls away and back.",
   },
   {
     name: "hasNextPage",
@@ -1833,7 +1833,7 @@ export const dataTableOptions: ApiMember[] = [
     required: false,
     default: null,
     description:
-      "Partial `@tanstack/react-virtual` options merged into the column virtualizer. Accepts an object or a `({ table }) => options` function.",
+      "Partial `@tanstack/react-virtual` options merged into the column virtualizer. A `rangeExtractor` picks the rendered columns; pinned columns are added to its result. Accepts an object or a `({ table }) => options` function.",
   },
   {
     name: "rowVirtualizerInstanceRef",
@@ -2908,7 +2908,8 @@ export const localizationKeys: ApiMember[] = [
     name: "aggregationFns",
     type: "Record<string, string>",
     required: false,
-    default: null,
+    default:
+      '{\n    sum: "Sum",\n    mean: "Mean",\n    median: "Median",\n    min: "Min",\n    max: "Max",\n    count: "Count",\n    unique: "Unique",\n    uniqueCount: "Unique count",\n    extent: "Range",\n    first: "First",\n    last: "Last",\n  }',
     description:
       'Labels for aggregation function names, shown when a column lists several (`aggregationFn: ["sum", "mean"]`). Merged with the English defaults by key; unknown names show as written.',
   },

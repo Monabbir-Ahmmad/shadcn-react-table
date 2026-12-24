@@ -284,7 +284,10 @@ describe("layers of localization", () => {
     )
     expect(localization.selectAll).toBe("Alles")
     expect(localization.filterModes.contains).toBe("Contains")
-    expect(localization.aggregationFns).toEqual({ sum: "Summe" })
+    expect(localization.aggregationFns).toEqual({
+      ...defaultLocalization.aggregationFns,
+      sum: "Summe",
+    })
     expect(screen.getAllByText("Rows per page").length).toBeGreaterThan(0)
     expect(screen.getByText("1–3 of 3")).toBeTruthy()
   })

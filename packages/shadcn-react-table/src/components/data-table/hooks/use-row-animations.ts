@@ -1,3 +1,5 @@
+"use no memo"
+
 import * as React from "react"
 
 import { LEAVE_COPY_SLOT, readMotionTokens } from "../core/motion"
