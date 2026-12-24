@@ -240,13 +240,20 @@ export function useGridNavigation<T extends HTMLElement>({
     const cells = ownElements(root, CELL)
     if (cells.length === 0) return
     const stop = findCell(root, activeCellRef.current) ?? cells[0]!
+    // The cells of a row follow each other, so its editor is looked for once.
+    let row: HTMLElement | null = null
+    let isRowEditing = false
     for (const cell of cells) {
       cell.tabIndex = cell === stop ? 0 : -1
+      if (cell.parentElement !== row) {
+        row = cell.parentElement
+        isRowEditing = !!row?.querySelector(EDITOR)
+      }
       // The grid is one Tab stop: the controls in its cells (checkboxes, row
       // buttons, links) are reached with the arrow keys and Enter/F2, not Tab.
       // A row being edited keeps Tab between its fields and Save/Cancel, which
       // can be the elements of the buttons that were there before.
-      if (cell.parentElement?.querySelector(EDITOR)) {
+      if (isRowEditing) {
         cell.querySelectorAll<HTMLElement>(`[${ROVING}]`).forEach(release)
         continue
       }

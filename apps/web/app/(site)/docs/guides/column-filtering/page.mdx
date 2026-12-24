@@ -29,6 +29,8 @@ The date, date-time and time variants share the same modes (equals, before, afte
 
 For `select`, `multi-select` and `autocomplete`, supply `meta.filterSelectOptions` as an array of `{ label, value }`. If you omit them, the options are derived from the column's faceted unique values.
 
+An `autocomplete` filter suggests up to 100 values at a time. When the column has more, typing brings up the ones that contain the text.
+
 ```tsx
 import { DataTable, useDataTable } from "@/components/ui/data-table"
 

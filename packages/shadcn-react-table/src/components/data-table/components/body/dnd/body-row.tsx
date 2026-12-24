@@ -12,8 +12,10 @@ import { mergeProps } from "../../../helpers/slot-props"
 
 import { BODY_ROW_CLASS } from "../../../core/constants"
 import { RowDragContext } from "../../../injected-columns/injected-columns"
-import type { DataTableRow } from "../../../core/table-types"
 import { DndKeyContext, useDndId } from "../../../core/dnd-scope"
+import type { DataTableRow } from "../../../core/table-types"
+import type { DataTableInstance } from "../../../core/types"
+import { getUiState } from "../../../core/ui-state"
 import { DRAG_FROM_ROW } from "../../../hooks/use-table-sensors"
 
 // The controls of a row that keep their own press (the grid's roving
@@ -81,23 +83,9 @@ function shouldStartRowDrag(event: React.SyntheticEvent<HTMLTableRowElement>) {
   )
 }
 
-/**
- * Body row. `useSortable` is always called (disabled when row ordering is off).
- * Exposes its drag-handle props through {@link RowDragContext} so the drag
- * column's handle can activate it. Applies the selected-row accent.
- */
-export function DataTableBodyRow<TData extends RowData>({
-  row,
-  draggable,
-  canDrag = true,
-  dragFromRow = false,
-  canDropOn,
-  children,
-  className,
-  onClick,
-  onDoubleClick,
-  ...rest
-}: Omit<React.ComponentProps<"tr">, "children"> & {
+type RowElementProps = Omit<React.ComponentProps<"tr">, "draggable">
+
+interface RowDragProps<TData extends RowData> {
   row: DataTableRow<TData>
   draggable: boolean
   /** When false, the row cannot be dragged and has no handle, but it is
@@ -108,11 +96,121 @@ export function DataTableBodyRow<TData extends RowData>({
   /** Whether the dragged row, then the target row, given by id, may be
    *  dropped (`canDropRow`). When it is not set, every row may. */
   canDropOn?: (draggedRowId: string, targetRowId: string) => boolean
-  children: React.ReactNode
-  className?: string
-  onClick?: React.MouseEventHandler<HTMLTableRowElement>
-  onDoubleClick?: React.MouseEventHandler<HTMLTableRowElement>
-}) {
+}
+
+/** The `<tr>` of a body row, with the selected-row accent. `dnd` holds what
+ *  dragging adds to it; a row that takes no part in dragging has none. */
+function renderRowElement<TData extends RowData>(
+  row: DataTableRow<TData>,
+  { children, className, onClick, onDoubleClick, ...rest }: RowElementProps,
+  dnd?: RowElementProps
+) {
+  return (
+    <TableRow
+      {...mergeProps(
+        {
+          ...dnd,
+          "data-state": row.getIsSelected() ? "selected" : undefined,
+          className: cn(
+            BODY_ROW_CLASS,
+            (onClick || onDoubleClick) && "cursor-pointer",
+            dnd?.className
+          ),
+        } as React.ComponentProps<"tr">,
+        { ...rest, onClick, onDoubleClick, className }
+      )}
+    >
+      {children}
+    </TableRow>
+  )
+}
+
+/**
+ * Body row. It takes part in dragging only when the table drags rows: each
+ * sortable row registers itself with dnd-kit and renders again at every step
+ * of any drag in the table, a column's too, which adds up over many rows.
+ */
+export function DataTableBodyRow<TData extends RowData>({
+  row,
+  draggable,
+  canDrag = true,
+  dragFromRow = false,
+  canDropOn,
+  ...rowProps
+}: RowElementProps & RowDragProps<TData>) {
+  const tableKey = React.useContext(DndKeyContext)
+  const table = row.table as unknown as DataTableInstance<TData>
+  const {
+    enableRowOrdering,
+    enableRowDragging,
+    enableEditing,
+    editDisplayMode,
+  } = table.dataTable
+  const { editingCell, editingRowId } = getUiState(table)
+  // Inside a DataTableDndProvider the rows are always drop targets: a table
+  // that drags no rows of its own still takes those of the others, and
+  // reports the row they land on.
+  const isSortable = enableRowOrdering || enableRowDragging || tableKey != null
+  // Turning dragging on mounts the row again, which would drop what is typed
+  // in an open editor. So a row waits until its edit is over, and a table
+  // whose cells are all editors (`editDisplayMode: "table"`) has sortable rows
+  // from the start. Turning dragging off changes nothing: a row that was
+  // sortable stays so, only disabled.
+  const [sortable, setSortable] = React.useState(
+    isSortable || (enableEditing && editDisplayMode === "table")
+  )
+  const isEditing = editingCell?.rowId === row.id || editingRowId === row.id
+  if (isSortable && !sortable && !isEditing) setSortable(true)
+
+  if (!sortable) return <PlainBodyRow row={row} rowProps={rowProps} />
+  return (
+    <SortableBodyRow
+      row={row}
+      draggable={draggable}
+      canDrag={canDrag}
+      dragFromRow={dragFromRow}
+      canDropOn={canDropOn}
+      rowProps={rowProps}
+    />
+  )
+}
+
+/** A row that takes no part in dragging. */
+function PlainBodyRow<TData extends RowData>({
+  row,
+  rowProps,
+}: Pick<RowDragProps<TData>, "row"> & { rowProps: RowElementProps }) {
+  // The tint of an expanded row comes and goes at once with what the row
+  // opens, also in a table without animations; the other tints fade. A
+  // sortable row gets the same from dnd-kit, which stops the transitions of
+  // a row while the list around it changes.
+  const isExpanded = row.getIsExpanded()
+  const wasExpanded = React.useRef(isExpanded)
+  React.useLayoutEffect(() => {
+    wasExpanded.current = isExpanded
+  })
+  // Read only to compare with the last drawn state.
+  // eslint-disable-next-line react-hooks/refs
+  const isToggled = wasExpanded.current !== isExpanded
+  return renderRowElement(
+    row,
+    rowProps,
+    isToggled ? { style: { transition: "none" } } : undefined
+  )
+}
+
+/**
+ * A row that can be dragged or dropped on. Exposes its drag-handle props
+ * through {@link RowDragContext} so the drag column's handle can activate it.
+ */
+function SortableBodyRow<TData extends RowData>({
+  row,
+  draggable,
+  canDrag = true,
+  dragFromRow = false,
+  canDropOn,
+  rowProps,
+}: RowDragProps<TData> & { rowProps: RowElementProps }) {
   const tableKey = React.useContext(DndKeyContext)
   const dndId = useDndId()
   const {
@@ -198,33 +296,23 @@ export function DataTableBodyRow<TData extends RowData>({
 
   return (
     <RowDragContext.Provider value={dragProps}>
-      <TableRow
-        {...mergeProps(
-          {
-            ref: setNodeRef,
-            style,
-            "data-state": row.getIsSelected() ? "selected" : undefined,
-            "data-dragging": isDragging || undefined,
-            // A row dragged by itself gets the drag listeners and its drop
-            // target state. Its instructions for screen readers are on its
-            // cells, which hold the focus (see RowDragDescriptionContext).
-            ...rowListeners,
-            [DRAG_FROM_ROW]: rowListeners ? "" : undefined,
-            "data-drop-target": dropTarget,
-            className: cn(
-              BODY_ROW_CLASS,
-              (onClick || onDoubleClick) && "cursor-pointer",
-              // A row dragged by itself shows a grab cursor and the drop
-              // target tint.
-              rowListeners && "cursor-grab",
-              dragFromRow && DROP_TARGET_CLASS
-            ),
-          } as React.ComponentProps<"tr">,
-          { ...rest, onClick, onDoubleClick, className }
-        )}
-      >
-        {children}
-      </TableRow>
+      {renderRowElement(row, rowProps, {
+        ref: setNodeRef,
+        style,
+        "data-dragging": isDragging || undefined,
+        // A row dragged by itself gets the drag listeners and its drop
+        // target state. Its instructions for screen readers are on its
+        // cells, which hold the focus (see RowDragDescriptionContext).
+        ...rowListeners,
+        [DRAG_FROM_ROW]: rowListeners ? "" : undefined,
+        "data-drop-target": dropTarget,
+        // A row dragged by itself shows a grab cursor and the drop target
+        // tint.
+        className: cn(
+          rowListeners && "cursor-grab",
+          dragFromRow && DROP_TARGET_CLASS
+        ),
+      } as RowElementProps)}
     </RowDragContext.Provider>
   )
 }

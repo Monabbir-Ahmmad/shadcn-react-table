@@ -1,0 +1,415 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import * as React from "react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { DataTable } from "../../core/data-table"
+import type { DataTableColumnDef } from "../../core/table-types"
+import type { DataTableInstance, UseDataTableOptions } from "../../core/types"
+import { useDataTable } from "../../core/use-data-table"
+
+// Vitest globals are off, so Testing Library does not auto-unmount.
+afterEach(cleanup)
+
+type Row = { id: string; name: string; children?: Row[] }
+type Options = Partial<UseDataTableOptions<Row>>
+
+const ROWS = 6
+const data: Row[] = Array.from({ length: ROWS }, (_, i) => ({
+  id: String(i + 1),
+  name: `name-${i + 1}`,
+}))
+
+/** The rows whose cell was drawn, by id. */
+const drawn: string[] = []
+/** The ids of the rows drawn since, each once (React may draw twice). */
+const drawnRows = () => [...new Set(drawn)]
+
+const columns: DataTableColumnDef<Row>[] = [
+  {
+    accessorKey: "name",
+    header: "Name",
+    cell: ({ row, renderedCellValue }) => {
+      drawn.push(row.id)
+      return renderedCellValue
+    },
+  },
+]
+
+let table!: DataTableInstance<Row>
+const keep = (instance: DataTableInstance<Row>) => {
+  table = instance
+}
+
+function Table(options: Options) {
+  const instance = useDataTable<Row>({
+    columns,
+    data,
+    getRowId: (row) => row.id,
+    enableAnimations: false,
+    ...options,
+  })
+  keep(instance)
+  return <DataTable table={instance} />
+}
+
+/** Renders the table, then renders it again with `after`. */
+function change(before: Options, after: Options) {
+  const { rerender } = render(<Table {...before} />)
+  drawn.length = 0
+  rerender(<Table {...before} {...after} />)
+}
+
+describe("rows are not drawn again for", () => {
+  it.each<[string, () => void]>([
+    ["full screen", () => table.setIsFullscreen(true)],
+    ["the search box", () => table.setShowGlobalFilter(true)],
+    [
+      "the advanced filter dialog",
+      () => table.setShowAdvancedFilterPanel(true),
+    ],
+  ])("%s", (_, act_) => {
+    render(<Table enableAdvancedFilter />)
+    drawn.length = 0
+    act(act_)
+    expect(drawn).toEqual([])
+  })
+
+  // New functions and objects, as consumers write them inline.
+  it.each<[string, () => Options]>([
+    [
+      "the toolbars",
+      () => ({
+        title: <b>Title</b>,
+        renderTopToolbarCustomActions: () => null,
+        renderToolbarInternalActions: () => null,
+        renderBottomToolbarCustomActions: () => null,
+        positionToolbarAlertBanner: "bottom",
+      }),
+    ],
+    [
+      "the menus of the header and the search",
+      () => ({
+        renderColumnActionsMenuItems: () => null,
+        renderColumnFilterModeMenuItems: () => null,
+        renderGlobalFilterModeMenuItems: () => null,
+        columnFilterModeOptions: ["contains"],
+        globalFilterModeOptions: ["contains"],
+      }),
+    ],
+    [
+      "the pager",
+      () => ({ pageSizeOptions: [10, 50], paginationDisplayMode: "pages" }),
+    ],
+    ["loading", () => ({ isLoading: true })],
+    ["saving", () => ({ isSaving: true })],
+    [
+      "the virtualizers",
+      () => ({
+        rowVirtualizerOptions: {},
+        columnVirtualizerOptions: {},
+        virtualOverscan: 3,
+        estimateRowHeight: 40,
+      }),
+    ],
+    [
+      "the forms and their callbacks",
+      () => ({
+        onEditingRowSave: () => {},
+        onEditingRowCancel: () => {},
+        onCreatingRowSave: () => {},
+        onCreatingRowCancel: () => {},
+        renderEditRowDialogContent: () => null,
+        renderCreateRowDialogContent: () => null,
+      }),
+    ],
+    [
+      "the caption and the empty state",
+      () => ({ renderCaption: () => null, renderEmpty: () => null }),
+    ],
+  ])("%s", (_, after) => {
+    change({}, after())
+    expect(drawn).toEqual([])
+  })
+
+  it("a page of an infinite scroll being fetched", () => {
+    // Missing in jsdom.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    )
+    change(
+      { enableInfiniteScroll: true, hasNextPage: true },
+      {
+        isFetchingNextPage: true,
+        onLoadMore: () => {},
+        infiniteScrollThreshold: 10,
+      }
+    )
+    vi.unstubAllGlobals()
+    expect(drawn).toEqual([])
+  })
+
+  it("the filter row, which only moves the row numbers of the grid", () => {
+    render(<Table />)
+    const index = () =>
+      screen.getByText("name-1").closest("tr")!.getAttribute("aria-rowindex")
+    expect(index()).toBe("2")
+    drawn.length = 0
+    act(() => table.setShowColumnFilters(true))
+    expect(index()).toBe("3")
+    expect(drawn).toEqual([])
+  })
+})
+
+describe("rows are drawn again for what they show", () => {
+  const all = data.map((row) => row.id)
+
+  it("labels", () => {
+    change(
+      { enableRowSelection: true },
+      { localization: { selectRow: "Pick" } }
+    )
+    expect(screen.getAllByRole("checkbox", { name: "Pick" })).toHaveLength(ROWS)
+  })
+
+  it("icons", () => {
+    const Icon = () => <i data-testid="own-icon" />
+    change(
+      { enableEditing: true, editDisplayMode: "row" },
+      { icons: { edit: Icon } }
+    )
+    expect(screen.getAllByTestId("own-icon")).toHaveLength(ROWS)
+  })
+
+  it("skeletons over the rows", () => {
+    change({}, { isLoading: true, showSkeletons: true })
+    expect(screen.queryByText("name-1")).toBeNull()
+    cleanup()
+    change({ isLoading: true, showSkeletons: true }, { showSkeletons: false })
+    expect(screen.getByText("name-1")).toBeTruthy()
+  })
+
+  it("editing options", () => {
+    change({}, { enableEditing: true, editDisplayMode: "table" })
+    expect(document.querySelectorAll("tbody input")).toHaveLength(ROWS)
+  })
+
+  it("the actions and the menus of a row and a cell", () => {
+    change({ renderRowActions: () => "one" }, { renderRowActions: () => "two" })
+    expect(screen.getAllByText("two")).toHaveLength(ROWS)
+    cleanup()
+    change({}, { renderRowActionMenuItems: () => null })
+    expect(screen.getAllByRole("button", { name: "Row actions" })).toHaveLength(
+      ROWS
+    )
+    cleanup()
+    change({}, { renderCellActionMenuItems: () => "item" })
+    fireEvent.contextMenu(screen.getByText("name-1"))
+    expect(screen.getByText("item")).toBeTruthy()
+  })
+
+  it("a click handler that comes and goes", () => {
+    const onCellClick = vi.fn()
+    change({}, { onCellClick, onRowClick: () => {} })
+    fireEvent.click(screen.getByText("name-2"))
+    expect(onCellClick).toHaveBeenCalledTimes(1)
+    expect(screen.getByText("name-2").closest("tr")!.className).toContain(
+      "cursor-pointer"
+    )
+  })
+
+  it("slot props", () => {
+    change({}, { slotProps: { bodyRow: { title: "slot" } } })
+    expect(screen.getAllByTitle("slot")).toHaveLength(ROWS)
+  })
+
+  it("the filter modes and values that mark their matches", () => {
+    render(<Table filterFns={{ own: () => true }} />)
+    const marks = () => document.querySelectorAll("tbody mark").length
+    act(() => table.setGlobalFilterMode("contains"))
+    act(() => table.setGlobalFilter("name"))
+    expect(marks()).toBe(ROWS)
+    // Finds every row too, but not by a part of its text.
+    act(() => table.setGlobalFilterMode("own"))
+    expect(marks()).toBe(0)
+  })
+
+  it("pinning a row", () => {
+    render(<Table enableRowPinning />)
+    act(() => table.setRowPinning({ top: ["3"], bottom: [] }))
+    expect(screen.getAllByRole("button", { name: "Unpin row" })).toHaveLength(1)
+  })
+
+  it.each<[string, () => void]>([
+    ["sorting", () => table.setSorting([{ id: "name", desc: false }])],
+    ["a column size", () => table.setColumnSizing({ name: 300 })],
+    ["a page size", () => table.setPageSize(20)],
+    [
+      "an advanced filter",
+      () => table.setAdvancedFilter({ logic: "or", rules: [] }),
+    ],
+  ])("%s, which a cell may read from the state", (_, update) => {
+    render(<Table />)
+    drawn.length = 0
+    act(update)
+    expect(drawnRows().sort()).toEqual(all)
+  })
+
+  it("an option the table does not know to be of no use to rows", () => {
+    change({}, { enableStickyFooter: true })
+    expect(drawnRows()).toEqual(all)
+  })
+})
+
+describe("a save that is running", () => {
+  const saves = () =>
+    screen
+      .getAllByRole("button", { name: "Save" })
+      .map((button) => button.hasAttribute("disabled"))
+  const options: Options = { enableEditing: true, editDisplayMode: "row" }
+
+  it("turns off Save in the row being edited, and draws only that row", () => {
+    const { rerender } = render(<Table {...options} />)
+    act(() => table.beginRowEdit(table.getRow("2")))
+    expect(saves()).toEqual([false])
+    drawn.length = 0
+    rerender(<Table {...options} isSaving />)
+    expect(saves()).toEqual([true])
+    // The row being edited shows an editor, the others were left alone.
+    expect(drawn).toEqual([])
+    rerender(<Table {...options} />)
+    expect(saves()).toEqual([false])
+  })
+
+  it("turns off Save in a row whose editing starts meanwhile", () => {
+    render(<Table {...options} isSaving />)
+    act(() => table.beginRowEdit(table.getRow("2")))
+    expect(saves()).toEqual([true])
+  })
+
+  it("calls the newest callbacks of the row form", () => {
+    const [firstSave, save] = [vi.fn(), vi.fn()]
+    const [firstCancel, cancel] = [vi.fn(), vi.fn()]
+    const { rerender } = render(
+      <Table
+        {...options}
+        onEditingRowSave={firstSave}
+        onEditingRowCancel={firstCancel}
+      />
+    )
+    act(() => table.beginRowEdit(table.getRow("2")))
+    rerender(
+      <Table {...options} onEditingRowSave={save} onEditingRowCancel={cancel} />
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(firstSave).not.toHaveBeenCalled()
+    expect(firstCancel).not.toHaveBeenCalled()
+  })
+})
+
+describe("expanding a row", () => {
+  const isOpen = () =>
+    screen
+      .getAllByRole("button", { name: "Toggle row expanded" })
+      .map((button) => button.getAttribute("aria-expanded") === "true")
+
+  const tree: Row[] = [
+    { id: "a", name: "a", children: [{ id: "a1", name: "a1" }] },
+    { id: "b", name: "b", children: [{ id: "b1", name: "b1" }] },
+    { id: "c", name: "c" },
+  ]
+  const treeOptions: Options = {
+    data: tree,
+    getSubRows: (row) => row.children,
+  }
+
+  it("draws only that row when it opens a detail panel", () => {
+    const renderDetailPanel: Options["renderDetailPanel"] = ({ row }) =>
+      `detail ${row.id}`
+    render(<Table renderDetailPanel={renderDetailPanel} />)
+    drawn.length = 0
+    act(() => table.getRow("2").toggleExpanded())
+    expect(drawnRows()).toEqual(["2"])
+    expect(screen.getByText("detail 2")).toBeTruthy()
+    expect(isOpen()).toEqual([false, true, false, false, false, false])
+    act(() => table.setExpanded(true))
+    expect(isOpen()).not.toContain(false)
+    // The header's button follows too.
+    drawn.length = 0
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }))
+    expect(isOpen()).not.toContain(true)
+    expect(screen.queryByText("detail 2")).toBeNull()
+  })
+
+  it.each([["first"], ["inline"]] as const)(
+    "draws a tree row and the rows it moves (chevron: %s)",
+    (positionExpandColumn) => {
+      render(
+        <Table
+          {...treeOptions}
+          enableTreeGuides
+          positionExpandColumn={positionExpandColumn}
+        />
+      )
+      drawn.length = 0
+      act(() => table.getRow("b").toggleExpanded())
+      expect(drawnRows()).toEqual(["b", "b1", "c"])
+      expect(isOpen()).toEqual([false, true])
+      const rowIndexes = [...document.querySelectorAll("tbody tr")].map((tr) =>
+        tr.getAttribute("aria-rowindex")
+      )
+      expect(rowIndexes).toEqual(["2", "3", "4", "5"])
+      act(() => table.getRow("b").toggleExpanded())
+      expect(isOpen()).toEqual([false, false])
+      expect(screen.queryByText("b1")).toBeNull()
+    }
+  )
+
+  it("turns the chevron of a group", () => {
+    render(
+      <Table enableGrouping initialState={{ grouping: ["name"] }} data={data} />
+    )
+    const groups = () => isOpen().slice(0, ROWS + 1)
+    act(() => table.getRowModel().rows[1]!.toggleExpanded())
+    expect(groups().filter(Boolean)).toHaveLength(1)
+    act(() => table.getRowModel().rows[1]!.toggleExpanded())
+    expect(groups()).not.toContain(true)
+  })
+
+  it("follows a changed answer of getIsRowExpanded", () => {
+    const renderDetailPanel: Options["renderDetailPanel"] = ({ row }) =>
+      `detail ${row.id}`
+    change(
+      { renderDetailPanel, getIsRowExpanded: () => false },
+      { getIsRowExpanded: (row) => row.id === "3" }
+    )
+    expect(screen.getByText("detail 3")).toBeTruthy()
+    expect(drawnRows()).toEqual(["3"])
+  })
+
+  it("keeps the numbers of pinned rows, and of rows after them", () => {
+    render(
+      <Table
+        {...treeOptions}
+        enableRowNumbers
+        enableRowPinning
+        initialState={{ rowPinning: { top: ["c"], bottom: ["a1"] } }}
+      />
+    )
+    const number = (text: string) =>
+      screen.getByText(text).closest("tr")!.textContent!.match(/\d+/)?.[0]
+    expect(number("c")).toBe("3")
+    expect(number("b")).toBe("2")
+    // Its only sub-row is pinned: the rows after it keep their place in the
+    // body, and move in the view.
+    act(() => table.getRow("a").toggleExpanded())
+    expect(number("b")).toBe("3")
+    expect(number("c")).toBe("4")
+  })
+})

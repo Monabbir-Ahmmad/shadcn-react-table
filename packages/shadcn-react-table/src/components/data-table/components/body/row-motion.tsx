@@ -85,7 +85,9 @@ export function DataTableRowMotion<TData extends RowData>({
     tableRef,
     active,
     // The row lists are memoized: new only when the rows, their order or
-    // pinning change, never on scroll. Rows are measured from the table's
+    // pinning change, never on scroll. When the app passes new state objects
+    // of the same value they are new with the same rows, which counts as no
+    // change (see `useRowAnimations`). Rows are measured from the table's
     // top, so the head growing (the filter row) or the rows' height changing
     // (the density) moves them too.
     signal: [

@@ -6,13 +6,15 @@ import {
   planRowAnimations,
   type RowSnapshot,
 } from "../helpers/plan-row-animations"
+import { shallowEqual } from "./use-table-state"
 
 type Args = {
   /** The `<table>` element. */
   tableRef: React.RefObject<HTMLTableElement | null>
   /** Whether the table animates (see `useAnimationsActive`). */
   active: boolean
-  /** Identities whose change means the rows may have moved, entered or left. */
+  /** Values whose change means the rows may have moved, entered or left. A
+   *  list or object with the same items as before is no change. */
   signal: unknown[]
   /** Every row key now (row ids + "<id>:detail" for open panels). Built only
    *  when `signal` changes. */
@@ -104,8 +106,14 @@ const canAnimate = () =>
   typeof Element !== "undefined" &&
   typeof Element.prototype.animate === "function"
 
+/**
+ * Whether a value of the signal changed. A new list or object is compared by
+ * its items: a table whose `expanded` or `rowPinning` state is built again on
+ * each render gets new ones every time, with the same rows in the same
+ * places. A list that is the same one as before is not walked.
+ */
 function changed(a: unknown[] | null, b: unknown[]) {
-  return !a || a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]))
+  return !a || a.length !== b.length || a.some((v, i) => !shallowEqual(v, b[i]))
 }
 
 /** Whether the table's scroll surface is scrolled down from its top. */

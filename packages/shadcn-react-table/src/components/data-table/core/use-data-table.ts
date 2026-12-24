@@ -27,7 +27,7 @@ import {
   type HeaderControlsOptions,
 } from "../helpers/header-controls"
 import { measureColumnWidth } from "../helpers/measure-column-width"
-import { getHasColumnSpans, getRowColSpans } from "../helpers/column-spans"
+import { getUnspannedCellTest } from "../helpers/column-spans"
 import {
   findFirstDataColumnId,
   getColumnDefId,
@@ -354,9 +354,31 @@ export function useDataTable<TData extends RowData>(
   }))
   // The live UI state, for row-model getters and actions that run outside
   // this render.
-  const getUi = React.useCallback(
+  const readUi = React.useCallback(
     () => (tableRef.current ? getUiState(tableRef.current) : uiDefaults),
     [uiDefaults]
+  )
+  // The state a running filter pass works with (see `runFilterPass`).
+  const filterPassUiRef = React.useRef<DataTableUiState | null>(null)
+  const getUi = React.useCallback(
+    () => filterPassUiRef.current ?? readUi(),
+    [readUi]
+  )
+  // Reading the store's state builds a snapshot of every slice, and the filter
+  // functions ask for their mode at every row and column. The state cannot
+  // change while the rows are filtered, so one pass reads it once. A filter
+  // function that runs outside a pass still reads the live state.
+  const runFilterPass = React.useCallback(
+    <T>(filterRows: () => T): T => {
+      const outerPass = filterPassUiRef.current
+      filterPassUiRef.current = readUi()
+      try {
+        return filterRows()
+      } finally {
+        filterPassUiRef.current = outerPass
+      }
+    },
+    [readUi]
   )
 
   // Setters and editing transitions go through each slice's change handler,
@@ -415,6 +437,7 @@ export function useDataTable<TData extends RowData>(
     enableAdvancedFilter,
     getGroup: () => getUi().advancedFilter,
     getGlobalFilterMode: () => getUi().globalFilterMode,
+    runFilterPass,
   })
 
   // Custom functions are registered once by name; the registered entries
@@ -754,7 +777,11 @@ export function useDataTable<TData extends RowData>(
   useTableStateListener(table, () => {
     if (ownResizeDirection) return
     const { direction } = getUiState(table)
-    if (table.options.columnResizeDirection !== direction) {
+    // `table.options` holds the options of the last render, not what
+    // `setOptions` stored since. The columns lead to TanStack's own table,
+    // whose options are the ones that resizing reads.
+    const core = table.getAllColumns()[0]?.table
+    if (core && core.options.columnResizeDirection !== direction) {
       table.setOptions((prev) => ({
         ...prev,
         columnResizeDirection: direction,
@@ -810,10 +837,16 @@ export function useDataTable<TData extends RowData>(
   // to its widest value. Defaults on when resizing is enabled.
   const enableColumnAutosize = enableColumnAutosizeProp ?? enableColumnResizing
 
-  const autoSizeColumn = React.useCallback(
-    (columnId: string) => {
-      const column = table.getColumn(columnId)
-      if (!column || !column.getCanResize()) return
+  // Fits the given columns in one pass and one state change, so a consumer that
+  // keeps the sizes gets one `onColumnSizingChange` however many columns there
+  // are.
+  const fitColumns = React.useCallback(
+    (columnIds: string[]) => {
+      const columns = columnIds
+        .map((columnId) => table.getColumn(columnId))
+        .filter((column) => column !== undefined)
+        .filter((column) => column.getCanResize())
+      if (columns.length === 0) return
 
       // Font + horizontal padding come from a real rendered cell so measurement
       // matches the actual type scale and density; fall back to sane defaults.
@@ -834,68 +867,76 @@ export function useDataTable<TData extends RowData>(
 
       // Measure the full dataset (not just virtualized-visible rows) from raw
       // values.
+      const allRows = table.getRowModel().rows
       // A cell that spans columns, or that a span covers, does not set the
       // width of its column.
-      const hasSpans = getHasColumnSpans(table)
-      const rows = table.getRowModel().rows.filter((row) => {
-        if (!hasSpans) return true
-        const cells = row.getVisibleCells()
-        const spans = getRowColSpans(row, cells, table)
-        return (
-          !spans ||
-          spans[cells.findIndex((cell) => cell.column.id === columnId)] === 1
-        )
-      })
-      const values = rows.map((row) => {
-        const value = row.getValue(columnId)
-        return value == null ? "" : String(value)
-      })
-      const headerText = getColumnLabel(column)
-      // The tree column holds the indentation of each row (and its inline
-      // chevron) and the expand-all button.
-      const isTreeColumn =
-        !!table.options.getSubRows && columnId === getFirstDataColumnId(table)
-      const remPx = isTreeColumn
-        ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-        : 0
-      const valueInsets = isTreeColumn
-        ? rows.map(
-            (row) =>
-              getTreeCellInsetRem(row.depth, rowHasInlineExpander(table, row)) *
-              remPx
-          )
+      const isUnspanned = getUnspannedCellTest(table)
+      const indentedColumnId = table.options.getSubRows
+        ? getFirstDataColumnId(table)
         : undefined
 
-      // Reserve room beside the label for the header affordances that actually
-      // render (sort indicator, drag grip, column-actions trigger, popover
-      // filter button). Shared with the per-column minSize floor below so
-      // measurement and the floor can never disagree — see helpers/header-controls.
-      const extraWidth =
-        getHeaderControlsWidth(column, headerControlsOptions) +
-        (isTreeColumn ? getInlineExpandAllWidth(headerControlsOptions) : 0)
+      const widths: Record<string, number> = {}
+      for (const column of columns) {
+        const columnId = column.id
+        const rows = allRows.filter((row) => isUnspanned(row, columnId))
+        const values = rows.map((row) => {
+          const value = row.getValue(columnId)
+          return value == null ? "" : String(value)
+        })
+        const headerText = getColumnLabel(column)
+        // The tree column holds the indentation of each row (and its inline
+        // chevron) and the expand-all button.
+        const isTreeColumn = columnId === indentedColumnId
+        const remPx = isTreeColumn
+          ? parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+            16
+          : 0
+        const valueInsets = isTreeColumn
+          ? rows.map(
+              (row) =>
+                getTreeCellInsetRem(
+                  row.depth,
+                  rowHasInlineExpander(table, row)
+                ) * remPx
+            )
+          : undefined
 
-      const width = measureColumnWidth(values, headerText, {
-        font,
-        padding,
-        extraWidth,
-        valueInsets,
-      })
+        // Reserve room beside the label for the header affordances that actually
+        // render (sort indicator, drag grip, column-actions trigger, popover
+        // filter button). Shared with the per-column minSize floor below so
+        // measurement and the floor can never disagree — see helpers/header-controls.
+        const extraWidth =
+          getHeaderControlsWidth(column, headerControlsOptions) +
+          (isTreeColumn ? getInlineExpandAllWidth(headerControlsOptions) : 0)
 
-      // Respect any per-column size bounds from the column def.
-      const { maxSize } = column.columnDef
-      let clamped = Math.max(width, column.columnDef.minSize ?? 0)
-      if (typeof maxSize === "number") clamped = Math.min(clamped, maxSize)
+        const width = measureColumnWidth(values, headerText, {
+          font,
+          padding,
+          extraWidth,
+          valueInsets,
+        })
 
-      table.setColumnSizing((prev) => ({ ...prev, [columnId]: clamped }))
+        // Respect any per-column size bounds from the column def.
+        const { maxSize } = column.columnDef
+        let clamped = Math.max(width, column.columnDef.minSize ?? 0)
+        if (typeof maxSize === "number") clamped = Math.min(clamped, maxSize)
+        widths[columnId] = clamped
+      }
+
+      table.setColumnSizing((prev) => ({ ...prev, ...widths }))
     },
     [table, headerControlsOptions]
   )
 
-  const autoSizeAllColumns = React.useCallback(() => {
-    for (const column of table.getVisibleLeafColumns()) {
-      if (column.getCanResize()) autoSizeColumn(column.id)
-    }
-  }, [table, autoSizeColumn])
+  const autoSizeColumn = React.useCallback(
+    (columnId: string) => fitColumns([columnId]),
+    [fitColumns]
+  )
+
+  const autoSizeAllColumns = React.useCallback(
+    () => fitColumns(table.getVisibleLeafColumns().map((column) => column.id)),
+    [table, fitColumns]
+  )
 
   const cancelEditing = React.useCallback(() => {
     const { onCreatingRowCancel, onEditingRowCancel } =

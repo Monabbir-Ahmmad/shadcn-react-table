@@ -50,6 +50,43 @@ export type WithHeaderSpacers = <H extends { id: string; colSpan: number }>(
 ) => React.ReactNode
 
 /**
+ * Where a virtualizer starts. One that is switched on while the table is shown
+ * starts from the surface as it is: it would otherwise take it for an empty
+ * one at the top, draw no rows and scroll there. In the first render there is
+ * no surface yet, and the consumer's own values apply (or the defaults).
+ */
+function startFromSurface(
+  surfaceRef: React.RefObject<HTMLElement | null>,
+  axis: "x" | "y",
+  own: {
+    initialOffset?: number | (() => number)
+    initialRect?: { width: number; height: number }
+  } = {}
+) {
+  const { initialOffset = 0, initialRect } = own
+  return {
+    initialOffset: () => {
+      const surface = surfaceRef.current
+      // Right-to-left scroll offsets run negative; the virtualizer's do not.
+      if (surface)
+        return axis === "x" ? Math.abs(surface.scrollLeft) : surface.scrollTop
+      return typeof initialOffset === "function"
+        ? initialOffset()
+        : initialOffset
+    },
+    // Read only until the virtualizer observes the surface.
+    initialRect: {
+      get width() {
+        return surfaceRef.current?.clientWidth || (initialRect?.width ?? 0)
+      },
+      get height() {
+        return surfaceRef.current?.clientHeight || (initialRect?.height ?? 0)
+      },
+    },
+  }
+}
+
+/**
  * Row + column virtualization for {@link DataTable}. Builds the flattened
  * virtualization list (center rows + their expanded detail panels), wires both
  * `@tanstack/react-virtual` instances, exposes them via the optional instance
@@ -172,6 +209,9 @@ export function useTableVirtualizers<TData extends RowData>(
       rowVOptions.scrollPaddingStart ?? offsets.scrollPaddingStart,
     scrollPaddingEnd: rowVOptions.scrollPaddingEnd ?? offsets.scrollPaddingEnd,
     rangeExtractor: rowRangeExtractor,
+    ...startFromSurface(gridRef, "y", rowVOptions),
+    // Off, it does not listen to the surface, so a scroll renders nothing.
+    enabled: enableRowVirtualization && rowVOptions.enabled !== false,
   })
 
   // With `align: "center"` the virtualizer centers a row in the whole
@@ -204,7 +244,7 @@ export function useTableVirtualizers<TData extends RowData>(
     }
   }, [rowVirtualizer])
 
-  // Horizontal virtualizer for wide tables. When off, count is 0 and the
+  // Horizontal virtualizer for wide tables. When off, it has no items and the
   // helpers below fall through to rendering all columns. Leaf columns are taken
   // in render order (pinned columns moved to the edges, as cells and headers
   // are); `getVisibleLeafColumns` ignores pinning.
@@ -226,6 +266,8 @@ export function useTableVirtualizers<TData extends RowData>(
     isRtl: direction === "rtl",
     overscan: virtualOverscan,
     ...columnVOptions,
+    ...startFromSurface(gridRef, "x", columnVOptions),
+    enabled: enableColumnVirtualization && columnVOptions?.enabled !== false,
   })
 
   // Sizes are estimates, which the virtualizer caches; re-measure when a

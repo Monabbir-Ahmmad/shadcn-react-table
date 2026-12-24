@@ -327,10 +327,14 @@ function filterRowModel<TData extends RowData>(
  *
  * A consumer `globalFilterFn` must therefore be identity-stable: a new function
  * on every render re-filters on every render.
+ *
+ * Each call runs inside `runFilterPass`, which lets the filter functions look
+ * the filter modes up once for all rows.
  */
 export function createAdvancedFilteredRowModel<TData extends RowData>(
   getGroup: () => AdvancedFilterGroup,
-  getGlobalFilterMode: () => unknown = () => undefined
+  getGlobalFilterMode: () => unknown = () => undefined,
+  runFilterPass: <T>(filterRows: () => T) => T = (filterRows) => filterRows()
 ): DataTableRowModelFactory<TData> {
   const base = createFilteredRowModel<DataTableFeatures, TData>()
   return (table) => {
@@ -344,7 +348,7 @@ export function createAdvancedFilteredRowModel<TData extends RowData>(
     let cachedFor: DataTableRowModel<TData> | null = null
     let cachedGroup: AdvancedFilterGroup | null = null
     let cached: DataTableRowModel<TData> | null = null
-    return () => {
+    const getModel = () => {
       const mode = getGlobalFilterMode()
       if (
         table.options.globalFilterFn !== delegateFor ||
@@ -375,5 +379,6 @@ export function createAdvancedFilteredRowModel<TData extends RowData>(
       cachedGroup = group
       return cached
     }
+    return () => runFilterPass(getModel)
   }
 }

@@ -11,10 +11,11 @@ const sameItems = (a: readonly unknown[], b: readonly unknown[]) =>
 interface MemoRowProps {
   /** Identifies the rendered row for its state subscription. */
   stateKey: string
-  /** What places the row: the row object, its position. */
+  /** What is the row's own: the row object, its position, what the table
+   *  answers for it (whether it is expanded, can be selected…). */
   rowKey: readonly unknown[]
-  /** Reads the state only this row shows (selection, expansion, pinning,
-   *  editing), live from the table. */
+  /** Reads the state only this row shows (selection, editing), live from the
+   *  table. */
   selectRowState: () => readonly unknown[]
   /** Inputs every row reads (table state and options); one array shared by
    *  all rows of a render. */

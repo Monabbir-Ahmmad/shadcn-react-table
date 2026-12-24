@@ -106,6 +106,80 @@ describe("dragging rows between tables", () => {
     expect(over.type === "table" && over.table).toBe(right)
   })
 
+  it("names the row it is dropped on in a table that drags none", async () => {
+    const onRowDragEnd = vi.fn()
+    render(
+      <DataTableDndProvider>
+        <div style={{ display: "flex", gap: 40 }}>
+          <Table label="Left" data={rows("left")} onRowDragEnd={onRowDragEnd} />
+          <Table label="Right" data={rows("right")} enableRowDragging={false} />
+        </div>
+      </DataTableDndProvider>
+    )
+    await nextFrame()
+    const grip = grips("Left")[0]!
+    const from = grip.getBoundingClientRect()
+    const target = screen.getByText("right-3").getBoundingClientRect()
+    await dragPointer(grip, {
+      dx: target.left + 10 - from.left,
+      dy: target.top + target.height / 2 - (from.top + from.height / 2),
+    })
+    await nextFrame()
+    expect(onRowDragEnd.mock.calls[0]![0].over).toMatchObject({
+      type: "table",
+      rowId: "3",
+    })
+  })
+
+  it("marks the table under the row without rendering the tables again", async () => {
+    const renders = vi.fn(() => null)
+    render(
+      <DataTableDndProvider>
+        <div style={{ display: "flex", gap: 40 }}>
+          <Table
+            label="Left"
+            data={rows("left")}
+            renderTopToolbar={renders}
+            onRowDragEnd={() => {}}
+          />
+          <Table
+            label="Right"
+            data={rows("right")}
+            renderTopToolbar={renders}
+          />
+        </div>
+      </DataTableDndProvider>
+    )
+    await nextFrame()
+    const card = (label: string) =>
+      screen
+        .getByRole("region", { name: label })
+        .querySelector('[data-slot="data-table"]')!
+    const marked: string[] = []
+    const observer = new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const label = target === card("Left") ? "Left" : "Right"
+        const isMarked = (target as Element).hasAttribute("data-drop-target")
+        marked.push(`${label} ${isMarked ? "on" : "off"}`)
+      }
+    })
+    for (const label of ["Left", "Right"]) {
+      observer.observe(card(label), { attributeFilter: ["data-drop-target"] })
+    }
+    renders.mockClear()
+    const grip = grips("Left")[0]!
+    const from = grip.getBoundingClientRect()
+    const target = screen.getByText("right-2").getBoundingClientRect()
+    await dragPointer(grip, {
+      dx: target.left + 10 - from.left,
+      dy: target.top + target.height / 2 - (from.top + from.height / 2),
+    })
+    await nextFrame()
+    observer.disconnect()
+    expect(marked).toEqual(["Right on", "Right off"])
+    expect(renders).not.toHaveBeenCalled()
+  })
+
   it("drops a row on a drop zone", async () => {
     const onRowDragEnd = vi.fn()
     render(

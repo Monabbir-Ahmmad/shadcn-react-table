@@ -15,6 +15,8 @@ interface UseAdvancedFilterParams {
   getGroup: () => AdvancedFilterGroup
   /** The current global search mode (table state): a change re-filters. */
   getGlobalFilterMode: () => GlobalFilterMode
+  /** Runs one filtering pass: the getters read one state throughout. */
+  runFilterPass: <T>(filterRows: () => T) => T
 }
 
 /**
@@ -27,6 +29,7 @@ export function useAdvancedFilter<TData extends RowData>({
   enableAdvancedFilter,
   getGroup,
   getGlobalFilterMode,
+  runFilterPass,
 }: UseAdvancedFilterParams): DataTableRowModelFactory<TData> {
   const configRef = React.useRef({
     enableAdvancedFilter,
@@ -48,7 +51,7 @@ export function useAdvancedFilter<TData extends RowData>({
   const readMode = () => configRef.current.getGlobalFilterMode()
   // eslint-disable-next-line react-hooks/refs
   const [model] = React.useState(() =>
-    createAdvancedFilteredRowModel<TData>(readGroup, readMode)
+    createAdvancedFilteredRowModel<TData>(readGroup, readMode, runFilterPass)
   )
   return model
 }

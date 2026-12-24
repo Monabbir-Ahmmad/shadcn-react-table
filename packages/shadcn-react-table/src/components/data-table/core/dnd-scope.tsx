@@ -42,11 +42,14 @@ interface DndScope {
   requestTouchHold: () => () => void
   /** The table registered under this key, to name what a row is dropped on. */
   getTable: (key: string) => DataTableInstance<never> | undefined
-  /** The table key or drop zone a row from another table is over. */
-  overTarget: string | null
 }
 
 const DndScopeContext = React.createContext<DndScope | null>(null)
+
+/** The table key or drop zone a row from another table is over. Apart from
+ *  the scope, which every table reads whole: moving a row from one table to
+ *  the next then redraws only the parts that show it. */
+const OverTargetContext = React.createContext<string | null>(null)
 
 /** This table's key inside a provider (null outside one): ids of its
  *  draggables and droppables are prefixed with it, so tables can share ids. */
@@ -63,7 +66,8 @@ export function useDndId() {
   )
 }
 
-/** The enclosing provider, for a table registering itself. */
+/** The enclosing provider, for a table registering itself. The same object for
+ *  as long as the provider is mounted. */
 export function useDndScope() {
   return React.useContext(DndScopeContext)
 }
@@ -154,6 +158,11 @@ export function DataTableDndProvider({
     return () => setTouchHolds((count) => count - 1)
   }, [])
   const sensors = useTableSensors(touchHolds > 0)
+
+  const scope = React.useMemo<DndScope>(
+    () => ({ register, requestTouchHold, getTable }),
+    [register, requestTouchHold, getTable]
+  )
 
   const entryOf = (item: { data: { current?: unknown } } | null) => {
     const key = dataOf(item).tableKey
@@ -294,25 +303,25 @@ export function DataTableDndProvider({
   }
 
   return (
-    <DndScopeContext.Provider
-      value={{ register, requestTouchHold, getTable, overTarget }}
-    >
-      <DndContext
-        sensors={sensors}
-        collisionDetection={collisionDetection}
-        accessibility={{ announcements, screenReaderInstructions }}
-        onDragStart={onDragStart}
-        onDragOver={onDragOver}
-        onDragEnd={onDragEnd}
-        onDragCancel={() => {
-          setOverTarget(null)
-          setPreview(null)
-        }}
-      >
-        {children}
-        {/* A table that drags its own rows shows the same overlay. */}
-        <RowDragOverlay label={preview} />
-      </DndContext>
+    <DndScopeContext.Provider value={scope}>
+      <OverTargetContext.Provider value={overTarget}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collisionDetection}
+          accessibility={{ announcements, screenReaderInstructions }}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => {
+            setOverTarget(null)
+            setPreview(null)
+          }}
+        >
+          {children}
+          {/* A table that drags its own rows shows the same overlay. */}
+          <RowDragOverlay label={preview} />
+        </DndContext>
+      </OverTargetContext.Provider>
     </DndScopeContext.Provider>
   )
 }
@@ -336,8 +345,8 @@ export function RowDragOverlay({ label }: { label: string | null }) {
 
 /** Whether a row from another table is over the table with this key. */
 export function useIsDropTarget(key: string | null) {
-  const scope = React.useContext(DndScopeContext)
-  return !!key && scope?.overTarget === key
+  const overTarget = React.useContext(OverTargetContext)
+  return !!key && overTarget === key
 }
 
 /** The table's own droppable (inside a provider): a row from another table

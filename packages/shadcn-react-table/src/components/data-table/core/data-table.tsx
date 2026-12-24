@@ -104,6 +104,19 @@ const MemoizedDataTableBody = React.memo(
     next.table.getState().columnSizingInfo.isResizingColumn !== false
 ) as typeof DataTableBody
 
+/**
+ * The card around the table, which shows that a row from another table is over
+ * it (see DataTableDndProvider); style it with `data-[drop-target]:…`. It
+ * reads that by itself, so the table inside does not render again for it.
+ */
+function DropTargetCard({
+  tableKey,
+  ...props
+}: React.ComponentProps<typeof Card> & { tableKey: string | null }) {
+  const isDropTarget = useIsDropTarget(tableKey)
+  return <Card data-drop-target={isDropTarget || undefined} {...props} />
+}
+
 interface DataTableProps<
   TData extends RowData,
 > extends React.ComponentProps<"div"> {
@@ -264,7 +277,6 @@ function DataTableRoot<TData extends RowData>({
   const dndKey = React.useId()
   // The screen-reader instructions of rows dragged by themselves.
   const rowDragDescriptionId = React.useId()
-  const isDropTarget = useIsDropTarget(dndScope ? dndKey : null)
   const dndEntry = {
     table: table as unknown as DataTableInstance<never>,
     collisionDetection,
@@ -295,13 +307,11 @@ function DataTableRoot<TData extends RowData>({
     })
   }, [dndScope, dndKey])
   // Ask the provider for its touch hold while rows are dragged by
-  // themselves. The effect depends on the provider's callback, not on the
-  // scope object, which changes on each render of the provider.
-  const requestTouchHold = dndScope?.requestTouchHold
+  // themselves.
   const isRowDragMode = usesRowDragMode(table)
   React.useEffect(() => {
-    if (requestTouchHold && isRowDragMode) return requestTouchHold()
-  }, [requestTouchHold, isRowDragMode])
+    if (dndScope && isRowDragMode) return dndScope.requestTouchHold()
+  }, [dndScope, isRowDragMode])
   // The row being dragged, kept rendered by the row virtualizer while the
   // drag scrolls it out of the window (see DraggedRowTracker).
   const [draggedRowId, setDraggedRowId] = React.useState<string | null>(null)
@@ -675,7 +685,8 @@ function DataTableRoot<TData extends RowData>({
 
   return (
     <DataTableProvider table={table}>
-      <Card
+      <DropTargetCard
+        tableKey={dndScope ? dndKey : null}
         {...mergeProps(
           // The ref is forwarded to the element, not read during render.
           // eslint-disable-next-line react-hooks/refs
@@ -700,9 +711,6 @@ function DataTableRoot<TData extends RowData>({
             tabIndex: isFullscreen ? -1 : undefined,
             "data-density": density,
             "data-animations": animate ? "" : undefined,
-            // A row from another table is over this one (see
-            // DataTableDndProvider); style it with `data-[drop-target]:…`.
-            "data-drop-target": isDropTarget || undefined,
             // Full screen covers the page, so it is a modal dialog meanwhile.
             role: isFullscreen ? "dialog" : undefined,
             "aria-modal": isFullscreen || undefined,
@@ -766,7 +774,7 @@ function DataTableRoot<TData extends RowData>({
         <BottomToolbarRegion table={table} config={dt(table)} />
 
         <DataTableEditModal table={table} />
-      </Card>
+      </DropTargetCard>
     </DataTableProvider>
   )
 }
