@@ -132,18 +132,20 @@ describe("dragging rows between tables", () => {
   })
 
   it("marks the table under the row without rendering the tables again", async () => {
-    // A table draws its caption itself, so this counts the tables' renders.
-    const renders = vi.fn(() => null)
+    // A table reads the props of its root itself, each time it renders, so
+    // this counts the tables' renders.
+    const renders = vi.fn(() => ({}))
+    const slotProps = { root: renders }
     render(
       <DataTableDndProvider>
         <div style={{ display: "flex", gap: 40 }}>
           <Table
             label="Left"
             data={rows("left")}
-            renderCaption={renders}
+            slotProps={slotProps}
             onRowDragEnd={() => {}}
           />
-          <Table label="Right" data={rows("right")} renderCaption={renders} />
+          <Table label="Right" data={rows("right")} slotProps={slotProps} />
         </div>
       </DataTableDndProvider>
     )

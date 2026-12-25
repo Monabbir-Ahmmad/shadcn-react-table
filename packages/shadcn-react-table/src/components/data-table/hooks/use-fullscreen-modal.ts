@@ -95,40 +95,80 @@ function isUnderModal(paper: HTMLElement) {
   )
 }
 
-/** Whether the table is in a dialog of the page, which gets Escape first. */
-const isInDialog = (paper: HTMLElement) =>
-  paper.parentElement?.closest('[role="dialog"], [role="alertdialog"]') != null
+/** The dialog of the page that the table is in, which gets Escape first. */
+const dialogOf = (paper: HTMLElement) =>
+  paper.parentElement?.closest('[role="dialog"], [role="alertdialog"]') ?? null
+
+/** What can be a popup over the table's dialog, by its role. */
+const LAYER_ROLES = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+]
 
 /**
- * Whether a dialog, popover, menu or list is open over the dialog that the
- * table is in: one that is no part of the paper, and that the paper is not in
- * either. Escape closes it, and not the dialog. An element with such a role is
- * not always one: a banner or a list of the page, shown or hidden, or the
- * dialog or full-screen table that the table's dialog was opened from. The one
- * that is open on top is what the pointer finds at its own middle: a modal
- * dialog takes the pointer from the page under it. One that is not modal does
- * not, so a banner that shows beside it still counts.
+ * What Radix draws as an open layer, which closes on Escape: the content in
+ * the wrapper that places a popup, whatever its role (a hover card has none),
+ * and a dialog, a menu or a list that says it is open. A tooltip does not say
+ * `open`, and neither does a popup that is on its way out.
  */
-const hasLayerBeside = (paper: HTMLElement) =>
-  Array.from(
-    document.querySelectorAll(
-      '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+const OPEN_LAYER = ["[data-radix-popper-content-wrapper] > ", ...LAYER_ROLES]
+  .map((layer) => `${layer}[data-state="open"]`)
+  .join(", ")
+
+/** The same roles on an element that does not say whether it is open. */
+const UNMARKED_LAYER = LAYER_ROLES.map(
+  (layer) => `${layer}:not([data-state])`
+).join(", ")
+
+/** Whether an element is on top at the middle of its part that is in view: the
+ *  middle of a long one can be out of the window. */
+function isOnTop(el: Element) {
+  const box = el.getBoundingClientRect()
+  const { clientWidth, clientHeight } = document.documentElement
+  const left = Math.max(box.left, 0)
+  const top = Math.max(box.top, 0)
+  const width = Math.min(box.right, clientWidth) - left
+  const height = Math.min(box.bottom, clientHeight) - top
+  if (width <= 0 || height <= 0) return false
+  return el.contains(
+    document.elementFromPoint(left + width / 2, top + height / 2)
+  )
+}
+
+/**
+ * Whether a popover, menu, list, hover card or dialog is open over the dialog
+ * that the table is in. Escape closes it, and not the dialog: the key goes to
+ * the layer that opened last. Layers are drawn in the order they open in, so
+ * that one is in the dialog (in the table too, when it has no portal) or after
+ * it in the document, whatever is drawn over it. What comes before the dialog
+ * was open first: the dialog or sheet that it was opened from.
+ *
+ * An element that only has the role can be a popup of another library: one
+ * that comes after the dialog and is on top. Before the dialog or in it, it is
+ * no layer, in view or not: a banner or a list of the page, or a full-screen
+ * table under the dialog.
+ *
+ * Not told apart: a popup that is put in a container before the dialog, which
+ * closes together with full screen, and a banner that the page adds after the
+ * dialog, which keeps full screen open.
+ */
+const hasLayerBeside = (paper: HTMLElement) => {
+  const dialog = dialogOf(paper)
+  if (!dialog) return false
+  const isBefore = (el: Element) =>
+    (dialog.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) !==
+    0
+  return (
+    Array.from(document.querySelectorAll(OPEN_LAYER)).some(
+      (layer) => !layer.contains(paper) && !isBefore(layer)
+    ) ||
+    Array.from(document.querySelectorAll(UNMARKED_LAYER)).some(
+      (el) => !dialog.contains(el) && !isBefore(el) && isOnTop(el)
     )
-  ).some((layer) => {
-    if (layer.contains(paper) || paper.contains(layer)) return false
-    // The part of it that is in view: the middle of a long one can be out of
-    // the window.
-    const box = layer.getBoundingClientRect()
-    const { clientWidth, clientHeight } = document.documentElement
-    const left = Math.max(box.left, 0)
-    const top = Math.max(box.top, 0)
-    const width = Math.min(box.right, clientWidth) - left
-    const height = Math.min(box.bottom, clientHeight) - top
-    if (width <= 0 || height <= 0) return false
-    return layer.contains(
-      document.elementFromPoint(left + width / 2, top + height / 2)
-    )
-  })
+  )
+}
 
 /** The tables that are in full screen now. */
 const fullscreenPapers = new Set<HTMLElement>()
@@ -185,7 +225,7 @@ export function useFullscreenModal({
       const byLayer =
         wasTakenRef.current &&
         (hadTooltipRef.current ||
-          (isInDialog(paper) && !hadLayerBesideRef.current))
+          (dialogOf(paper) !== null && !hadLayerBesideRef.current))
       if (event.defaultPrevented && !byLayer) return
       // A popup of the table can be such a layer, and gone by now: the key
       // was its own.

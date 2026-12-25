@@ -14,6 +14,7 @@ import {
   DataTable,
   DataTableAdvancedFilterToggle,
   DataTableAlertBanner,
+  DataTableBottomToolbar,
   DataTableColumnActions,
   DataTableColumnFilter,
   DataTableDensityToggle,
@@ -320,6 +321,81 @@ describe.each([
       expect(page()).toBe("0")
       act(() => table.nextPage())
       expect(page()).toBe("1")
+    })
+  })
+
+  // The table's own bottom toolbar is off (see OwnLayout): the app draws it.
+  describe("DataTableBottomToolbar", () => {
+    const place: Place = (t) => <DataTableBottomToolbar table={t} />
+    const range = () => own().getByText(/ of \d+$/).textContent
+    const actions: Options = {
+      renderBottomToolbarCustomActions: () => <span>Actions</span>,
+    }
+
+    it("shows the page that the table is on", () => {
+      layout(place)
+      expect(range()).toBe("1–10 of 30")
+      fireEvent.click(own().getByRole("button", { name: "Go to next page" }))
+      expect(table.getState().pagination.pageIndex).toBe(1)
+      expect(range()).toBe("11–20 of 30")
+      act(() => table.setPageSize(20))
+      expect(range()).toBe("1–20 of 30")
+    })
+
+    it("is drawn again, once, when the state changes", () => {
+      layout(place, { icons: { pageNext: Drawn } })
+      const before = draws
+      expect(before).toBeGreaterThan(0)
+      act(() => table.setDensity("compact"))
+      expect(draws).toBe(before + 1)
+    })
+
+    it.each<[name: string, options: Options, shown: string[]]>([
+      ["the pagination", {}, ["pagination"]],
+      [
+        'the pagination with positionPagination "both"',
+        { positionPagination: "both" },
+        ["pagination"],
+      ],
+      [
+        'nothing with positionPagination "top"',
+        { positionPagination: "top" },
+        [],
+      ],
+      [
+        'nothing with positionPagination "none"',
+        { positionPagination: "none" },
+        [],
+      ],
+      ["nothing without pagination", { enablePagination: false }, []],
+      [
+        "the app's actions next to the pagination",
+        actions,
+        ["actions", "pagination"],
+      ],
+      [
+        'only the app\'s actions with positionPagination "none"',
+        { ...actions, positionPagination: "none" },
+        ["actions"],
+      ],
+      [
+        "only what renderBottomToolbar draws",
+        { ...actions, renderBottomToolbar: () => <span>Replaced</span> },
+        ["replaced"],
+      ],
+    ])("draws %s", (_, options, shown) => {
+      layout(place, options)
+      expect(
+        [
+          own().queryByText("Actions") && "actions",
+          slot("data-table-pagination") && "pagination",
+          own().queryByText("Replaced") && "replaced",
+        ].filter(Boolean)
+      ).toEqual(shown)
+      // With nothing of its own to show, it draws no empty toolbar.
+      expect(slot("data-table-bottom-toolbar") != null).toBe(
+        shown.includes("actions") || shown.includes("pagination")
+      )
     })
   })
 
@@ -787,6 +863,42 @@ describe("a part that the table draws as well", () => {
       all('[data-slot="data-table-group-zone"]').map((zone) => zone.textContent)
     ).toEqual(Array(shown).fill("Role"))
     expect(slot("data-table-group-zone")).not.toBeNull()
+  })
+
+  it.each<[name: string, options: Options, shown: number]>([
+    [
+      "twice with the table's bottom toolbar on",
+      { enableBottomToolbar: true },
+      2,
+    ],
+    ["once with enableBottomToolbar false", { enableBottomToolbar: false }, 1],
+  ])("shows the bottom toolbar %s", (_, options, shown) => {
+    nextToTable((t) => <DataTableBottomToolbar table={t} />, options)
+    expect(all('[data-slot="data-table-bottom-toolbar"]')).toHaveLength(shown)
+    expect(slot("data-table-bottom-toolbar")).not.toBeNull()
+  })
+
+  // The table draws a replaced bottom toolbar whatever enableBottomToolbar
+  // says, as it does a replaced top one.
+  it("shows what renderBottomToolbar draws twice", () => {
+    nextToTable((t) => <DataTableBottomToolbar table={t} />, {
+      enableBottomToolbar: false,
+      renderBottomToolbar: () => <span>Replaced</span>,
+    })
+    expect(screen.getAllByText("Replaced")).toHaveLength(2)
+    expect(own().getByText("Replaced")).toBeTruthy()
+  })
+
+  // The table's top pagination is not part of a toolbar.
+  it.each<[name: string, options: Options, shown: number]>([
+    ["once with the table's toolbars off", {}, 1],
+    ['twice with positionPagination "top"', { positionPagination: "top" }, 2],
+    ['twice with positionPagination "both"', { positionPagination: "both" }, 2],
+    ['once with positionPagination "none"', { positionPagination: "none" }, 1],
+  ])("shows the pagination %s", (_, options, shown) => {
+    nextToTable((t) => <DataTablePagination table={t} />, options)
+    expect(all('[data-slot="data-table-pagination"]')).toHaveLength(shown)
+    expect(slot("data-table-pagination")).not.toBeNull()
   })
 
   it.each<[name: string, place: Place, options: Options, shown: number]>([

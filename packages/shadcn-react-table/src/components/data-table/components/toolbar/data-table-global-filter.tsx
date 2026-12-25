@@ -33,6 +33,7 @@ import {
   MANUAL_FILTER_DELAY,
   useFilterDraft,
 } from "../../hooks/use-filter-draft"
+import { useTableStateListener } from "../../hooks/use-table-state"
 import { cn } from "@workspace/ui/lib/utils"
 import {
   canAnimate,
@@ -67,7 +68,7 @@ export function DataTableGlobalFilterContent<TData extends RowData>({
     setGlobalFilterMode,
     renderGlobalFilterModeMenuItems,
     globalFilterModeOptions: modes,
-    showGlobalFilter: expanded,
+    showGlobalFilter: isShown,
     setShowGlobalFilter: setExpanded,
     enableAnimations,
     positionGlobalFilter,
@@ -80,15 +81,61 @@ export function DataTableGlobalFilterContent<TData extends RowData>({
 
   const external = (table.getState().globalFilter ?? "") as string
   // A search the table starts with (`initialState`) opens the box. One set from
-  // outside later does too (`onExternalChange`), but not one typed here: the
-  // box can be closed while it holds that.
-  const [opensAtStart, setOpensAtStart] = React.useState(
-    external.length > 0 && !expanded
+  // outside later does too, but not one typed here: the box can be closed
+  // while it holds that.
+  //
+  // A render that finds one doesn't write the table state: the state is told
+  // once that render is committed, before the browser paints. Until then
+  // `isOpening` draws the box open, unless the app controls it: it then opens
+  // when the app says so.
+  const [isOpening, setIsOpening] = React.useState(
+    external.length > 0 && !isShown
   )
-  if (opensAtStart) {
-    setOpensAtStart(false)
+  React.useLayoutEffect(() => {
+    if (!isOpening) return
+    // Drawn together with the parts that follow the state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsOpening(false)
     setExpanded(true)
-  }
+  }, [isOpening, setExpanded])
+  const isBoxControlled = table.options.state?.showGlobalFilter !== undefined
+  const expanded = isShown || (isOpening && !isBoxControlled)
+
+  // A search that other code stores (`table.setGlobalFilter`) is seen as it is
+  // stored: the box opens in the same change, and everything is drawn once for
+  // both. Controlled state is left to the render, which can tell a search from
+  // outside from text typed here that comes back late.
+  const lastSearch = React.useRef("")
+  // Opened for a search that is not drawn yet.
+  const openedUndrawn = React.useRef(false)
+  React.useLayoutEffect(() => {
+    openedUndrawn.current = false
+  })
+  useTableStateListener(table, () => {
+    const state = table.getState()
+    const search = (state.globalFilter ?? "") as string
+    if (search === lastSearch.current) return
+    lastSearch.current = search
+    const controlled = table.options.state
+    if (
+      controlled?.globalFilter !== undefined ||
+      controlled?.showGlobalFilter !== undefined
+    ) {
+      return
+    }
+    if (search.length > 0) {
+      if (state.showGlobalFilter) return
+      openedUndrawn.current = true
+      setExpanded(true)
+    } else if (openedUndrawn.current) {
+      // Taken back in the same event: there is nothing to open for.
+      openedUndrawn.current = false
+      setExpanded(false)
+    }
+  })
+  React.useEffect(() => {
+    lastSearch.current = (table.getState().globalFilter ?? "") as string
+  }, [table])
 
   const {
     draft: value,
@@ -99,10 +146,17 @@ export function DataTableGlobalFilterContent<TData extends RowData>({
     value: external,
     read: ({ globalFilter }) => (globalFilter ?? "") as string,
     write: (state, next) => ({ ...state, globalFilter: next }),
-    commit: (next) => table.setGlobalFilter(next || undefined),
+    commit: (next) => {
+      // Typed here: not news to the listener above.
+      lastSearch.current = next
+      table.setGlobalFilter(next || undefined)
+    },
     delay: table.options.manualFiltering ? MANUAL_FILTER_DELAY : 0,
-    onExternalChange: (next) => {
-      if (next.length > 0) setExpanded(true)
+    onExternalChange: (next, isRequest) => {
+      if (next.length === 0) return
+      // No render is running: the box opens in the same change.
+      if (isRequest) setExpanded(true)
+      else if (!isShown) setIsOpening(true)
     },
   })
 

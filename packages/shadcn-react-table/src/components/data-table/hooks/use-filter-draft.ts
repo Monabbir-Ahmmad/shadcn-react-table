@@ -94,9 +94,9 @@ interface FilterDraftParams<T> {
   delay?: number
   /** Changing it (the filter mode) drops whatever was typed for the old one. */
   resetKey?: string
-  /** Called when the value was changed from outside, possibly while
-   *  rendering. */
-  onExternalChange?: (value: T) => void
+  /** Called when the value was changed from outside: while rendering, or with
+   *  `isRequest` as the change is asked for. */
+  onExternalChange?: (value: T, isRequest: boolean) => void
 }
 
 export interface FilterDraft<T> {
@@ -171,7 +171,7 @@ export function useFilterDraft<
     } else {
       setInFlight([])
       setDraft(value)
-      if (seen.valueKey !== valueKey) onExternalChange?.(value)
+      if (seen.valueKey !== valueKey) onExternalChange?.(value, false)
     }
   } else if (doubted && doubted === overdue) {
     // Not brought back in time: those writes were stored as one.
@@ -181,7 +181,7 @@ export function useFilterDraft<
     // is on its way: that text was set from outside.
     if (rest.length === 0 && sentKeys.at(-1) !== valueKey) {
       setDraft(value)
-      onExternalChange?.(value)
+      onExternalChange?.(value, false)
     }
   }
 
@@ -284,7 +284,7 @@ export function useFilterDraft<
     latest.current.settledKey = keyOf(next)
     track(next)
     show(next)
-    onExternalChange?.(next)
+    onExternalChange?.(next, true)
   }
 
   const handlers = React.useRef({ flush, onRequest })

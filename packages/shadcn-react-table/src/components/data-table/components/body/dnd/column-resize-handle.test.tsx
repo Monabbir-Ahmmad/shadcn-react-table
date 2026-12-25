@@ -128,7 +128,87 @@ describe("the resize handle of a group header", () => {
   })
 })
 
-type LeafDef = { enableResizing?: boolean }
+// A column with `enableResizing: false` keeps its size under its group's
+// handle: the other columns of the group take the whole change.
+describe("the resize handle of a group with a column that keeps its size", () => {
+  const columns: UseDataTableOptions<Row>["columns"] = [
+    {
+      id: "g",
+      header: "Group",
+      columns: [
+        { accessorKey: "a", header: "A", size: 200, maxSize: 300 },
+        {
+          accessorKey: "b",
+          header: "B",
+          size: 400,
+          maxSize: 500,
+          enableResizing: false,
+        },
+      ],
+    },
+    { accessorKey: "c", header: "C", size: 150 },
+  ]
+  const valueOf = (name: "now" | "min" | "max") =>
+    Number(groupHandle().getAttribute(`aria-value${name}`))
+
+  it("reports the widths that its other columns can give the group", () => {
+    render(<Table columns={columns} />)
+    expect(valueOf("now")).toBe(600)
+    expect(valueOf("min")).toBe(minOf("a") + 400)
+    expect(valueOf("max")).toBe(700)
+  })
+
+  it("gives each step to its other columns", () => {
+    render(<Table columns={columns} />)
+    press("ArrowRight", true)
+    press("ArrowRight")
+    expect(sizing()).toEqual({ a: 260 })
+    expect(valueOf("now")).toBe(660)
+    press("ArrowLeft", true)
+    press("ArrowLeft")
+    expect(sizing()).toEqual({ a: 200 })
+  })
+
+  it("gives each step to its other columns right to left", () => {
+    render(
+      <div dir="rtl">
+        <Table columns={columns} />
+      </div>
+    )
+    press("ArrowLeft", true)
+    press("ArrowLeft")
+    expect(sizing()).toEqual({ a: 260 })
+    press("ArrowRight")
+    expect(sizing()).toEqual({ a: 250 })
+  })
+
+  it("jumps to the limits of its other columns", () => {
+    render(<Table columns={columns} />)
+    press("End")
+    expect(sizing()).toEqual({ a: 300 })
+    expect(valueOf("now")).toBe(valueOf("max"))
+    press("Home")
+    expect(sizing()).toEqual({ a: minOf("a") })
+    expect(valueOf("now")).toBe(valueOf("min"))
+  })
+
+  it.each([
+    ["Enter", () => press("Enter")],
+    ["a double click", () => fireEvent.doubleClick(groupHandle())],
+  ])("resets its other columns with %s when autosize is off", (_name, act) => {
+    render(
+      <Table
+        columns={columns}
+        enableColumnAutosize={false}
+        initialState={{ columnSizing: { a: 250, b: 450, c: 170 } }}
+      />
+    )
+    act()
+    expect(sizing()).toEqual({ b: 450, c: 170 })
+  })
+})
+
+type LeafDef = { enableResizing?: boolean; size?: number }
 
 /** One group over the columns `a` to `d`, which all show the same value. */
 const wideGroup = (
@@ -151,6 +231,63 @@ const wideHandles = () =>
   document.querySelectorAll<HTMLElement>(
     'th[data-column-id="wide"] [role="separator"]'
   )
+
+describe("the columns that a group's handle resizes", () => {
+  const kept = { enableResizing: false }
+  const key = (handle: HTMLElement, name: string, shiftKey = false) =>
+    fireEvent.keyDown(handle, { key: name, shiftKey })
+
+  it("shares each step between the columns that can be resized, by width", () => {
+    render(
+      <Table
+        columns={wideGroup({
+          a: { size: 200 },
+          b: { size: 300, ...kept },
+          c: { size: 300 },
+          d: { size: 500 },
+        })}
+      />
+    )
+    key(wideHandles()[0]!, "ArrowRight", true)
+    expect(sizing()).toEqual({ a: 210, c: 315, d: 525 })
+    key(wideHandles()[0]!, "ArrowLeft", true)
+    expect(sizing()).toEqual({ a: 200, c: 300, d: 500 })
+  })
+
+  it("has no handle over columns that all keep their size", () => {
+    render(
+      <Table columns={wideGroup({ a: kept, b: kept, c: kept, d: kept })} />
+    )
+    // As none of those columns has one.
+    expect(screen.queryAllByRole("separator")).toHaveLength(0)
+  })
+
+  it("has no handle over the part of a group that keeps its size", () => {
+    render(
+      <Table
+        columns={wideGroup({ a: kept })}
+        enableColumnPinning
+        initialState={{ columnPinning: { left: ["a"] } }}
+      />
+    )
+    expect(wideHandles()).toHaveLength(1)
+    key(wideHandles()[0]!, "ArrowRight")
+    expect(Object.keys(sizing())).toEqual(["b", "c", "d"])
+  })
+
+  it("leaves a hidden column and one that keeps its size alone", () => {
+    render(
+      <Table
+        columns={wideGroup({ b: kept })}
+        initialState={{ columnVisibility: { d: false } }}
+      />
+    )
+    key(wideHandles()[0]!, "ArrowRight")
+    expect(Object.keys(sizing())).toEqual(["a", "c"])
+    key(wideHandles()[0]!, "Home")
+    expect(Object.keys(sizing())).toEqual(["a", "c"])
+  })
+})
 
 const fits = [
   [

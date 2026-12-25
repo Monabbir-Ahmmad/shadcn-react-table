@@ -360,4 +360,81 @@ describe("column resizing", () => {
     expect(Object.keys(columnSizing)).toEqual(["a"])
     expect(columnSizing.a).toBeLessThan(200)
   })
+
+  /** A group of three columns, of which `b` keeps its size. */
+  const groupWithKept = (
+    alpha: Partial<DataTableColumnDef<Row>> = {}
+  ): DataTableColumnDef<Row>[] => [
+    {
+      id: "group",
+      header: "Group",
+      columns: [
+        { accessorKey: "a", header: "Alpha", size: 200, ...alpha },
+        { accessorKey: "b", header: "Bravo", size: 200, enableResizing: false },
+        { id: "c", accessorFn: (row) => row.b, header: "Charlie", size: 400 },
+      ],
+    },
+  ]
+
+  const groupHandle = () =>
+    document.querySelector<HTMLElement>(
+      'th[data-column-id="group"] [role="separator"]'
+    )!
+
+  it.each([
+    ["onChange", "ltr"],
+    ["onChange", "rtl"],
+    ["onEnd", "ltr"],
+    ["onEnd", "rtl"],
+  ] as const)(
+    "drags a group's edge with the columns that can be resized only (%s, %s)",
+    async (columnResizeMode, dir) => {
+      render(
+        <div dir={dir}>
+          <Table
+            columns={groupWithKept()}
+            columnResizeMode={columnResizeMode}
+          />
+        </div>
+      )
+      await nextFrame()
+      // Outwards, which is to the left in a right-to-left table.
+      const out = dir === "rtl" ? -90 : 90
+      await dragMouse(groupHandle(), { dx: out })
+      await nextFrame()
+      // They share the whole distance by width, and the group has no size.
+      expect(instance.getState().columnSizing).toEqual({ a: 230, c: 460 })
+      expect(sizeOf("b")).toBe(200)
+      expect(sizeOf("group")).toBe(890)
+
+      await dragMouse(groupHandle(), { dx: -out })
+      await nextFrame()
+      expect(instance.getState().columnSizing).toEqual({ a: 200, c: 400 })
+      expect(sizeOf("b")).toBe(200)
+    }
+  )
+
+  it("stops a dragged group's column at its limit, next to one that keeps its size", async () => {
+    render(<Table columns={groupWithKept({ maxSize: 240 })} />)
+    await nextFrame()
+    await dragMouse(groupHandle(), { dx: 300 })
+    await nextFrame()
+    expect(["a", "b", "c"].map(sizeOf)).toEqual([240, 200, 600])
+  })
+
+  it.each(["onChange", "onEnd"] as const)(
+    "gives a dragged group no size of its own (%s)",
+    async (columnResizeMode) => {
+      render(
+        <Table
+          columns={[{ id: "group", header: "Group", columns }]}
+          columnResizeMode={columnResizeMode}
+        />
+      )
+      await nextFrame()
+      await dragMouse(groupHandle(), { dx: 80 })
+      await nextFrame()
+      expect(instance.getState().columnSizing).toEqual({ a: 240, b: 240 })
+    }
+  )
 })

@@ -152,6 +152,8 @@ useDataTable({
 })
 ```
 
+In a component that you hand `table` to, like `MyToolbar`, show the table's state (the density, the page, how many rows are selected) inside [`table.Subscribe`](/docs/guides/state). With React Compiler, what the component reads from `table` in its own render keeps its first value, because `table` is still the same object when the state changes. You can also read the value in the option and pass it on: `<MyToolbar density={table.getState().density} />`.
+
 ## Pagination placement
 
 `positionPagination` controls where the pagination controls render. `"none"` keeps pagination active (the data is still paged) but hides the controls.

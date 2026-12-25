@@ -29,11 +29,15 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
 }) {
   if (!header.column.getCanResize()) return null
   // The columns that this handle resizes: the header's own, or the ones under
-  // a group header, whose width is theirs added up.
-  const leaves = header
+  // a group header, whose width is theirs added up. A column with
+  // `enableResizing: false` keeps its size under a group too, so the others
+  // take the whole change.
+  const leafHeaders = header
     .getLeafHeaders()
-    .filter((leaf) => !leaf.subHeaders.length)
-    .map((leaf) => leaf.column)
+    .filter((leaf) => !leaf.subHeaders.length && leaf.column.getCanResize())
+  // No handle over columns that all keep their size, as on such a column.
+  if (leafHeaders.length === 0) return null
+  const leaves = leafHeaders.map((leaf) => leaf.column)
   // In grid mode a growing column is wider than its size by its share of the
   // spare width (written on the surface, see `useColumnGrow`). Read when
   // used: the shares change without re-rendering the header.
@@ -53,6 +57,9 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   const max = sum(maxOf)
   // A column without a maximum has a huge one from TanStack.
   const hasMax = max < Number.MAX_SAFE_INTEGER
+  // What the columns that keep their size add to the header's width, also at
+  // its narrowest and its widest.
+  const kept = header.getSize() - sum((leaf) => leaf.getSize())
 
   const resizeTo = (widthOf: (leaf: Leaf) => number) => {
     const sizes = leaves.map((leaf) => [
@@ -108,11 +115,20 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
     event.stopPropagation()
   }
 
+  // TanStack resizes every header under the one a drag starts from, and that
+  // header too, whatever `enableResizing` says. So the drag starts from this
+  // header with only the headers of the columns to resize under it: they
+  // share the whole distance, and a group gets no size under its own id.
+  const resizeHandler = (
+    Object.create(header, {
+      subHeaders: { value: leafHeaders },
+      getLeafHeaders: { value: () => leafHeaders },
+    }) as typeof header
+  ).getResizeHandler()
   // A drag starts from the width the column shows: in grid mode a growing
   // column first takes its grown width as its size (so it stops growing, and
   // the drag moves its edge from where it is), committed before TanStack
   // reads the start size.
-  const resizeHandler = header.getResizeHandler()
   const startResize = (event: PressEvent) => {
     if (leaves.some((leaf) => growOf(leaf.id) > 0)) {
       flushSync(() => resizeTo(shownOf))
@@ -158,8 +174,8 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
       tabIndex={0}
       aria-orientation="vertical"
       aria-valuenow={Math.round(header.getSize())}
-      aria-valuemin={sum(minOf)}
-      aria-valuemax={hasMax ? max : undefined}
+      aria-valuemin={Math.round(kept + sum(minOf))}
+      aria-valuemax={hasMax ? Math.round(kept + max) : undefined}
       onKeyDown={onKeyDown}
       aria-label={dt(table).localization.resizeColumn}
       onMouseDown={onPress}

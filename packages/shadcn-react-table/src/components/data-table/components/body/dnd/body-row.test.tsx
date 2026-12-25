@@ -200,13 +200,14 @@ describe("DataTableDndProvider", () => {
     let tables = 0
     const count = () => {
       tables++
-      return null
+      return {}
     }
-    // The table draws its caption itself, so this counts its renders.
+    // The table reads the props of its root itself, each time it renders,
+    // so this counts its renders.
     const children = (
       <>
-        <Table renderCaption={count} />
-        <Table renderCaption={count} enableRowDragging />
+        <Table slotProps={{ root: count }} />
+        <Table slotProps={{ root: count }} enableRowDragging />
       </>
     )
     const ui = () => <DataTableDndProvider>{children}</DataTableDndProvider>

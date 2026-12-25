@@ -1,7 +1,8 @@
 import { act, cleanup, render, screen } from "@testing-library/react"
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { userEvent } from "vitest/browser"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished } from "vitest"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -140,6 +141,15 @@ async function openTwo() {
   await settle()
 }
 
+/** The content of a popover where it is written, and not in a portal:
+ *  shadcn's draws its own in one, as the only child of it. */
+function InPlaceContent(props: React.ComponentProps<typeof PopoverContent>) {
+  const portal = PopoverContent(props) as React.ReactElement<{
+    children: React.ReactNode
+  }>
+  return portal.props.children
+}
+
 /** A button with a popup that it does not say is open. */
 function Hint() {
   const [open, setOpen] = React.useState(false)
@@ -158,9 +168,14 @@ function Hint() {
 }
 
 /** The same with a role of its own in place of a dialog's: a question to
- *  answer, or no more than the frame of a list to pick from. */
-function Popup(content: React.ComponentProps<typeof PopoverContent>) {
+ *  answer, or no more than the frame of a list to pick from. `inPlace`: drawn
+ *  where its button is, and not in a portal. */
+function Popup({
+  inPlace,
+  ...content
+}: React.ComponentProps<typeof PopoverContent> & { inPlace?: boolean }) {
   const [open, setOpen] = React.useState(false)
+  const Content = inPlace ? InPlaceContent : PopoverContent
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
@@ -168,11 +183,82 @@ function Popup(content: React.ComponentProps<typeof PopoverContent>) {
           More
         </button>
       </PopoverAnchor>
-      <PopoverContent
+      <Content
         onOpenAutoFocus={(event) => event.preventDefault()}
         {...content}
       />
     </Popover>
+  )
+}
+
+/** A menu by hand, as other libraries draw one: it has the role and does not
+ *  say that it is open. */
+function OwnMenu() {
+  const [open, setOpen] = React.useState(false)
+  React.useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [open])
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        More
+      </button>
+      {open &&
+        createPortal(
+          <div
+            role="menu"
+            style={{
+              position: "fixed",
+              inset: "45%",
+              zIndex: 60,
+              pointerEvents: "auto",
+            }}
+          >
+            Own menu
+          </div>,
+          document.body
+        )}
+    </>
+  )
+}
+
+/** A popup of the page that stays open, whatever is pressed or focused next. */
+function Pinned() {
+  return (
+    <Popover defaultOpen>
+      <PopoverAnchor />
+      <PopoverContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        Still here
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** A panel beside the table that leaves the rest in use, and the focus where
+ *  it is. */
+function Panel() {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Sheet modal={false} open={open} onOpenChange={setOpen}>
+      <button type="button" onClick={() => setOpen(true)}>
+        Details
+      </button>
+      <SheetContent
+        side="left"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <SheetTitle>Row details</SheetTitle>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -190,18 +276,44 @@ function ViewMenu() {
   )
 }
 
-/** A notice of the page that calls itself a dialog, and is no popup. */
-function Banner({ hidden }: { hidden?: boolean }) {
+/** A notice of the page that calls itself a dialog, and is no popup. `over`:
+ *  drawn over everything else, where it takes the pointer from a modal dialog
+ *  too. */
+function Banner({ hidden, over }: { hidden?: boolean; over?: boolean }) {
   return (
     <div
       role="dialog"
       aria-label="Cookies"
       hidden={hidden}
-      style={{ position: "fixed", left: 0, bottom: 0 }}
+      style={{
+        position: "fixed",
+        left: 0,
+        bottom: 0,
+        ...(over && { zIndex: 100, pointerEvents: "auto" }),
+      }}
     >
       We use cookies <button type="button">Accept</button>
     </div>
   )
+}
+
+/** Draws a notice of the page over the middle of an element, on top of
+ *  everything else: as a toast lands on a popup. */
+function drawOver(el: Element) {
+  const { left, top, width, height } = el.getBoundingClientRect()
+  const notice = document.createElement("div")
+  notice.textContent = "Saved"
+  Object.assign(notice.style, {
+    position: "fixed",
+    left: `${left + width / 4}px`,
+    top: `${top + height / 4}px`,
+    width: `${width / 2}px`,
+    height: `${height / 2}px`,
+    zIndex: "100",
+    pointerEvents: "auto",
+  })
+  document.body.append(notice)
+  onTestFinished(() => notice.remove())
 }
 
 /** The list of cmdk, which is a listbox wherever it is drawn. */
@@ -640,6 +752,10 @@ describe.each([
     changes.push(open)
   }
 
+  /** Whether the dialog around the table takes the pointer from the page
+   *  under it: one that is not modal leaves the page in use. */
+  const Modal = React.createContext(true)
+
   /** The app's dialog around the table. `keepsOpen`: Escape does not close
    *  it. */
   function Around({
@@ -649,10 +765,12 @@ describe.each([
     keepsOpen?: boolean
     children: React.ReactNode
   }) {
+    const modal = React.useContext(Modal)
     const [open, setOpen] = React.useState(true)
     return (
       <Layer
         open={open}
+        modal={modal}
         onOpenChange={(next) => {
           onOpenChange(next)
           setOpen(next)
@@ -932,6 +1050,159 @@ describe.each([
       await settle()
       cellOf("name-1").focus()
       await closesFirst("Compact")
+    })
+
+    it("closes a panel first, that is open beside the table and is not modal", async () => {
+      await openOn(
+        tableIn(keepsOpen, null, {
+          renderTopToolbarCustomActions: () => <Panel />,
+        })
+      )
+      button("Details").focus()
+      await press("{Enter}")
+      expect(active()).toBe(button("Details"))
+      await closesFirst("Row details")
+    })
+
+    /** Escape on a cell leaves, and the dialog does with the key as it does
+     *  without the table. */
+    async function leaves() {
+      cellOf("name-1").focus()
+      await expect.poll(tooltips).toEqual([])
+      await press("{Escape}")
+      expect(isFullscreen()).toBe(false)
+      expect(changes).toEqual(keepsOpen ? [] : [false])
+    }
+
+    // The page shows beside a dialog that is not modal, and stays in use:
+    // what is in view there is no more open over the dialog than before.
+    it.each([
+      "a banner on the page",
+      "a navigation list on the page",
+      "a command list on the page",
+      "a table in full screen under it",
+    ])(
+      "leaves on Escape, with %s, when the dialog is not modal",
+      async (name) => {
+        await openOn(
+          <Modal value={false}>{bystanders[name]!(keepsOpen)}</Modal>
+        )
+        await leaves()
+      }
+    )
+
+    it("leaves on Escape, with a sheet under it, when neither is modal", async () => {
+      const team = (more?: React.ReactNode) => (
+        <Modal value={false}>
+          <Sheet open modal={false}>
+            <SheetContent side="left">
+              <SheetTitle>Team</SheetTitle>
+              {more}
+            </SheetContent>
+          </Sheet>
+        </Modal>
+      )
+      changes = []
+      // The dialog after the sheet: two that open together take the focus
+      // from each other, and close on that.
+      const { rerender } = render(team())
+      await settle()
+      rerender(team(tableIn(keepsOpen)))
+      await settle()
+      act(() => table.setIsFullscreen(true))
+      await settle()
+      await leaves()
+      expect(screen.queryByText("Team")).not.toBeNull()
+    })
+
+    describe.each([
+      ["modal", true],
+      ["not modal", false],
+    ] as const)("and is %s", (_, modal) => {
+      /** Full screen in the dialog of a page, with `more` in the toolbar of
+       *  the table. */
+      const openWith = (more: React.ReactNode, page?: React.ReactNode) =>
+        openOn(
+          <Modal value={modal}>
+            {page}
+            {tableIn(keepsOpen, null, {
+              renderTopToolbarCustomActions: () => more,
+            })}
+          </Modal>
+        )
+
+      /** Opens the popup of the toolbar, which leaves the focus on its
+       *  button. */
+      async function openPopup() {
+        button("More").focus()
+        await press("{Enter}")
+        expect(active()).toBe(button("More"))
+      }
+
+      it("leaves on Escape, with a banner that is drawn over it", async () => {
+        await openWith(null, <Banner over />)
+        await leaves()
+      })
+
+      it("leaves on Escape, with a popup of the page that was open first", async () => {
+        await openWith(null, <Pinned />)
+        await leaves()
+        // The key was the dialog's.
+        expect(screen.queryByText("Still here")).not.toBeNull()
+      })
+
+      if (keepsOpen) {
+        // A dialog that closes on Escape takes the menu along with it.
+        it("closes a menu first, that does not say it is open", async () => {
+          await openWith(<OwnMenu />)
+          await openPopup()
+          await closesFirst("Own menu")
+        })
+        // The popups below take the key, whatever the dialog would do with it.
+        return
+      }
+
+      it("closes a popup first, with a banner that is drawn over the dialog", async () => {
+        await openWith(<Popup>More rows</Popup>, <Banner over />)
+        await openPopup()
+        await closesFirst("More rows")
+      })
+
+      it("closes a popup first, that a notice is drawn over", async () => {
+        await openWith(<Popup>More rows</Popup>)
+        await openPopup()
+        const popup = screen.getByText("More rows")
+        // Where it stays: a sheet slides in, and the popup moves along with
+        // its button.
+        await expect.poll(() => document.getAnimations().length).toBe(0)
+        await expect
+          .poll(() => {
+            const { left, right } = popup.getBoundingClientRect()
+            const at = button("More").getBoundingClientRect()
+            return left <= at.right && right >= at.left
+          })
+          .toBe(true)
+        drawOver(popup)
+        await closesFirst("More rows")
+      })
+
+      it("closes a card first, that has no role", async () => {
+        await openWith(<Popup role={undefined}>About the owner</Popup>)
+        await openPopup()
+        expect(screen.getByText("About the owner").hasAttribute("role")).toBe(
+          false
+        )
+        await closesFirst("About the owner")
+      })
+
+      it("closes a popup first, that is drawn in the table", async () => {
+        await openWith(<Popup inPlace>What the colours mean</Popup>)
+        await openPopup()
+        expect(
+          paper().contains(screen.getByText("What the colours mean"))
+        ).toBe(true)
+        await closesFirst("What the colours mean")
+      })
     })
   })
 })

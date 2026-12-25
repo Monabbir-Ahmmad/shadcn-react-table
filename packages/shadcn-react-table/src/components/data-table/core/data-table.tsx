@@ -35,7 +35,10 @@ import {
   DataTableHeadOverlayBanner,
 } from "../components/toolbar/data-table-alert-banner"
 import { DataTableBottomToolbarContent } from "../components/toolbar/data-table-bottom-toolbar"
-import { DataTableDropToGroupZoneContent } from "../components/toolbar/data-table-grouping"
+import {
+  DataTableDropToGroupZoneContent,
+  PlacedGroupZoneTargets,
+} from "../components/toolbar/data-table-grouping"
 import { DataTablePaginationContent } from "../components/toolbar/data-table-pagination"
 import { DataTableToolbarContent } from "../components/toolbar/data-table-toolbar"
 import { EDITING_STATE, region } from "../components/region"
@@ -84,11 +87,27 @@ function CustomTopToolbar<TData extends RowData>({
   return <>{dt(table).renderTopToolbar?.({ table })}</>
 }
 
+/**
+ * The table's caption (`renderCaption`). A part of its own, so that it is
+ * drawn in a region: again for the state that the toolbars follow, the row
+ * selection included, and not each time the table itself renders.
+ */
+function Caption<TData extends RowData>({
+  table,
+}: {
+  table: DataTableInstance<TData>
+}) {
+  const { renderCaption } = dt(table)
+  if (!renderCaption) return null
+  return <TableCaption>{renderCaption({ table })}</TableCaption>
+}
+
 // The parts around the body re-render on their own state, not on every change
 // to the table (see components/region.tsx). The edit modal shows the edit
 // draft, so it is not one of them.
 const ToolbarRegion = region(DataTableToolbarContent)
 const CustomTopToolbarRegion = region(CustomTopToolbar)
+const CaptionRegion = region(Caption)
 const AlertBannerRegion = region(DataTableAlertBannerContent)
 const HeadOverlayBannerRegion = region(DataTableHeadOverlayBanner)
 const PaginationRegion = region(DataTablePaginationContent)
@@ -509,6 +528,13 @@ function DataTableRoot<TData extends RowData>({
               // <Table> wrapper's own overflow so it doesn't become a second
               // (unbounded) scroll container that breaks sticky positioning.
               "relative overflow-auto bg-card text-card-foreground *:data-[slot=table-container]:overflow-visible",
+              // A column dragged past the end of the table must not widen what
+              // the surface scrolls to: the drag scrolls it while the pointer
+              // is near an edge, and would take the table's end, with the
+              // columns pinned there, away from under the pointer. The wrapper
+              // clips it, as wide as the table or the surface, whichever is
+              // wider, so all of the column that is in view stays drawn.
+              "*:data-[slot=table-container]:has-[>table>thead>tr>th[data-dragging]]:min-w-min *:data-[slot=table-container]:has-[>table>thead>tr>th[data-dragging]]:overflow-x-clip",
               // Lines between the surface and the toolbars around it. The
               // negative margin tucks a line under the card's edge (its
               // overflow clips it) when nothing sits on that side.
@@ -606,9 +632,7 @@ function DataTableRoot<TData extends RowData>({
             getSlotProps(table, "table", {})
           )}
         >
-          {renderCaption && (
-            <TableCaption>{renderCaption({ table })}</TableCaption>
-          )}
+          {renderCaption && <CaptionRegion table={table} config={dt(table)} />}
           {/* The browser takes the widths from the first row. A cell there
               that spans columns (a header group, or a span in the first body
               row when there is no header) would lose them (see
@@ -702,6 +726,8 @@ function DataTableRoot<TData extends RowData>({
           }
         />
       )}
+      {/* Last: the table's own drop targets register before them. */}
+      <PlacedGroupZoneTargets table={table} />
     </>
   )
 
@@ -795,7 +821,11 @@ function DataTableRoot<TData extends RowData>({
           <AlertBannerRegion table={table} config={dt(table)} />
         )}
 
-        <BottomToolbarRegion table={table} config={dt(table)} />
+        {/* A replaced bottom toolbar is drawn whatever `enableBottomToolbar`
+            says, as a replaced top one is. */}
+        {(renderBottomToolbar != null || enableBottomToolbar) && (
+          <BottomToolbarRegion table={table} config={dt(table)} />
+        )}
 
         <DataTableEditModal table={table} />
       </DropTargetCard>

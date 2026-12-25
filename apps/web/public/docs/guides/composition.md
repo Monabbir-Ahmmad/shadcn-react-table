@@ -69,7 +69,7 @@ function People() {
 
 Here the built-in toolbars are turned off and the same controls appear in your own header and footer. Each part follows the table state by itself, as it does inside `<DataTable />`.
 
-`<DataTable />` still draws its own selection banner and group zone when its toolbars are off, so one that you place shows twice. Turn the built-in one off with `positionToolbarAlertBanner: "none"` for `DataTableAlertBanner` and `positionToolbarDropZone: "none"` for `DataTableDropToGroupZone`. A `DataTableDropToGroupZone` that you place shows the grouped columns and ungroups them, but does not take a dragged column: only the zone that `<DataTable />` draws does, so keep the built-in one if users group by dragging. A top toolbar (the built-in one or `DataTableToolbar`) draws the advanced filter dialog itself, so place `DataTableFilterPanel` only where there is no top toolbar.
+`<DataTable />` still draws its own selection banner and group zone when its toolbars are off, so one that you place shows twice. Turn the built-in one off with `positionToolbarAlertBanner: "none"` for `DataTableAlertBanner` and `positionToolbarDropZone: "none"` for `DataTableDropToGroupZone`. With `positionPagination: "top"` or `"both"` it also draws its own pagination above the table, so set `positionPagination: "none"` when you place `DataTablePagination`. A `DataTableDropToGroupZone` that you place takes a dragged column like the built-in one: the `<DataTable />` of the same table makes it a drop target, wherever you draw it. `DataTableBottomToolbar` is drawn whatever `enableBottomToolbar` says, so turn that off when you place it next to the table. With `renderBottomToolbar`, `<DataTable />` always draws that toolbar itself, so do not place the part as well. A top toolbar (the built-in one or `DataTableToolbar`) draws the advanced filter dialog itself, so place `DataTableFilterPanel` only where there is no top toolbar.
 
 Example (`composition`):
 
@@ -172,7 +172,7 @@ function HeadlessExample() {
 | Part | What it is |
 | --- | --- |
 | `DataTableToolbar` | The whole top toolbar |
-| `DataTableBottomToolbar` | The whole bottom toolbar (`<DataTable />` draws the same one whenever this part draws anything, so place it only without the table) |
+| `DataTableBottomToolbar` | The whole bottom toolbar (next to the table, set `enableBottomToolbar: false` so that `<DataTable />` leaves its own out) |
 | `DataTableGlobalFilter` | Search box with its mode menu |
 | `DataTablePagination` | Page size, range and page buttons |
 | `DataTableAlertBanner` | The selection banner |
@@ -182,7 +182,7 @@ function HeadlessExample() {
 | `DataTableFilterToggle` | Show / hide the filter row |
 | `DataTableAdvancedFilterToggle` | Opens the advanced filter panel (set `enableAdvancedFilter: true`; where neither the built-in top toolbar nor `DataTableToolbar` is drawn, place `DataTableFilterPanel` too) |
 | `DataTableFilterPanel` | The advanced filter panel |
-| `DataTableDropToGroupZone` | The columns the table is grouped by, each with a remove button (a column can be dropped only on the zone that `<DataTable />` draws) |
+| `DataTableDropToGroupZone` | The "drop to group by" zone: drop a column header on it to group by that column; it shows the grouped columns, each with a remove button |
 | `DataTableFacetFilter` | A column filter as a toolbar button with a menu (takes `columnId`) |
 | `DataTableResetFilters` | Button that clears every column filter (shows only while one is set) |
 | `DataTableColumnActions` | A column's actions menu (takes `column`) |

@@ -107,6 +107,7 @@ describe.each([
   "renderToolbarInternalActions",
   "renderBottomToolbar",
   "renderBottomToolbarCustomActions",
+  "renderCaption",
 ] as const)("%s", (option) => {
   const draw = (fn: Draw): Options => ({ [option]: fn })
 
@@ -179,6 +180,70 @@ it("draws the top toolbar that the latest render of its holder passes", () => {
   ).toBeTruthy()
 })
 
+describe("the caption", () => {
+  const caption = () => document.querySelector("caption")
+
+  it("stays the first child of the table element", () => {
+    const { rerender } = render(<Table renderCaption={() => "People"} />)
+    const element = screen.getByRole("grid")
+    expect(caption()?.textContent).toBe("People")
+    expect(element.firstElementChild).toBe(caption())
+    act(() => table.getRow("1").toggleSelected(true))
+    expect(element.firstElementChild).toBe(caption())
+    // Its holder passes another one, then none.
+    rerender(<Table renderCaption={() => "Staff"} />)
+    expect(caption()?.textContent).toBe("Staff")
+    expect(element.firstElementChild).toBe(caption())
+    rerender(<Table />)
+    expect(caption()).toBeNull()
+  })
+
+  it("counts the selected rows", () => {
+    render(
+      <Table
+        renderCaption={({ table }) =>
+          `${table.getSelectedRowModel().rows.length} selected`
+        }
+      />
+    )
+    expect(caption()?.textContent).toBe("0 selected")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }))
+    expect(caption()?.textContent).toBe("2 selected")
+    act(() => table.getRow("1").toggleSelected(false))
+    expect(caption()?.textContent).toBe("1 selected")
+  })
+
+  it("is not drawn again when the table renders for a scroll", () => {
+    let tables = 0
+    let captions = 0
+    render(
+      <Table
+        enableRowVirtualization
+        // The table reads these itself, each time it renders.
+        slotProps={{
+          root: () => {
+            tables++
+            return {}
+          },
+        }}
+        renderCaption={() => {
+          captions++
+          return "People"
+        }}
+      />
+    )
+    tables = 0
+    captions = 0
+    const surface = document.querySelector<HTMLElement>(
+      '[data-slot="data-table-surface"]'
+    )!
+    surface.scrollTop = 40
+    fireEvent.scroll(surface)
+    expect(tables).toBeGreaterThan(0)
+    expect(captions).toBe(0)
+  })
+})
+
 // A toolbar in an app's own layout, inside DataTableProvider: next to the
 // table, and without it. It follows the state by itself, as inside the table.
 function OwnLayout({
@@ -196,10 +261,9 @@ function OwnLayout({
     enableAnimations: false,
     enableEditing: true,
     enableRowSelection: true,
-    // The app draws the top toolbar instead of the table. The bottom one
-    // stays on, as `enableBottomToolbar` turns the app's off too: the table
-    // then draws its own as well, and the tests read the app's.
+    // The app draws the toolbars instead of the table.
     enableTopToolbar: false,
+    enableBottomToolbar: false,
     ...options,
   })
   keep(instance)

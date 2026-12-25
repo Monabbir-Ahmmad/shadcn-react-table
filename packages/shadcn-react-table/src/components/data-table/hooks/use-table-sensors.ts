@@ -36,23 +36,24 @@ const VERTICAL_KEYS = new Set(["ArrowUp", "ArrowDown"])
 
 const rowKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   const { active, droppableContainers } = args.context
-  if (active?.data.current?.type !== "row") {
-    return sortableKeyboardCoordinates(event, args)
-  }
+  const isRow = active?.data.current?.type === "row"
   // The getter reads the targets with `getEnabled` and `get` only.
-  const rowTargets = {
+  const targets = {
     get: (id) => droppableContainers.get(id),
     getEnabled: () =>
-      droppableContainers
-        .getEnabled()
-        .filter((container) =>
-          ROW_TARGET_TYPES.has(container.data.current?.type)
-        ),
+      droppableContainers.getEnabled().filter(({ data }) =>
+        isRow
+          ? ROW_TARGET_TYPES.has(data.current?.type)
+          : // Left and right move a column along the headers. A group zone
+            // that an app drew in a toolbar can be nearer than the next one.
+            VERTICAL_KEYS.has(event.code) || !data.current?.isPlaced
+      ),
   } as typeof droppableContainers
   const next = sortableKeyboardCoordinates(event, {
     ...args,
-    context: { ...args.context, droppableContainers: rowTargets },
+    context: { ...args.context, droppableContainers: targets },
   })
+  if (!isRow) return next
   // Up and down keep the preview in its column. The sortable getter aligns
   // the narrow preview by the width difference when the row is as high as the
   // preview, which would throw it to the right edge of the row. Left and

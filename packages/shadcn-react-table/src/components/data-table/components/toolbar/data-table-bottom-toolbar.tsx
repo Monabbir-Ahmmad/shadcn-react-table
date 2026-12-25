@@ -22,13 +22,14 @@ interface DataTableBottomToolbarProps<TData extends RowData> {
  * The bottom toolbar region. Honors a `renderBottomToolbar` override; otherwise
  * lays out optional custom actions alongside the bottom pagination control,
  * rendering nothing when neither is present. `DataTable` draws it inside a
- * region, which follows the table state for it.
+ * region, which follows the table state for it, and leaves it out with
+ * `enableBottomToolbar: false`: the option is about the table's own toolbar,
+ * not about one that an app places.
  */
 export function DataTableBottomToolbarContent<TData extends RowData>({
   table,
 }: DataTableBottomToolbarProps<TData>) {
   const {
-    enableBottomToolbar,
     enablePagination,
     positionPagination,
     renderBottomToolbar,
@@ -37,7 +38,6 @@ export function DataTableBottomToolbarContent<TData extends RowData>({
   } = dt(table)
 
   if (renderBottomToolbar) return <>{renderBottomToolbar({ table })}</>
-  if (!enableBottomToolbar) return null
 
   const customActions = renderBottomToolbarCustomActions?.({ table })
   const showBottomPagination =
@@ -85,7 +85,9 @@ export function DataTableBottomToolbarContent<TData extends RowData>({
 
 /**
  * The bottom toolbar for your own layout. It follows the table state by
- * itself, as it does inside `DataTable` (see `ownLayoutPart`).
+ * itself, as it does inside `DataTable` (see `ownLayoutPart`), and is drawn
+ * whatever `enableBottomToolbar` says: turn that off when the table is next
+ * to it.
  */
 export const DataTableBottomToolbar = ownLayoutPart(
   DataTableBottomToolbarContent

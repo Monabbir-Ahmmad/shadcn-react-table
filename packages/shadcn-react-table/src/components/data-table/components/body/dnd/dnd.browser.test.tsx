@@ -70,6 +70,10 @@ const groupZones = () => [
   ),
 ]
 const settled = () => new Promise((resolve) => setTimeout(resolve, 300))
+/** Long enough for a held drag to scroll the surface to its end, and on. */
+const held = () => new Promise((resolve) => setTimeout(resolve, 1200))
+const surfaceOf = () =>
+  document.querySelector<HTMLElement>('[data-slot="data-table-surface"]')!
 
 const POINTER = {
   bubbles: true,
@@ -124,6 +128,18 @@ async function holdAt(handle: Element, to: { x: number; y: number }) {
 const centerOf = (el: Element) => {
   const rect = el.getBoundingClientRect()
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+/** Six columns, wider together than the page: the surface scrolls. */
+const WIDE = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
+/** The sign of `scrollLeft` at the end of a table. */
+const towardsEnd = (dir: "ltr" | "rtl") => (dir === "rtl" ? -1 : 1)
+/** Scrolls a surface towards the end of its table as far as it goes, as a
+ *  wheel turned during a drag can. */
+async function wheelToEnd(surface: HTMLElement, dir: "ltr" | "rtl") {
+  surface.scrollBy(towardsEnd(dir) * 5000, 0)
+  await nextFrame()
+  await nextFrame()
 }
 
 /** Header labels of the data columns, in rendered order. */
@@ -344,9 +360,6 @@ describe("column reordering", () => {
           columns={order.map((label) => byLabel[label]!)}
           enableColumnOrdering
           enableColumnPinning
-          // The surface would scroll after the header that leaves it, and take
-          // the pinned column away from the pointer.
-          slotProps={{ surface: { style: { overflow: "clip" } } }}
           initialState={{ columnPinning: { [side]: ["a"] } }}
         />
       )
@@ -363,6 +376,179 @@ describe("column reordering", () => {
       expect(headerOrder(order)).toEqual(order)
     }
   )
+
+  // The drag scrolls the surface while the pointer is near its edge, and a
+  // header dragged past the end of the table widens what the surface can
+  // scroll to. The table must stay: its end carries the columns pinned there.
+  it.each<{ dir: "ltr" | "rtl"; side: "left" | "right" }>([
+    { dir: "ltr", side: "right" },
+    { dir: "ltr", side: "left" },
+    { dir: "rtl", side: "right" },
+    { dir: "rtl", side: "left" },
+  ])(
+    "holds a column over one pinned to the $side for as long as the pointer stays, in a table that scrolls ($dir)",
+    async ({ dir, side }) => {
+      render(
+        <div dir={dir}>
+          <Table
+            columns={WIDE.map((header, index) => ({
+              id: header[0]!.toLowerCase(),
+              accessorFn: (row) => row.a,
+              header,
+              size: index === 0 ? 160 : 300,
+            }))}
+            enableColumnOrdering
+            enableColumnPinning
+            initialState={{ columnPinning: { [side]: ["a"] } }}
+          />
+        </div>
+      )
+      await nextFrame()
+      const surface = surfaceOf()
+      const end = (surface.scrollWidth - surface.clientWidth) * towardsEnd(dir)
+      expect(Math.abs(end)).toBeGreaterThan(300)
+      // The drag scrolls the surface towards the pinned column: to the end of
+      // the table, or back to its start from there.
+      const atEnd = side === "right"
+      if (!atEnd) {
+        surface.scrollLeft = end
+        await nextFrame()
+      }
+      const pinnedLeft = () => headOf("Alpha").getBoundingClientRect().left
+      const before = pinnedLeft()
+      const release = await holdAt(
+        columnGrip(atEnd ? "Bravo" : "Foxtrot"),
+        centerOf(headOf("Alpha"))
+      )
+      await held()
+      expect(pinnedLeft()).toBeCloseTo(before, 0)
+      if (atEnd) {
+        // Left-to-right, the drag has scrolled the surface to the end of the
+        // table by now (dnd-kit does not scroll a right-to-left one that way).
+        // A wheel takes it there too, and no further.
+        if (dir === "ltr") expect(surface.scrollLeft).toBeCloseTo(end, 0)
+        await wheelToEnd(surface, dir)
+        expect(pinnedLeft()).toBeCloseTo(before, 0)
+      }
+      expect(surface.scrollLeft).toBeCloseTo(atEnd ? end : 0, 0)
+      await release()
+      expect(instance.getState().columnOrder).toEqual([])
+      const drawn = atEnd ? [...WIDE.slice(1), "Alpha"] : WIDE
+      expect(headerOrder(WIDE)).toEqual(
+        dir === "rtl" ? [...drawn].reverse() : drawn
+      )
+    }
+  )
+
+  it.each(["ltr", "rtl"] as const)(
+    "holds a column over one pinned to the end of a table that fits its surface (%s)",
+    async (dir) => {
+      render(
+        <div dir={dir}>
+          <Table
+            enableColumnOrdering
+            enableColumnPinning
+            initialState={{ columnPinning: { right: ["a"] } }}
+          />
+        </div>
+      )
+      await nextFrame()
+      const surface = surfaceOf()
+      expect(surface.scrollWidth).toBe(surface.clientWidth)
+      const pinned = headOf("Alpha").getBoundingClientRect()
+      const release = await holdAt(
+        columnGrip("Bravo"),
+        centerOf(headOf("Alpha"))
+      )
+      // The dragged header hangs over the end of the table.
+      const dragged = headOf("Bravo").getBoundingClientRect()
+      expect(
+        dir === "rtl"
+          ? pinned.left - dragged.left
+          : dragged.right - pinned.right
+      ).toBeGreaterThan(0)
+      await held()
+      expect(headOf("Alpha").getBoundingClientRect().left).toBeCloseTo(
+        pinned.left,
+        0
+      )
+      await wheelToEnd(surface, dir)
+      expect(headOf("Alpha").getBoundingClientRect().left).toBeCloseTo(
+        pinned.left,
+        0
+      )
+      expect(surface.scrollLeft).toBe(0)
+      await release()
+      expect(instance.getState().columnOrder).toEqual([])
+      expect(headerOrder()).toEqual(
+        dir === "rtl"
+          ? ["Alpha", "Charlie", "Bravo"]
+          : ["Bravo", "Charlie", "Alpha"]
+      )
+    }
+  )
+
+  it.each(["ltr", "rtl"] as const)(
+    "scrolls the surface to the end of the table, and no further, under a column held at an edge with no pinned column (%s)",
+    async (dir) => {
+      render(
+        <div dir={dir}>
+          <Table
+            columns={WIDE.map((header) => ({
+              id: header[0]!.toLowerCase(),
+              accessorFn: (row) => row.a,
+              header,
+              size: 300,
+            }))}
+            enableColumnOrdering
+          />
+        </div>
+      )
+      await nextFrame()
+      const surface = surfaceOf()
+      const end = (surface.scrollWidth - surface.clientWidth) * towardsEnd(dir)
+      expect(Math.abs(end)).toBeGreaterThan(300)
+      const { left, right } = surface.getBoundingClientRect()
+      const release = await holdAt(columnGrip("Alpha"), {
+        x: dir === "rtl" ? left + 40 : right - 40,
+        y: centerOf(columnGrip("Alpha")).y,
+      })
+      await held()
+      // Left-to-right, the drag has scrolled the surface there by itself
+      // (dnd-kit does not scroll a right-to-left one towards its end).
+      if (dir === "ltr") expect(surface.scrollLeft).toBeCloseTo(end, 0)
+      await wheelToEnd(surface, dir)
+      expect(surface.scrollLeft).toBeCloseTo(end, 0)
+      await release()
+      expect(instance.getState().columnOrder).toEqual([
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "a",
+      ])
+    }
+  )
+
+  it("keeps a column drawn past the end of a table narrower than its surface", async () => {
+    render(<Table enableColumnOrdering layoutMode="grid-no-grow" />)
+    await nextFrame()
+    const surface = surfaceOf()
+    const end = headOf("Charlie").getBoundingClientRect().right
+    const grip = centerOf(columnGrip("Alpha"))
+    const release = await holdAt(columnGrip("Alpha"), {
+      x: end + 200,
+      y: grip.y,
+    })
+    const dragged = headOf("Alpha")
+    expect(dragged.getBoundingClientRect().left).toBeGreaterThan(end)
+    const { x, y } = centerOf(dragged)
+    expect(document.elementFromPoint(x, y)?.closest("th")).toBe(dragged)
+    expect(surface.scrollWidth).toBe(surface.clientWidth)
+    await release()
+    expect(headerOrder()).toEqual(["Bravo", "Charlie", "Alpha"])
+  })
 
   // The grip follows the label, so a wide column is held far from its centre:
   // the pointer is over the pinned column while the header is still beside it.
