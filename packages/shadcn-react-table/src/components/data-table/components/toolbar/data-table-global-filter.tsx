@@ -40,6 +40,7 @@ import {
   readMotionTokens,
   useAnimationsActive,
 } from "../../core/motion"
+import { ownLayoutPart } from "../region"
 
 /**
  * Expandable global search (MRT order: first in the toolbar icon cluster). The
@@ -48,7 +49,7 @@ import {
  * trigger when modes are on), the input, and a clear button. Input is
  * debounced in manual (server) mode so each keystroke doesn't fire a request.
  */
-export function DataTableGlobalFilter<TData extends RowData>({
+export function DataTableGlobalFilterContent<TData extends RowData>({
   table,
   searchInputRef,
 }: {
@@ -340,3 +341,7 @@ export function DataTableGlobalFilter<TData extends RowData>({
     )
   }
 }
+
+/** The global search for your own layout. It follows the table state by itself
+ *  (see `ownLayoutPart`). */
+export const DataTableGlobalFilter = ownLayoutPart(DataTableGlobalFilterContent)

@@ -5139,7 +5139,9 @@ function People() {
 }
 ```
 
-Here the built-in toolbars are turned off and the same controls appear in your own header and footer.
+Here the built-in toolbars are turned off and the same controls appear in your own header and footer. Each part follows the table state by itself, as it does inside `<DataTable />`.
+
+`<DataTable />` still draws its own selection banner and group zone when its toolbars are off, so one that you place shows twice. Turn the built-in one off with `positionToolbarAlertBanner: "none"` for `DataTableAlertBanner` and `positionToolbarDropZone: "none"` for `DataTableDropToGroupZone`. A top toolbar (the built-in one or `DataTableToolbar`) draws the advanced filter dialog itself, so place `DataTableFilterPanel` only where there is no top toolbar.
 
 Example (`composition`):
 
@@ -5172,7 +5174,7 @@ function CompositionExample() {
 
 ## Fully headless
 
-Render the rows with your own markup and keep only the parts you want from the table — here the search box and pagination. The instance drives both; wrap the part that reads state in `table.Subscribe` so it re-renders.
+Render the rows with your own markup and keep only the parts you want from the table — here the search box and pagination. The instance drives both, and the table's parts follow its state by themselves; wrap your own markup that reads state in `table.Subscribe` so it re-renders.
 
 Example (`headless`):
 
@@ -7143,7 +7145,7 @@ function ControlledStateExample() {
 
 ## Reading state in your component
 
-`<DataTable>` subscribes to the state it shows. The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
+`<DataTable>` subscribes to the state it shows, and so does each of its parts that you place in [your own layout](/docs/guides/composition#your-own-layout). The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
 
 ```tsx
 const table = useDataTable({

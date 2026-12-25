@@ -35,7 +35,7 @@ interface RegionProps {
 /**
  * Re-renders the calling part when table state changes, except the `skip`
  * slices it never shows. For a part that is drawn outside a region: one that
- * an app places in its own layout.
+ * an app places in its own layout (see `ownLayoutPart`).
  */
 export function useRegionState(
   table: unknown,
@@ -44,6 +44,26 @@ export function useRegionState(
   useTableState(table as DataTableInstance<RowData>, (state) =>
     Object.fromEntries(Object.entries(state).filter(([key]) => !skip.has(key)))
   )
+}
+
+/**
+ * The part that an app places in its own layout: `Content` under
+ * `useRegionState`, so it follows the table state by itself, except the `skip`
+ * slices (those of the region that `DataTable` draws it in). The table's own
+ * parts draw `Content`: the region around them already follows the state.
+ */
+export function ownLayoutPart<C extends (props: never) => React.ReactNode>(
+  Content: C,
+  skip: ReadonlySet<string> = TRANSIENT_STATE
+): C {
+  const Body = Content as unknown as React.ComponentType<{ table: unknown }>
+  function Part(props: { table: unknown }) {
+    useRegionState(props.table, skip)
+    return <Body {...props} />
+  }
+  Part.displayName = (Body.displayName ?? Body.name).replace(/Content$/, "")
+  // The same props as `Content`, its type parameters included.
+  return Part as unknown as C
 }
 
 /**

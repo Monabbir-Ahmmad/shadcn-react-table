@@ -14,6 +14,7 @@ import { getColumnLabel } from "../../helpers/column-label"
 import { dt } from "../../core/internal"
 import { DndKeyContext, useDndId } from "../../core/dnd-scope"
 import { mergeProps } from "../../helpers/slot-props"
+import { ownLayoutPart } from "../region"
 
 /** The kind of thing that a group zone is, in its drag id. The drag handlers
  *  find a zone by its `data.type`, not by its id. */
@@ -24,7 +25,7 @@ export const GROUP_DROPZONE_ID = "cn-group-dropzone"
  * chips for the active grouping columns (each removable) and acting as a drop
  * target for column drags (handled by the column DnD context in `<DataTable>`).
  */
-export function DataTableDropToGroupZone<TData extends RowData>({
+export function DataTableDropToGroupZoneContent<TData extends RowData>({
   table,
   presenceRef,
   leaving = false,
@@ -101,3 +102,9 @@ export function DataTableDropToGroupZone<TData extends RowData>({
     </div>
   )
 }
+
+/** The "drop to group by" zone for your own layout. It follows the table state
+ *  by itself (see `ownLayoutPart`). */
+export const DataTableDropToGroupZone = ownLayoutPart(
+  DataTableDropToGroupZoneContent
+)

@@ -5,15 +5,15 @@ import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
 
 import type { DataTableInstance } from "../../core/types"
-import { DataTableFilterPanel } from "../menus/data-table-filter-panel"
+import { DataTableFilterPanelContent } from "../menus/data-table-filter-panel"
 import {
-  DataTableAdvancedFilterToggle,
-  DataTableDensityToggle,
-  DataTableFilterToggle,
-  DataTableFullscreenToggle,
+  DataTableAdvancedFilterToggleContent,
+  DataTableDensityToggleContent,
+  DataTableFilterToggleContent,
+  DataTableFullscreenToggleContent,
 } from "./controls"
-import { DataTableGlobalFilter } from "./data-table-global-filter"
-import { DataTableViewOptions } from "./data-table-view-options"
+import { DataTableGlobalFilterContent } from "./data-table-global-filter"
+import { DataTableViewOptionsContent } from "./data-table-view-options"
 import { dt } from "../../core/internal"
 import {
   isEditingOrCreating,
@@ -23,7 +23,7 @@ import {
 import { hasFilterableColumn } from "../../helpers/grid-rows"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { useLayoutGlide } from "../../hooks/use-layout-glide"
-import { useRegionState } from "../region"
+import { ownLayoutPart } from "../region"
 
 /**
  * Glides the toolbar's two item groups. Renders nothing; it sits before the
@@ -131,7 +131,7 @@ export function DataTableToolbarContent<TData extends RowData>({
           className="relative flex min-h-9 flex-1 flex-wrap items-center gap-2"
         >
           {showGlobalFilter && positionGlobalFilter === "left" && (
-            <DataTableGlobalFilter
+            <DataTableGlobalFilterContent
               table={table}
               searchInputRef={searchInputRef}
             />
@@ -153,39 +153,38 @@ export function DataTableToolbarContent<TData extends RowData>({
             ) : (
               <>
                 {showGlobalFilter && positionGlobalFilter === "right" && (
-                  <DataTableGlobalFilter
+                  <DataTableGlobalFilterContent
                     table={table}
                     searchInputRef={searchInputRef}
                   />
                 )}
-                {showFilterToggle && <DataTableFilterToggle table={table} />}
-                {enableAdvancedFilter && (
-                  <DataTableAdvancedFilterToggle table={table} />
+                {showFilterToggle && (
+                  <DataTableFilterToggleContent table={table} />
                 )}
-                {enableColumnActions && <DataTableViewOptions table={table} />}
+                {enableAdvancedFilter && (
+                  <DataTableAdvancedFilterToggleContent table={table} />
+                )}
+                {enableColumnActions && (
+                  <DataTableViewOptionsContent table={table} />
+                )}
                 {enableDensityToggle && (
-                  <DataTableDensityToggle table={table} />
+                  <DataTableDensityToggleContent table={table} />
                 )}
                 {enableFullscreenToggle && (
-                  <DataTableFullscreenToggle table={table} />
+                  <DataTableFullscreenToggleContent table={table} />
                 )}
               </>
             )}
           </div>
         )}
       </div>
-      {enableAdvancedFilter && <DataTableFilterPanel table={table} />}
+      {enableAdvancedFilter && <DataTableFilterPanelContent table={table} />}
     </>
   )
 }
 
 /**
  * The top toolbar for your own layout. It follows the table state by itself,
- * as it does inside `DataTable` (see `useRegionState`).
+ * as it does inside `DataTable` (see `ownLayoutPart`).
  */
-export function DataTableToolbar<TData extends RowData>(
-  props: DataTableToolbarProps<TData>
-) {
-  useRegionState(props.table)
-  return <DataTableToolbarContent {...props} />
-}
+export const DataTableToolbar = ownLayoutPart(DataTableToolbarContent)

@@ -18,8 +18,8 @@ export {
   type RowDropTarget,
 } from "./core/dnd-scope"
 
-// The table's parts, for your own layouts (each takes `table`; render them
-// inside a `DataTableProvider`).
+// The table's parts, for your own layouts (each takes `table` and follows its
+// state by itself; render them inside a `DataTableProvider`).
 export { DataTableToolbar } from "./components/toolbar/data-table-toolbar"
 export { DataTableBottomToolbar } from "./components/toolbar/data-table-bottom-toolbar"
 export { DataTableGlobalFilter } from "./components/toolbar/data-table-global-filter"

@@ -8,11 +8,11 @@ import type { RowData } from "@tanstack/react-table"
 import { cn } from "@workspace/ui/lib/utils"
 
 import type { DataTableInstance } from "../../core/types"
-import { DataTablePagination } from "./data-table-pagination"
+import { DataTablePaginationContent } from "./data-table-pagination"
 import { dt } from "../../core/internal"
 import { MOTION_TIMING_CLASS } from "../../core/motion"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
-import { useRegionState } from "../region"
+import { ownLayoutPart } from "../region"
 
 interface DataTableBottomToolbarProps<TData extends RowData> {
   table: DataTableInstance<TData>
@@ -44,7 +44,7 @@ export function DataTableBottomToolbarContent<TData extends RowData>({
     enablePagination &&
     (positionPagination === "bottom" || positionPagination === "both")
   const pagination = showBottomPagination ? (
-    <DataTablePagination table={table} />
+    <DataTablePaginationContent table={table} />
   ) : null
 
   if (customActions == null && pagination == null) return null
@@ -85,11 +85,8 @@ export function DataTableBottomToolbarContent<TData extends RowData>({
 
 /**
  * The bottom toolbar for your own layout. It follows the table state by
- * itself, as it does inside `DataTable` (see `useRegionState`).
+ * itself, as it does inside `DataTable` (see `ownLayoutPart`).
  */
-export function DataTableBottomToolbar<TData extends RowData>(
-  props: DataTableBottomToolbarProps<TData>
-) {
-  useRegionState(props.table)
-  return <DataTableBottomToolbarContent {...props} />
-}
+export const DataTableBottomToolbar = ownLayoutPart(
+  DataTableBottomToolbarContent
+)

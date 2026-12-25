@@ -20,6 +20,7 @@ import { selectionCounts } from "../../helpers/row-counts"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { usePresence } from "../../hooks/use-presence"
 import { SelectAllCheckbox } from "../../injected-columns/selection-column"
+import { ownLayoutPart } from "../region"
 
 /**
  * The banner's count text while it shows (and, while it fades out, the last
@@ -77,7 +78,7 @@ function clearSelection<TData extends RowData>(
  * It slides in, and fades out with the last count it showed before it goes
  * (see `usePresence`).
  */
-export function DataTableAlertBanner<TData extends RowData>({
+export function DataTableAlertBannerContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -116,6 +117,10 @@ export function DataTableAlertBanner<TData extends RowData>({
     </div>
   )
 }
+
+/** The selection banner for your own layout. It follows the table state by
+ *  itself (see `ownLayoutPart`). */
+export const DataTableAlertBanner = ownLayoutPart(DataTableAlertBannerContent)
 
 /** The header's last header-group row: the leaf column headers (not the
  *  filter row under them). */

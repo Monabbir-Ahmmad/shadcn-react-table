@@ -13,6 +13,7 @@ import {
 import { DENSITY_ORDER } from "../../../core/constants"
 import type { DataTableInstance } from "../../../core/types"
 import { dt } from "../../../core/internal"
+import { ownLayoutPart } from "../../region"
 
 const DENSITY_LABEL_KEYS = {
   comfortable: "densityComfortable",
@@ -21,7 +22,7 @@ const DENSITY_LABEL_KEYS = {
 } as const
 
 /** Single button that cycles comfortable → compact → spacious. */
-export function DataTableDensityToggle<TData extends RowData>({
+export function DataTableDensityToggleContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -53,3 +54,9 @@ export function DataTableDensityToggle<TData extends RowData>({
     </Tooltip>
   )
 }
+
+/** The density toggle for your own layout. It follows the table state by
+ *  itself (see `ownLayoutPart`). */
+export const DataTableDensityToggle = ownLayoutPart(
+  DataTableDensityToggleContent
+)

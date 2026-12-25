@@ -34,7 +34,7 @@ import {
   getWidthStyle,
 } from "../../utils/column-styles"
 import { DataTableHeadCell } from "../body/dnd"
-import { DataTableColumnFilter } from "./data-table-column-filter"
+import { DataTableColumnFilterContent } from "./data-table-column-filter"
 import { DataTableColumnHeader } from "./data-table-column-header"
 import { getHeaderRows } from "../../helpers/column-pinning"
 import { isFilterRowVisible } from "../../helpers/grid-rows"
@@ -139,7 +139,7 @@ export function DataTableHeader<TData extends RowData>({
         )
       )}
     >
-      <DataTableColumnFilter header={header} table={table} />
+      <DataTableColumnFilterContent header={header} table={table} />
     </TableHead>
   )
 

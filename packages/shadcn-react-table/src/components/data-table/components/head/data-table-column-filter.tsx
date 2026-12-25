@@ -3,7 +3,8 @@
 
 import type { RowData } from "@tanstack/react-table"
 
-import { DataTableFilterModeMenu } from "../menus/data-table-filter-mode-menu"
+import { DataTableFilterModeMenuContent } from "../menus/data-table-filter-mode-menu"
+import { EDITING_STATE, ownLayoutPart } from "../region"
 import {
   AutocompleteFilterField,
   CheckboxFilterField,
@@ -40,7 +41,7 @@ interface DataTableColumnFilterProps<TData extends RowData, TValue> {
  * `meta.renderColumnFilter` is an escape hatch for fully custom UI. Returns an
  * empty placeholder for non-filterable columns so the grid stays aligned.
  */
-export function DataTableColumnFilter<TData extends RowData, TValue>({
+export function DataTableColumnFilterContent<TData extends RowData, TValue>({
   header,
   table,
 }: DataTableColumnFilterProps<TData, TValue>) {
@@ -60,7 +61,7 @@ export function DataTableColumnFilter<TData extends RowData, TValue>({
   return (
     <div className="flex items-center gap-0.5">
       {MENU_BESIDE_VARIANTS.has(variant) && (
-        <DataTableFilterModeMenu column={column} table={table} />
+        <DataTableFilterModeMenuContent column={column} table={table} />
       )}
       <div className="min-w-0 flex-1">
         <FilterField column={column} table={table} />
@@ -68,6 +69,13 @@ export function DataTableColumnFilter<TData extends RowData, TValue>({
     </div>
   )
 }
+
+/** A column's filter field for your own layout. It follows the table state by
+ *  itself, as the header does (see `ownLayoutPart`). */
+export const DataTableColumnFilter = ownLayoutPart(
+  DataTableColumnFilterContent,
+  EDITING_STATE
+)
 
 function FilterField<TData extends RowData, TValue>({
   column,

@@ -19,6 +19,7 @@ import {
 
 import type { DataTableFilterOption, DataTableInstance } from "../../core/types"
 import { dt } from "../../core/internal"
+import { ownLayoutPart } from "../region"
 
 interface DataTableFacetFilterProps<TData extends RowData> {
   table: DataTableInstance<TData>
@@ -58,7 +59,7 @@ function readValue(filters: ColumnFiltersState, id: string): unknown {
  * examples, for filters kept on the toolbar rather than in the header filter row. Writes through
  * `table.setColumnFilters`, so a controlled table (URL-synced state) sees every change.
  */
-export function DataTableFacetFilter<TData extends RowData>({
+export function DataTableFacetFilterContent<TData extends RowData>({
   table,
   columnId,
   title,
@@ -176,11 +177,15 @@ export function DataTableFacetFilter<TData extends RowData>({
   )
 }
 
+/** The toolbar filter for your own layout or a toolbar's custom actions. It
+ *  follows the table state by itself (see `ownLayoutPart`). */
+export const DataTableFacetFilter = ownLayoutPart(DataTableFacetFilterContent)
+
 /**
  * Clears every column filter. Renders nothing while none is set, so it can sit at the end of the
  * toolbar filters for good.
  */
-export function DataTableResetFilters<TData extends RowData>({
+export function DataTableResetFiltersContent<TData extends RowData>({
   table,
   active,
   onReset,
@@ -208,3 +213,7 @@ export function DataTableResetFilters<TData extends RowData>({
     </Button>
   )
 }
+
+/** The reset button for your own layout or a toolbar's custom actions. It
+ *  follows the table state by itself (see `ownLayoutPart`). */
+export const DataTableResetFilters = ownLayoutPart(DataTableResetFiltersContent)

@@ -30,7 +30,7 @@ import {
   MANUAL_FILTER_DELAY,
   useFilterDraft,
 } from "../../../hooks/use-filter-draft"
-import { DataTableFilterModeMenu } from "../../menus/data-table-filter-mode-menu"
+import { DataTableFilterModeMenuContent } from "../../menus/data-table-filter-mode-menu"
 
 export interface FilterFieldProps<TData extends RowData, TValue> {
   column: DataTableColumn<TData, TValue>
@@ -163,7 +163,7 @@ export function FilterInputGroup<TData extends RowData, TValue>({
   return (
     <InputGroup ref={groupRef} className={className}>
       {modeMenu && (
-        <DataTableFilterModeMenu column={column} table={table} addon />
+        <DataTableFilterModeMenuContent column={column} table={table} addon />
       )}
       {children}
       {onClear && (

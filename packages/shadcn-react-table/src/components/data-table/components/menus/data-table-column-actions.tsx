@@ -24,6 +24,7 @@ import { getColumnLabel } from "../../helpers/column-label"
 import { getPinSide, pinColumn } from "../../helpers/column-pinning"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { EDITING_STATE, ownLayoutPart } from "../region"
 
 interface DataTableColumnActionsProps<TData extends RowData, TValue> {
   column: DataTableColumn<TData, TValue>
@@ -37,7 +38,7 @@ interface DataTableColumnActionsProps<TData extends RowData, TValue> {
  * the column supports them, so an ID column with sorting/filtering off shows
  * just the hide controls.
  */
-export function DataTableColumnActions<TData extends RowData, TValue>({
+export function DataTableColumnActionsContent<TData extends RowData, TValue>({
   column,
   table,
   className,
@@ -238,3 +239,10 @@ export function DataTableColumnActions<TData extends RowData, TValue>({
     </DropdownMenu>
   )
 }
+
+/** A column's actions menu for your own layout. It follows the table state by
+ *  itself, as the header does (see `ownLayoutPart`). */
+export const DataTableColumnActions = ownLayoutPart(
+  DataTableColumnActionsContent,
+  EDITING_STATE
+)

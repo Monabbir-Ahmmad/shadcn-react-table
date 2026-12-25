@@ -14,10 +14,11 @@ import {
 import type { DataTableInstance } from "../../../core/types"
 import { dt } from "../../../core/internal"
 import { isActiveRule } from "../../../fns/advanced-filter"
+import { ownLayoutPart } from "../../region"
 
 /** Toolbar button that opens the advanced filter panel; badges the active-rule
  *  count when any rules filter (an unfinished rule does not). */
-export function DataTableAdvancedFilterToggle<TData extends RowData>({
+export function DataTableAdvancedFilterToggleContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -55,3 +56,9 @@ export function DataTableAdvancedFilterToggle<TData extends RowData>({
     </Tooltip>
   )
 }
+
+/** The advanced filter button for your own layout. It follows the table state
+ *  by itself (see `ownLayoutPart`). */
+export const DataTableAdvancedFilterToggle = ownLayoutPart(
+  DataTableAdvancedFilterToggleContent
+)

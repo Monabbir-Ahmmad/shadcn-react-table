@@ -31,6 +31,7 @@ import { getEffectiveMode } from "../../helpers/effective-filter-mode"
 import { isModeFilterFn } from "../../hooks/use-column-filter-modes"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { EDITING_STATE, ownLayoutPart } from "../region"
 
 /**
  * The `Filter` adornment that opens a mode menu (contains/equals/…; numeric and
@@ -41,7 +42,7 @@ import { dt } from "../../core/internal"
  * addon of the filter's `InputGroup` (text-like filters), else as a standalone
  * button beside the field.
  */
-export function DataTableFilterModeMenu<TData extends RowData, TValue>({
+export function DataTableFilterModeMenuContent<TData extends RowData, TValue>({
   column,
   table,
   addon = false,
@@ -151,3 +152,10 @@ export function DataTableFilterModeMenu<TData extends RowData, TValue>({
     menu
   )
 }
+
+/** A column's filter-mode menu for your own layout. It follows the table state
+ *  by itself, as the header does (see `ownLayoutPart`). */
+export const DataTableFilterModeMenu = ownLayoutPart(
+  DataTableFilterModeMenuContent,
+  EDITING_STATE
+)

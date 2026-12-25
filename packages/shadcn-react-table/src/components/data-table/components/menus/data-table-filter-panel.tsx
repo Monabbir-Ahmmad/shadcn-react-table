@@ -37,6 +37,7 @@ import { getColumnLabel } from "../../helpers/column-label"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
 import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
+import { ownLayoutPart } from "../region"
 
 // Stands in for the All/Any picker when splitting the localized sentence.
 const LOGIC_SLOT = "\u0000"
@@ -77,7 +78,7 @@ type Localization<TData extends RowData> =
  * cancelling discards them. The body is mounted only while open, so the draft
  * is freshly seeded from the active filter each time the dialog opens.
  */
-export function DataTableFilterPanel<TData extends RowData>({
+export function DataTableFilterPanelContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -88,12 +89,16 @@ export function DataTableFilterPanel<TData extends RowData>({
       open={showAdvancedFilterPanel}
       onOpenChange={setShowAdvancedFilterPanel}
     >
-      {showAdvancedFilterPanel && <FilterPanelContent table={table} />}
+      {showAdvancedFilterPanel && <FilterPanelBody table={table} />}
     </Dialog>
   )
 }
 
-function FilterPanelContent<TData extends RowData>({
+/** The advanced filter dialog for your own layout. It follows the table state
+ *  by itself (see `ownLayoutPart`). */
+export const DataTableFilterPanel = ownLayoutPart(DataTableFilterPanelContent)
+
+function FilterPanelBody<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>

@@ -114,7 +114,7 @@ function ControlledStateExample() {
 
 ## Reading state in your component
 
-`<DataTable>` subscribes to the state it shows. The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
+`<DataTable>` subscribes to the state it shows, and so does each of its parts that you place in [your own layout](/docs/guides/composition#your-own-layout). The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
 
 ```tsx
 const table = useDataTable({

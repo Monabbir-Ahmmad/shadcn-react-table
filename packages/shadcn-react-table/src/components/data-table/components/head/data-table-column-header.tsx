@@ -29,8 +29,8 @@ import {
   shouldShowColumnFilterButton,
 } from "../../helpers/header-controls"
 import { ColumnDragHandle } from "../body/dnd"
-import { DataTableColumnActions } from "../menus/data-table-column-actions"
-import { DataTableColumnFilter } from "./data-table-column-filter"
+import { DataTableColumnActionsContent } from "../menus/data-table-column-actions"
+import { DataTableColumnFilterContent } from "./data-table-column-filter"
 import type { DataTableHeader } from "../../core/table-types"
 import { dt } from "../../core/internal"
 import { getFirstDataColumnId } from "../../helpers/first-data-column"
@@ -94,7 +94,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
         <span className="text-sm font-medium">
           {localization.filterByColumn(getColumnLabel(column))}
         </span>
-        <DataTableColumnFilter header={header} table={table} />
+        <DataTableColumnFilterContent header={header} table={table} />
       </PopoverContent>
     </Popover>
   ) : null
@@ -196,7 +196,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
 
       {dragHandle}
       {showActions && (
-        <DataTableColumnActions
+        <DataTableColumnActionsContent
           column={column}
           table={table}
           className="-my-1"

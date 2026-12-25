@@ -25,6 +25,7 @@ import { dt } from "../../core/internal"
 import { MOTION_TIMING_CLASS } from "../../core/motion"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
+import { ownLayoutPart } from "../region"
 
 interface DataTablePaginationProps<TData extends RowData> {
   table: DataTableInstance<TData>
@@ -63,7 +64,7 @@ function withPageSize(options: number[], pageSize: number) {
  * total" range label + first/prev/next/last icon buttons. Works in client and
  * manual/server pagination (counts come from the table instance).
  */
-export function DataTablePagination<TData extends RowData>({
+export function DataTablePaginationContent<TData extends RowData>({
   table,
 }: DataTablePaginationProps<TData>) {
   const { localization, icons, paginationDisplayMode, pageSizeOptions } =
@@ -217,6 +218,10 @@ export function DataTablePagination<TData extends RowData>({
     </div>
   )
 }
+
+/** The pagination for your own layout. It follows the table state by itself
+ *  (see `ownLayoutPart`). */
+export const DataTablePagination = ownLayoutPart(DataTablePaginationContent)
 
 /**
  * Windowed page list for "pages" mode: always shows the first and last page and

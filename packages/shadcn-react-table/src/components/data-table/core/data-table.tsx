@@ -31,12 +31,12 @@ import {
 import { DataTableEditModal } from "../components/editing/data-table-edit-modal"
 import { DataTableHeader } from "../components/head/data-table-header"
 import {
-  DataTableAlertBanner,
+  DataTableAlertBannerContent,
   DataTableHeadOverlayBanner,
 } from "../components/toolbar/data-table-alert-banner"
 import { DataTableBottomToolbarContent } from "../components/toolbar/data-table-bottom-toolbar"
-import { DataTableDropToGroupZone } from "../components/toolbar/data-table-grouping"
-import { DataTablePagination } from "../components/toolbar/data-table-pagination"
+import { DataTableDropToGroupZoneContent } from "../components/toolbar/data-table-grouping"
+import { DataTablePaginationContent } from "../components/toolbar/data-table-pagination"
 import { DataTableToolbarContent } from "../components/toolbar/data-table-toolbar"
 import { EDITING_STATE, region } from "../components/region"
 import {
@@ -89,11 +89,11 @@ function CustomTopToolbar<TData extends RowData>({
 // draft, so it is not one of them.
 const ToolbarRegion = region(DataTableToolbarContent)
 const CustomTopToolbarRegion = region(CustomTopToolbar)
-const AlertBannerRegion = region(DataTableAlertBanner)
+const AlertBannerRegion = region(DataTableAlertBannerContent)
 const HeadOverlayBannerRegion = region(DataTableHeadOverlayBanner)
-const PaginationRegion = region(DataTablePagination)
+const PaginationRegion = region(DataTablePaginationContent)
 const BottomToolbarRegion = region(DataTableBottomToolbarContent)
-const DropToGroupZoneRegion = region(DataTableDropToGroupZone)
+const DropToGroupZoneRegion = region(DataTableDropToGroupZoneContent)
 const HeaderRegion = region(DataTableHeader, EDITING_STATE)
 const FooterRegion = region(DataTableFooter)
 
