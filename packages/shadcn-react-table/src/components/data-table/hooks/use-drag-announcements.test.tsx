@@ -1,7 +1,13 @@
 import type { Announcements } from "@dnd-kit/core"
 import { renderHook } from "@testing-library/react"
+import * as React from "react"
 import { describe, expect, it } from "vitest"
 
+import {
+  DataTableDndProvider,
+  useDndScope,
+  type DndScopeEntry,
+} from "../core/dnd-scope"
 import { defaultLocalization } from "../core/localization"
 import type { DataTableColumnDef } from "../core/table-types"
 import type { UseDataTableOptions } from "../core/types"
@@ -23,7 +29,8 @@ const b: Person = { id: "b", name: "Bob", age: 2 }
 
 function setup(
   data: Person[],
-  options: Partial<UseDataTableOptions<Person>> = {}
+  options: Partial<UseDataTableOptions<Person>> = {},
+  wrapper?: React.ComponentType<{ children: React.ReactNode }>
 ) {
   return renderHook(
     ({ data }: { data: Person[] }) => {
@@ -35,8 +42,46 @@ function setup(
       })
       return useDragAnnouncements(table)
     },
-    { initialProps: { data } }
+    { initialProps: { data }, wrapper }
   )
+}
+
+/** Puts the table in a provider next to another one, which has no rows and
+ *  no name. Its drop target is `otherTable`. */
+const withOtherTable = (options: Partial<UseDataTableOptions<Person>> = {}) =>
+  function Tables({ children }: { children: React.ReactNode }) {
+    return (
+      <DataTableDndProvider>
+        <OtherTable options={options} />
+        {children}
+      </DataTableDndProvider>
+    )
+  }
+
+function OtherTable({
+  options,
+}: {
+  options: Partial<UseDataTableOptions<Person>>
+}) {
+  const table = useDataTable<Person>({
+    columns,
+    data: [],
+    getRowId: (row) => row.id,
+    ...options,
+  })
+  const scope = useDndScope()
+  // The provider reads the instructions of its first table; the announcements
+  // only read `table`.
+  const { screenReaderInstructions } = useDragAnnouncements(table)
+  React.useEffect(
+    () =>
+      scope?.register("t2", {
+        table,
+        screenReaderInstructions,
+      } as unknown as DndScopeEntry),
+    [scope, table, screenReaderInstructions]
+  )
+  return null
 }
 
 const item = (id: string, type?: string, data?: object) => ({
@@ -53,6 +98,8 @@ const args = (
   ({ active, over: over ?? null }) as unknown as Parameters<
     NonNullable<Announcements["onDragOver"]>
   >[0]
+
+const otherTable = item("t2::table", "table", { tableKey: "t2" })
 
 describe("useDragAnnouncements", () => {
   it("names columns by their header label", () => {
@@ -147,7 +194,7 @@ describe("useDragAnnouncements", () => {
   ])(
     "announces a cancel for a row dropped on $name",
     ({ options, over, overText }) => {
-      const { result } = setup([a, b], options)
+      const { result } = setup([a, b], options, withOtherTable())
       const { announcements: ann } = result.current
       const first = defaultLocalization.dragRowLabel(1)
       const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
@@ -163,11 +210,122 @@ describe("useDragAnnouncements", () => {
         )
       ).toBe(defaultLocalization.dragEnd(first, first))
       // A drop on another table is that table's business: it is no cancelled
-      // drag, and a table that has no name is not called by its drag id.
-      const other = item("t2::table", "table", { tableKey: "t2" })
-      expect(ann.onDragEnd!(args(dragged, other))).toBeUndefined()
+      // drag, and is still announced as a drop. A table that has no name is
+      // called by its column headings, not by its drag id.
+      expect(ann.onDragEnd!(args(dragged, otherTable))).toBe(
+        defaultLocalization.dragEnd(first, "Name, Age")
+      )
     }
   )
+
+  it.each<{
+    name: string
+    options: Partial<UseDataTableOptions<Person>>
+    headings: string
+  }>([
+    { name: "its column headings", options: {}, headings: "Name, Age" },
+    {
+      name: "the headings of the columns it shows",
+      options: { initialState: { columnVisibility: { name: false } } },
+      headings: "Age",
+    },
+    {
+      name: "the headings of its hidden columns when it shows none",
+      options: {
+        initialState: { columnVisibility: { name: false, age: false } },
+      },
+      headings: "Name, Age",
+    },
+    {
+      name: "the headings of its own columns only",
+      options: { enableRowSelection: true, enableRowNumbers: true },
+      headings: "Name, Age",
+    },
+    {
+      name: "the columns that have a label, when some have none",
+      options: {
+        columns: [
+          {
+            accessorKey: "name",
+            header: () => <b>Full name</b>,
+            meta: { label: "Full name" },
+          },
+          {
+            id: "col_3",
+            accessorFn: (r) => r.age,
+            header: () => <i>Age</i>,
+          },
+          { accessorKey: "id", header: "Id" },
+        ],
+      },
+      headings: "Full name, Id",
+    },
+    {
+      // A column with no id of its own takes its string header as its id.
+      name: "a column whose id is its header text",
+      options: {
+        columns: [
+          { accessorKey: "name", header: () => <b>Full name</b> },
+          { accessorFn: (r) => r.age, header: "Age" },
+        ],
+      },
+      headings: "Age",
+    },
+    {
+      name: "its column ids when no column has a label",
+      options: {
+        columns: [
+          { accessorKey: "name", header: () => <b>Full name</b> },
+          {
+            id: "col_3",
+            accessorFn: (r) => r.age,
+            header: () => <i>Age</i>,
+          },
+        ],
+      },
+      headings: "name, col_3",
+    },
+  ])("names another table without a name by $name", ({ options, headings }) => {
+    const { result } = setup(
+      [a, b],
+      { enableRowDragging: true },
+      withOtherTable(options)
+    )
+    const { announcements: ann } = result.current
+    const first = defaultLocalization.dragRowLabel(1)
+    const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
+    expect(ann.onDragOver!(args(dragged, otherTable))).toBe(
+      defaultLocalization.dragOver(first, headings)
+    )
+    expect(ann.onDragEnd!(args(dragged, otherTable))).toBe(
+      defaultLocalization.dragEnd(first, headings)
+    )
+  })
+
+  it("says nothing of another table that has nothing to be named by", () => {
+    const { result } = setup(
+      [a, b],
+      { enableRowDragging: true },
+      withOtherTable({ columns: [], enableRowSelection: true })
+    )
+    const { announcements: ann } = result.current
+    const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
+    expect(ann.onDragOver!(args(dragged, otherTable))).toBeUndefined()
+    expect(ann.onDragEnd!(args(dragged, otherTable))).toBeUndefined()
+  })
+
+  it("names another table by its title before its column headings", () => {
+    const { result } = setup(
+      [a, b],
+      { enableRowDragging: true },
+      withOtherTable({ title: "Done" })
+    )
+    const first = defaultLocalization.dragRowLabel(1)
+    const dragged = item("a", "row", { rowId: "a", tableKey: "k" })
+    expect(
+      result.current.announcements.onDragEnd!(args(dragged, otherTable))
+    ).toBe(defaultLocalization.dragEnd(first, "Done"))
+  })
 
   it("announces a drop as made when the drop itself changes what canDropRow answers", () => {
     // dnd-kit builds the end text after the drop handler has run.

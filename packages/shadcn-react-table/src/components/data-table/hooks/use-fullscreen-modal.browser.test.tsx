@@ -21,6 +21,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "@workspace/ui/components/popover"
+import { Sheet, SheetContent, SheetTitle } from "@workspace/ui/components/sheet"
 
 import { nextFrame } from "../../../../test/browser/pointer"
 import { DataTable } from "../core/data-table"
@@ -94,6 +101,45 @@ async function press(keys: string) {
   await settle()
 }
 
+const tooltips = () =>
+  Array.from(document.querySelectorAll('[role="tooltip"]'), (el) =>
+    el.textContent?.trim()
+  )
+
+let inner!: DataTableInstance<Row>
+const keepInner = (instance: DataTableInstance<Row>) => {
+  inner = instance
+}
+
+function Inner() {
+  const instance = useDataTable<Row>({
+    data,
+    columns: [{ accessorKey: "city", header: "Inner city" }],
+    getRowId: (row) => row.id,
+  })
+  keepInner(instance)
+  return <DataTable table={instance} />
+}
+const renderInner = () => <Inner />
+
+const innerPaper = () =>
+  document.querySelectorAll<HTMLElement>('[data-slot="data-table"]')[1]!
+const areFullscreen = () => ({
+  inner: inner.getState().isFullscreen,
+  outer: isFullscreen(),
+})
+
+/** Two tables in full screen: the inner one is in a detail panel of the
+ *  outer one, and opened last. */
+async function openTwo() {
+  await openFromPage({
+    renderDetailPanel: renderInner,
+    initialState: { expanded: { "1": true } },
+  })
+  act(() => inner.setIsFullscreen(true))
+  await settle()
+}
+
 describe("full screen: Tab", () => {
   it.each([
     ["row actions", { enableEditing: true, editDisplayMode: "row" }],
@@ -128,6 +174,16 @@ describe("full screen: Tab", () => {
     await userEvent.keyboard("{Tab}")
     expect(paper().contains(active())).toBe(true)
     expect(active()).not.toBe(edit)
+  })
+
+  it("goes into the inner of two tables, with the focus on the page", async () => {
+    await openTwo()
+    active().blur()
+    expect(active()).toBe(document.body)
+    await press("{Tab}")
+    expect(innerPaper().contains(active())).toBe(true)
+    // On its first Tab stop, as in one table.
+    expect(active()).not.toBe(innerPaper())
   })
 })
 
@@ -250,28 +306,108 @@ describe("full screen: Escape", () => {
   })
 
   it("leaves the inner of two tables in full screen, then the outer", async () => {
-    let inner!: DataTableInstance<Row>
-    const keepInner = (instance: DataTableInstance<Row>) => {
-      inner = instance
-    }
-    function Inner() {
-      const instance = useDataTable<Row>({
-        data,
-        columns: [{ accessorKey: "city", header: "Inner city" }],
-        getRowId: (row) => row.id,
-      })
-      keepInner(instance)
-      return <DataTable table={instance} />
-    }
-    const renderDetailPanel = () => <Inner />
-    await openFromPage({
-      renderDetailPanel,
-      initialState: { expanded: { "1": true } },
-    })
-    act(() => inner.setIsFullscreen(true))
-    await settle()
+    await openTwo()
     await press("{Escape}")
     expect(inner.getState().isFullscreen).toBe(false)
+    expect(isFullscreen()).toBe(true)
+  })
+
+  it("leaves the inner of two tables first, with the focus on the page", async () => {
+    await openTwo()
+    active().blur()
+    expect(active()).toBe(document.body)
+    await press("{Escape}")
+    expect(areFullscreen()).toEqual({ inner: false, outer: true })
+    await press("{Escape}")
+    expect(areFullscreen()).toEqual({ inner: false, outer: false })
+  })
+
+  it("answers the keys of the page again once the inner table has left", async () => {
+    await openTwo()
+    await press("{Escape}")
+    expect(areFullscreen()).toEqual({ inner: false, outer: true })
+    active().blur()
+    expect(active()).toBe(document.body)
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
+  })
+
+  it("leaves the inner of two tables only, while a tooltip shows", async () => {
+    await openTwo()
+    const toggle = Array.from(innerPaper().querySelectorAll("button")).find(
+      (el) => el.getAttribute("aria-label") === "Exit full screen"
+    )!
+    toggle.focus()
+    await expect.poll(tooltips).toEqual(["Exit full screen"])
+    await press("{Escape}")
+    expect(areFullscreen()).toEqual({ inner: false, outer: true })
+  })
+
+  it("closes a popup that left the focus on its button", async () => {
+    await openFromPage({
+      renderTopToolbarCustomActions: () => (
+        <Popover>
+          <PopoverTrigger>About</PopoverTrigger>
+          <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
+            About these rows
+          </PopoverContent>
+        </Popover>
+      ),
+    })
+    button("About").focus()
+    await press("{Enter}")
+    expect(screen.queryByText("About these rows")).not.toBeNull()
+    expect(active()).toBe(button("About"))
+    await press("{Escape}")
+    await expect.poll(() => screen.queryByText("About these rows")).toBeNull()
+    expect(isFullscreen()).toBe(true)
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
+  })
+
+  it("closes a popup whose button does not say that it is open", async () => {
+    function Hint() {
+      const [open, setOpen] = React.useState(false)
+      return (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverAnchor asChild>
+            <button type="button" onClick={() => setOpen(true)}>
+              Hint
+            </button>
+          </PopoverAnchor>
+          <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
+            Hint body
+          </PopoverContent>
+        </Popover>
+      )
+    }
+    await openFromPage({ renderTopToolbarCustomActions: () => <Hint /> })
+    button("Hint").focus()
+    await press("{Enter}")
+    expect(active()).toBe(button("Hint"))
+    await press("{Escape}")
+    await expect.poll(() => screen.queryByText("Hint body")).toBeNull()
+    expect(isFullscreen()).toBe(true)
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
+  })
+
+  it("closes a popup of the page, with the focus on the page", async () => {
+    render(
+      <>
+        <Popover defaultOpen>
+          <PopoverTrigger>Inbox</PopoverTrigger>
+          <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
+            Nothing new
+          </PopoverContent>
+        </Popover>
+        <Table initialState={{ isFullscreen: true }} />
+      </>
+    )
+    await settle()
+    expect(active()).toBe(document.body)
+    await press("{Escape}")
+    await expect.poll(() => screen.queryByText("Nothing new")).toBeNull()
     expect(isFullscreen()).toBe(true)
   })
 })
@@ -414,8 +550,117 @@ describe("full screen: a modal over the table", () => {
     act(() => table.setIsFullscreen(true))
     await settle()
     cellOf("name-1").focus()
+    // The dialog put the focus on a button of the toolbar when it opened: the
+    // tooltip of that one takes a moment to go.
+    await expect.poll(tooltips).toEqual([])
     await press("{Escape}")
     expect(isFullscreen()).toBe(false)
+  })
+})
+
+describe.each([
+  ["dialog", Dialog, DialogContent, DialogTitle],
+  ["sheet", Sheet, SheetContent, SheetTitle],
+] as const)("full screen: a table in a %s", (_, Layer, Content, Title) => {
+  /** What the dialog was told to do: `false` is to close. */
+  let changes: boolean[] = []
+  const onOpenChange = (open: boolean) => {
+    changes.push(open)
+  }
+
+  /** The app's dialog around the table. `keepsOpen`: Escape does not close
+   *  it. */
+  function Around({
+    keepsOpen = false,
+    children,
+  }: {
+    keepsOpen?: boolean
+    children: React.ReactNode
+  }) {
+    const [open, setOpen] = React.useState(true)
+    return (
+      <Layer
+        open={open}
+        onOpenChange={(next) => {
+          onOpenChange(next)
+          setOpen(next)
+        }}
+      >
+        <Content
+          onEscapeKeyDown={
+            keepsOpen ? (event) => event.preventDefault() : undefined
+          }
+        >
+          <Title>People</Title>
+          {children}
+        </Content>
+      </Layer>
+    )
+  }
+
+  /** The table's state is kept above the dialog: it is still there when the
+   *  dialog has closed. */
+  function StateAbove() {
+    const instance = useDataTable<Row>({
+      data,
+      columns: [{ accessorKey: "name", header: "Name" }],
+      getRowId: (row) => row.id,
+    })
+    keep(instance)
+    return (
+      <Around>
+        <DataTable table={instance} />
+      </Around>
+    )
+  }
+
+  const pages = {
+    "a dialog that closes on Escape": (
+      <Around>
+        <Table />
+      </Around>
+    ),
+    "a dialog that stays open on Escape": (
+      <Around keepsOpen>
+        <Table />
+      </Around>
+    ),
+    "a dialog that the table's state outlives": <StateAbove />,
+  }
+  type PageName = keyof typeof pages
+  const names = Object.keys(pages) as PageName[]
+
+  /** Full screen in the dialog, with the focus on a cell or, for a tooltip, on
+   *  a button of the toolbar. */
+  async function openIn(name: PageName, { tooltip }: { tooltip: boolean }) {
+    changes = []
+    render(pages[name])
+    await settle()
+    act(() => table.setIsFullscreen(true))
+    await settle()
+    if (tooltip) button("Exit full screen").focus()
+    else cellOf("name-1").focus()
+    // Not the tooltip of the button that the dialog put the focus on.
+    await expect.poll(tooltips).toEqual(tooltip ? ["Exit full screen"] : [])
+  }
+
+  it.each(names)("leaves on Escape (%s)", async (name) => {
+    await openIn(name, { tooltip: false })
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
+    // The dialog does with the key as it does without the table.
+    expect(changes).toEqual(
+      name === "a dialog that stays open on Escape" ? [] : [false]
+    )
+  })
+
+  it.each(names)("leaves while a tooltip shows (%s)", async (name) => {
+    await openIn(name, { tooltip: true })
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
+    // The tooltip is what closes on the key, not the dialog.
+    expect(changes).toEqual([])
+    expect(screen.queryByText("People")).not.toBeNull()
   })
 })
 

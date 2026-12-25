@@ -17,6 +17,7 @@ import {
   FOOTER_CELL_CLASS,
 } from "../../core/constants"
 import type { DataTableInstance } from "../../core/types"
+import { getHeaderRows } from "../../helpers/column-pinning"
 import { getDataRowCount, getHeaderRowCount } from "../../helpers/grid-rows"
 import type {
   VirtualHeaderLayout,
@@ -27,8 +28,8 @@ import {
   getColumnPinningClass,
   getColumnPinningStyle,
   getHeaderPinColumns,
+  getHeaderWidthStyle,
   getStickySectionClass,
-  getWidthStyle,
 } from "../../utils/column-styles"
 import type { DataTableHeader } from "../../core/table-types"
 import { dt } from "../../core/internal"
@@ -69,6 +70,9 @@ export function DataTableFooter<TData extends RowData>({
     refs,
   } = dt(table)
   const padding = CELL_PADDING_Y
+  // The cells of each row, as the header draws them: a group's footer ends at
+  // the pinned edge.
+  const footerRows = getHeaderRows(table).reverse()
 
   return (
     <TableFooter
@@ -101,11 +105,11 @@ export function DataTableFooter<TData extends RowData>({
         >
           {enableColumnVirtualization
             ? withHeaderSpacers(
-                footerGroup.headers,
+                footerRows[index]!,
                 renderFooterCell,
                 `footer-${footerGroup.id}`
               )
-            : footerGroup.headers.map((header) => renderFooterCell(header))}
+            : footerRows[index]!.map((header) => renderFooterCell(header))}
         </TableRow>
       ))}
     </TableFooter>
@@ -125,7 +129,7 @@ export function DataTableFooter<TData extends RowData>({
             colSpan: layout?.colSpan ?? header.colSpan,
             "data-column-id": header.column.id,
             style: {
-              ...(layout?.widthStyle ?? getWidthStyle(header.column, table)),
+              ...(layout?.widthStyle ?? getHeaderWidthStyle(header, table)),
               ...pinningStyle,
               // Follows its header while the column is dragged.
               ...(dt(table).enableColumnOrdering &&

@@ -1,6 +1,10 @@
 import type { OnChangeFn, RowData } from "@tanstack/react-table"
 
-import type { DataTableColumn } from "../core/table-types"
+import type {
+  DataTableColumn,
+  DataTableCoreTable,
+  DataTableHeader,
+} from "../core/table-types"
 
 // Column pinning speaks physical left/right in our API. TanStack v9 speaks
 // logical start/end; this module is the only place that translates, so the
@@ -52,6 +56,59 @@ export function isPinnedEdgeColumn<TData extends RowData, TValue>(
   return side === "left"
     ? column.getIsLastColumn("start")
     : column.getIsFirstColumn("end")
+}
+
+/** The leaf columns under a header or footer cell, in the order they are
+ *  drawn. */
+export function getHeaderLeafColumns<TData extends RowData, TValue>(
+  header: DataTableHeader<TData, TValue>
+): DataTableColumn<TData, unknown>[] {
+  return header
+    .getLeafHeaders()
+    .filter((leaf) => leaf.subHeaders.length === 0)
+    .map((leaf) => leaf.column as DataTableColumn<TData, unknown>)
+}
+
+/**
+ * The header cells of each header row as they are drawn, the top row first
+ * (the footer draws the same rows from the last one). They are the table's
+ * own headers, but for one that would cross the edge of the pinned columns.
+ * TanStack orders the columns left | unpinned | right and gives neighbours
+ * with the same parent one header, so the header of a group whose pinned
+ * column sits right next to an unpinned one covers both: it could only stick
+ * over a column that scrolls, or scroll away from the pinned one. That header
+ * is replaced by the ones TanStack builds for each side on its own, which end
+ * at the pinned edge: one cell sticks with the pinned columns of the group,
+ * the other scrolls with the rest.
+ */
+export function getHeaderRows<TData extends RowData>(
+  table: DataTableCoreTable<TData>
+): DataTableHeader<TData, unknown>[][] {
+  // The header groups of each side, built only when a header needs them.
+  let sides: ReturnType<typeof table.getHeaderGroups>[] | undefined
+  return table.getHeaderGroups().map(({ headers }, depth) =>
+    headers.flatMap((header) => {
+      // Only a header over several columns can cross the edge. The columns of
+      // a side are drawn together, so it does when its ends differ.
+      if (header.colSpan < 2) return [header]
+      const leaves = getHeaderLeafColumns(header)
+      if (getPinSide(leaves[0]!) === getPinSide(leaves.at(-1)!)) return [header]
+      sides ??= [
+        table.getStartHeaderGroups(),
+        table.getCenterHeaderGroups(),
+        table.getEndHeaderGroups(),
+      ]
+      // A side's header of the same column that starts under this one.
+      const ids = new Set(leaves.map((leaf) => leaf.id))
+      return sides.flatMap((side) =>
+        (side[depth]?.headers ?? []).filter(
+          (part) =>
+            part.column === header.column &&
+            ids.has(part.getLeafHeaders()[0]!.column.id)
+        )
+      )
+    })
+  )
 }
 
 export function toCorePinning(

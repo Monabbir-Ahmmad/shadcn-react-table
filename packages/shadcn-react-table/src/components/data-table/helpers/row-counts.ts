@@ -72,6 +72,25 @@ export function pageRange<TData extends RowData>(
   }
 }
 
+/** What going through the selection once finds, and what it was found with.
+ *  It holds for as long as those stay the same objects, as they do until the
+ *  selection, the data, the filters or the columns change. */
+interface SelectionWalk {
+  rowSelection: object
+  filtered: object
+  manualPagination: boolean
+  groupColumns: object | null
+  /** The keys that are selected, whether they are rows of the table or not. */
+  keys: number
+  selected: number
+  pastFilters: boolean
+}
+
+// The banner asks on every render of the parts around the body, which is each
+// pointer move while a column is resized, so the walk is kept. Not with the
+// selection, which an app may hold for longer than the table and its rows.
+const selectionWalks = new WeakMap<object, SelectionWalk>()
+
 /**
  * The "n of total rows selected" counts. Both are data rows, never group
  * headings, which have their own checkbox and their own key in the selection.
@@ -89,33 +108,62 @@ export function selectionCounts<TData extends RowData>(
   table: DataTableInstance<TData>
 ): { selected: number; total: number } {
   const { rowSelection } = table.getState()
-  const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id])
-  if (selectedIds.length === 0) return { selected: 0, total: 0 }
-
-  const { manualPagination, rowCount } = table.options
-  const { enableGrouping, enablePagination } = dt(table)
   const all = table.getCoreRowModel()
+  // Kept with the rows, so that it is gone with them.
+  let walk = selectionWalks.get(all)
+  if (walk?.rowSelection !== rowSelection) walk = undefined
+  // Nothing is selected, which the selection alone tells: the usual case, and
+  // no row is looked at for it.
+  if (walk?.keys === 0) return { selected: 0, total: 0 }
+
+  const { rowCount } = table.options
+  const manualPagination = !!table.options.manualPagination
+  const { enableGrouping, enablePagination } = dt(table)
   const filtered = table.getFilteredRowModel()
+  // Whose group headings a key may be, where keys of rows that are not loaded
+  // count too.
+  const groupColumns =
+    manualPagination && enableGrouping ? table.getAllLeafColumns() : null
 
-  let selected = 0
-  let pastFilters = false
-  for (const row of all.flatRows) {
-    if (!rowSelection[row.id]) continue
-    selected += 1
-    if (!filtered.rowsById[row.id]) pastFilters = true
-  }
-
-  if (manualPagination) {
+  if (
+    !walk ||
+    walk.filtered !== filtered ||
+    walk.manualPagination !== manualPagination ||
+    walk.groupColumns !== groupColumns
+  ) {
     // TanStack keys a group heading by its column and value ("city:Paris").
-    const groupPrefixes = enableGrouping
-      ? table.getAllLeafColumns().map((column) => `${column.id}:`)
-      : []
-    selected += selectedIds.filter(
-      (id) =>
-        !all.rowsById[id] &&
+    const groupPrefixes = groupColumns?.map((column) => `${column.id}:`) ?? []
+    let keys = 0
+    let selected = 0
+    let pastFilters = false
+    // By the keys of the selection, not by the rows: one selected row in a
+    // long table is one look-up.
+    for (const id of Object.keys(rowSelection)) {
+      if (!rowSelection[id]) continue
+      keys += 1
+      if (all.rowsById[id]) {
+        selected += 1
+        if (!filtered.rowsById[id]) pastFilters = true
+      } else if (
+        manualPagination &&
         !groupPrefixes.some((prefix) => id.startsWith(prefix))
-    ).length
+      ) {
+        selected += 1
+      }
+    }
+    walk = {
+      rowSelection,
+      filtered,
+      manualPagination,
+      groupColumns,
+      keys,
+      selected,
+      pastFilters,
+    }
+    selectionWalks.set(all, walk)
   }
+  const { keys, selected, pastFilters } = walk
+  if (keys === 0) return { selected: 0, total: 0 }
 
   let total = (pastFilters ? all : filtered).flatRows.length
   if (rowCount != null) total = rowCount

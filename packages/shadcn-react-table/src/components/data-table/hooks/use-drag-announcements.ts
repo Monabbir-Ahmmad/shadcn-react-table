@@ -5,6 +5,7 @@ import type { Announcements, ScreenReaderInstructions } from "@dnd-kit/core"
 import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
 
+import { NON_DATA_COLUMN_IDS } from "../core/constants"
 import { rowPreview, useDndScope } from "../core/dnd-scope"
 import type { DataTableLocalization } from "../core/localization"
 import type { DataTableInstance } from "../core/types"
@@ -49,15 +50,39 @@ function getRowPosition(table: DataTableInstance<never>, rowId: string) {
   return (dt(table).enablePagination ? pageIndex * pageSize : 0) + index + 1
 }
 
+/** Whether a column has a label of its own, `meta.label` or a string
+ *  `header`: what `getColumnLabel` reads before the column id. The label is
+ *  not compared with the id, which can be the same text (a column without an
+ *  id or accessor key takes its string header as its id). */
+function hasOwnLabel(
+  column: ReturnType<DataTableInstance<never>["getAllLeafColumns"]>[number]
+) {
+  const { meta, header } = column.columnDef
+  return !!meta?.label || (typeof header === "string" && header.length > 0)
+}
+
 /** What the page calls a table: the accessible name of its `<table>`, or its
- *  `title`. Undefined when it has neither. */
+ *  `title`. A table with neither goes by the labels of its columns, which is
+ *  all it says about itself, so a row over it or dropped on it is still
+ *  announced. A column without a label of its own could only be read by its
+ *  id, so it is left out; when no column has a label, the ids are all there
+ *  is to read. A table with no data column has no name. */
 function getTableName(table: DataTableInstance<never>) {
   const { refs, title } = dt(table)
   const element = refs.tableContainerRef.current?.querySelector("table")
+  const headings = (columns: ReturnType<typeof table.getAllLeafColumns>) => {
+    const data = columns.filter((column) => !NON_DATA_COLUMN_IDS.has(column.id))
+    const labelled = data.filter(hasOwnLabel)
+    return (labelled.length ? labelled : data).map(getColumnLabel).join(", ")
+  }
   return (
     element?.getAttribute("aria-label") ||
     element?.caption?.textContent ||
-    (typeof title === "string" ? title : undefined)
+    (typeof title === "string" && title) ||
+    headings(table.getVisibleLeafColumns()) ||
+    // Every column is hidden.
+    headings(table.getAllLeafColumns()) ||
+    undefined
   )
 }
 
@@ -103,8 +128,7 @@ export function useDragAnnouncements<TData extends RowData>(
       }
       return String(item.id)
     }
-    // The drop target, phrased for the item being dragged. Undefined for a
-    // table without a name.
+    // The drop target, phrased for the item being dragged.
     const target = (active: Item, over: Item): string | undefined => {
       const to = dataOf(over)
       switch (to.type) {

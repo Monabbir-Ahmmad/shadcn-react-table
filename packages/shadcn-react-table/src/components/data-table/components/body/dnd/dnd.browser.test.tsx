@@ -112,8 +112,8 @@ const centerOf = (el: Element) => {
 }
 
 /** Header labels of the data columns, in rendered order. */
-const headerOrder = () =>
-  ["Alpha", "Bravo", "Charlie"]
+const headerOrder = (labels = ["Alpha", "Bravo", "Charlie"]) =>
+  labels
     .map((label) => ({
       label,
       left: screen.getByText(label).getBoundingClientRect().left,
@@ -302,6 +302,116 @@ describe("column reordering", () => {
     expect(headerOrder()).toEqual(["Bravo", "Alpha", "Charlie"])
     expect(instance.getState().columnOrder).toEqual([])
   })
+
+  // The grip follows the label, so a wide column is held far from its centre:
+  // the pointer is over the pinned column while the header is still beside it.
+  it.each<{
+    side: "left" | "right"
+    order: string[]
+    dropped: string[]
+  }>([
+    {
+      side: "left",
+      order: ["Alpha", "Bravo", "Charlie", "Delta"],
+      dropped: ["Alpha", "Delta", "Bravo", "Charlie"],
+    },
+    {
+      side: "right",
+      order: ["Delta", "Bravo", "Charlie", "Alpha"],
+      dropped: ["Bravo", "Charlie", "Delta", "Alpha"],
+    },
+  ])(
+    "drops a wide column next to a column pinned to the $side",
+    async ({ side, order, dropped }) => {
+      const byLabel: Record<string, DataTableColumnDef<Row>> = {
+        Alpha: { ...columns[0]!, size: 180 },
+        Bravo: { ...columns[1]!, size: 100 },
+        Charlie: { ...columns[2]!, size: 100 },
+        Delta: {
+          id: "d",
+          accessorFn: (row) => row.c,
+          header: "Delta",
+          size: 480,
+          meta: { align: side },
+        },
+      }
+      render(
+        <Table
+          columns={order.map((label) => byLabel[label]!)}
+          enableColumnOrdering
+          enableColumnPinning
+          initialState={{ columnPinning: { [side]: ["a"] } }}
+        />
+      )
+      await nextFrame()
+      expect(headerOrder(order)).toEqual(order)
+
+      // Drag the wide header until it is centred over the column next to the
+      // pinned one.
+      const neighbour = side === "left" ? "Bravo" : "Charlie"
+      const dx = centerOf(headOf(neighbour)).x - centerOf(headOf("Delta")).x
+      const pointer = centerOf(columnGrip("Delta")).x + dx
+      const pinned = headOf("Alpha").getBoundingClientRect()
+      expect(pointer).toBeGreaterThan(pinned.left)
+      expect(pointer).toBeLessThan(pinned.right)
+
+      await dragPointer(columnGrip("Delta"), { dx })
+      await nextFrame()
+      expect(headerOrder(order)).toEqual(dropped)
+    }
+  )
+
+  it.each<{
+    side: "left" | "right"
+    order: string[]
+    dropped: string[]
+  }>([
+    {
+      side: "left",
+      order: ["Alpha", "Bravo", "Charlie", "Delta"],
+      dropped: ["Alpha", "Delta", "Bravo", "Charlie"],
+    },
+    {
+      side: "right",
+      order: ["Delta", "Bravo", "Charlie", "Alpha"],
+      dropped: ["Bravo", "Charlie", "Delta", "Alpha"],
+    },
+  ])(
+    "drops a wide column held by its far end on the column next to one pinned to the $side",
+    async ({ side, order, dropped }) => {
+      const byLabel: Record<string, DataTableColumnDef<Row>> = {
+        Alpha: { ...columns[0]!, size: 180 },
+        Bravo: { ...columns[1]!, size: 100 },
+        Charlie: { ...columns[2]!, size: 100 },
+        Delta: {
+          id: "d",
+          accessorFn: (row) => row.c,
+          header: "Delta",
+          size: 480,
+          // The label and the grip are at the end away from the pinned column.
+          meta: { align: side === "left" ? "right" : "left" },
+        },
+      }
+      render(
+        <Table
+          columns={order.map((label) => byLabel[label]!)}
+          enableColumnOrdering
+          enableColumnPinning
+          initialState={{ columnPinning: { [side]: ["a"] } }}
+        />
+      )
+      await nextFrame()
+      expect(headerOrder(order)).toEqual(order)
+
+      // Let go with the pointer in the middle of the column next to the
+      // pinned one.
+      const neighbour = side === "left" ? "Bravo" : "Charlie"
+      const dx = centerOf(headOf(neighbour)).x - centerOf(columnGrip("Delta")).x
+      await dragPointer(columnGrip("Delta"), { dx })
+      await nextFrame()
+      expect(headerOrder(order)).toEqual(dropped)
+    }
+  )
 
   it("does not move a column onto a pinned one with the keyboard", async () => {
     render(

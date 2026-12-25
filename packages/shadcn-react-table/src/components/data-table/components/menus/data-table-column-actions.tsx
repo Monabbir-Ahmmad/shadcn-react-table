@@ -84,6 +84,26 @@ export function DataTableColumnActions<TData extends RowData, TValue>({
     })
   }
 
+  // Pinning can replace the header cell this menu is in: a group with only
+  // some of its columns pinned has a cell on each side of the pinned edge,
+  // and one cell again once all or none of them are pinned. The menu's button
+  // goes with the old cell, which would drop focus to the page: focus moves
+  // to the column's menu button once the header has re-rendered.
+  const pin = (side: "left" | "right" | false) => {
+    pinColumn(column, side)
+    const head = dt(table).refs.tableHeadRef
+    requestAnimationFrame(() => {
+      const active = document.activeElement
+      if (active && active !== document.body) return
+      // (JSON quotes like a CSS string; jsdom has no `CSS.escape`.)
+      head.current
+        ?.querySelector<HTMLElement>(
+          `th[data-column-id=${JSON.stringify(column.id)}] button[aria-label=${JSON.stringify(localization.columnActions)}]`
+        )
+        ?.focus()
+    })
+  }
+
   const internalMenuItems = (
     <>
       {canSort && (
@@ -163,23 +183,20 @@ export function DataTableColumnActions<TData extends RowData, TValue>({
             <DropdownMenuSeparator />
           )}
           <DropdownMenuItem
-            onClick={() => pinColumn(column, "left")}
+            onClick={() => pin("left")}
             disabled={pinned === "left"}
           >
             <icons.pinLeft />
             {localization.pinToLeft}
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => pinColumn(column, "right")}
+            onClick={() => pin("right")}
             disabled={pinned === "right"}
           >
             <icons.pinRight />
             {localization.pinToRight}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => pinColumn(column, false)}
-            disabled={!pinned}
-          >
+          <DropdownMenuItem onClick={() => pin(false)} disabled={!pinned}>
             <icons.unpin />
             {localization.unpin}
           </DropdownMenuItem>

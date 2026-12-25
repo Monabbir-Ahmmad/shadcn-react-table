@@ -14,7 +14,10 @@ import {
   rmSync,
 } from "node:fs"
 import { join, dirname, relative } from "node:path"
+import process from "node:process"
 import { fileURLToPath } from "node:url"
+
+import { findUndeclaredPackages } from "./registry-imports.mjs"
 
 // Anchor to the repo root from this file (apps/web/scripts/), so the script
 // works regardless of the cwd `pnpm --filter` runs it in.
@@ -38,8 +41,9 @@ const OUT = join(REPO, "apps/web/public/r")
 // are not listed.
 //
 // CI also runs this script without installing the workspace, so it can only
-// use Node built-ins. verify-registry.mjs parses the shipped files and fails
-// when they import anything else than what is declared here, or less.
+// use Node built-ins. It refuses to write an item whose files import a package
+// that is not declared here (see below). verify-registry.mjs parses the
+// shipped files and fails for any other difference between the two.
 const NPM_DEPENDENCIES = Object.entries(PKG.dependencies)
   .filter(([, range]) => !range.startsWith("workspace:"))
   .map(([name, range]) => `${name}@${range}`)
@@ -153,6 +157,17 @@ const item = {
   registryDependencies: REGISTRY_DEPENDENCIES,
   files,
   cssVars,
+}
+
+// `shadcn add` would install the item and leave the import unresolved. The
+// site's build and `pnpm version-packages` run this script and not
+// verify-registry.mjs, so it stops here, before anything is written.
+const undeclared = findUndeclaredPackages(item)
+if (undeclared.length > 0) {
+  console.error(
+    `registry: imported but not in packages/shadcn-react-table/package.json dependencies: ${undeclared.join(", ")}`
+  )
+  process.exit(1)
 }
 
 // One registry item per locale file (locales/<id>.ts). Each is a single file

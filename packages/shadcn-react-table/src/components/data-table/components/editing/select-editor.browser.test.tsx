@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { userEvent } from "vitest/browser"
+import { cdp, userEvent } from "vitest/browser"
 
 import { DataTable } from "../../core/data-table"
 import type { DataTableInstance, UseDataTableOptions } from "../../core/types"
@@ -81,6 +81,35 @@ const expectLeft = async () => {
   await expect.poll(trigger).toBeNull()
   expect(table.getState().editingCell).toBeNull()
   expect(save).not.toHaveBeenCalled()
+}
+
+let release: (() => Promise<unknown>) | undefined
+afterEach(async () => {
+  await release?.()
+  release = undefined
+})
+
+/** Presses the mouse on an element and holds it until `release`. With no
+ *  release it is what the page sees of a press whose release went to a native
+ *  dialog or to another window. */
+async function pressAndHold(el: Element) {
+  // The test page is a frame, drawn smaller than its size.
+  const frame = window.frameElement!.getBoundingClientRect()
+  const scale = frame.width / window.innerWidth
+  const rect = el.getBoundingClientRect()
+  const point = {
+    x: frame.left + (rect.left + rect.width / 2) * scale,
+    y: frame.top + (rect.top + rect.height / 2) * scale,
+    button: "left",
+    clickCount: 1,
+  } as const
+  const send = (
+    type: "mouseMoved" | "mousePressed" | "mouseReleased",
+    buttons: number
+  ) => cdp().send("Input.dispatchMouseEvent", { ...point, type, buttons })
+  await send("mouseMoved", 0)
+  await send("mousePressed", 1)
+  release = () => send("mouseReleased", 0)
 }
 
 describe("select editor of a cell", () => {
@@ -259,6 +288,70 @@ describe("pressing something else while an editor is open", () => {
     expect(edited()).toEqual({ rowId: "1", columnId: "city" })
     target.dispatchEvent(new MouseEvent("mouseup", init))
     await expectLeft()
+  })
+
+  it("keeps the editor when a modifier key goes down during the press", async () => {
+    render(<Harness data={many} />)
+    await clickAt(cell("name-1"))
+    await settle()
+    await userEvent.keyboard("x")
+    await pressAndHold(cell("name-3"))
+    await settle()
+    // The Shift of a Shift click, a moment late.
+    await userEvent.keyboard("{Shift>}")
+    await settle()
+    const during = edited()
+    await release?.()
+    release = undefined
+    await userEvent.keyboard("{/Shift}")
+    await settle()
+    expect(during).toEqual({ rowId: "1", columnId: "name" })
+    expect(edited()).toEqual({ rowId: "3", columnId: "name" })
+    expect(save.mock.calls).toEqual([["name-1x"]])
+  })
+})
+
+describe("a press whose release never reaches the page", () => {
+  const cell = (name: string) => screen.getByRole("button", { name })
+  const edited = () => table.getState().editingCell
+
+  /** Opens the Name editor of the first row and types in it. */
+  async function openNameEditor() {
+    render(<Harness />)
+    await userEvent.click(cell("Mason"))
+    await settle()
+    await userEvent.keyboard("x")
+    return screen.getByDisplayValue("Masonx")
+  }
+
+  it("saves once and closes on Enter", async () => {
+    await pressAndHold(await openNameEditor())
+    await userEvent.keyboard("{Enter}")
+    await settle()
+    expect(edited()).toBeNull()
+    expect(save.mock.calls).toEqual([["Masonx"]])
+  })
+
+  it("closes without a save on Escape", async () => {
+    await pressAndHold(await openNameEditor())
+    await userEvent.keyboard("{Escape}")
+    await settle()
+    expect(edited()).toBeNull()
+    expect(save).not.toHaveBeenCalled()
+    expect(cell("Mason")).toBeTruthy()
+  })
+
+  it("closes the editor that was left once the pointer moves again", async () => {
+    await openNameEditor()
+    await pressAndHold(screen.getByRole("button", { name: "Outside" }))
+    await settle()
+    // Still the press, for all the page knows.
+    expect(edited()).toEqual({ rowId: "1", columnId: "name" })
+    // No button is down for this move.
+    await userEvent.hover(screen.getByRole("grid"))
+    await settle()
+    expect(edited()).toBeNull()
+    expect(save.mock.calls).toEqual([["Masonx"]])
   })
 })
 

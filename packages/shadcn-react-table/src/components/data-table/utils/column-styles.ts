@@ -8,6 +8,7 @@ import type {
   DataTableHeader,
 } from "../core/table-types"
 import {
+  getHeaderLeafColumns,
   getPinOffset,
   getPinSide,
   isPinnedEdgeColumn,
@@ -40,15 +41,13 @@ function layoutOf(table: unknown) {
  * The leaf columns that a header or footer cell takes its pinning from: it
  * sticks where the outermost one does, and ends at the innermost one. Read from
  * the cell's own leaves, not from its column: a group with only some of its
- * columns pinned has a cell for those and another for the rest, which scrolls.
+ * columns pinned has a cell for those and another for the rest, which scrolls
+ * (see `getHeaderRows`, which gives the cells that are drawn).
  */
 export function getHeaderPinColumns<TData extends RowData, TValue>(
   header: DataTableHeader<TData, TValue>
 ) {
-  const leaves = header
-    .getLeafHeaders()
-    .filter((leaf) => leaf.subHeaders.length === 0)
-    .map((leaf) => leaf.column as DataTableColumn<TData, unknown>)
+  const leaves = getHeaderLeafColumns(header)
   if (getPinSide(leaves[0]!) === "right") leaves.reverse()
   return { pinColumn: leaves[0]!, edgeColumn: leaves.at(-1)! }
 }
@@ -200,6 +199,28 @@ export function getWidthStyle<TData extends RowData>(
     return { width: size, minWidth: size }
   }
   return {}
+}
+
+/**
+ * Resolves the width style of a header or footer cell: its column's (see
+ * {@link getWidthStyle}), but for a column group, whose cell is as wide as the
+ * columns under it. The group column's own size is not that width (see
+ * {@link getColumnSizeVars}): as the cell's least width it would widen a
+ * narrower column under it, away from the size that the column virtualizer
+ * and the pinned offsets count on. A group split at the pinned edge has such
+ * a cell over a single column.
+ */
+export function getHeaderWidthStyle<TData extends RowData>(
+  header: DataTableHeader<TData, unknown>,
+  table: DataTableInstance<TData>
+): CSSProperties {
+  const style = getWidthStyle(header.column, table)
+  // Only a width in pixels is the column's own size: the others come from
+  // the table's variables, and the `<col>` elements set the widths then.
+  if (header.column.columns.length === 0 || typeof style.width !== "number")
+    return style
+  const size = header.getSize()
+  return { width: size, minWidth: size }
 }
 
 /** The table's total grown width, written on the surface in grid mode. */

@@ -97,6 +97,9 @@ interface RowDragProps<TData extends RowData> {
   /** Whether the dragged row, then the target row, given by id, may be
    *  dropped (`canDropRow`). When it is not set, every row may. */
   canDropOn?: (draggedRowId: string, targetRowId: string) => boolean
+  /** Whether the table's rows were sortable before this row was shown (see
+   *  {@link useRowsWereSortable}). Read when the row mounts. */
+  rowsWereSortable?: boolean
 }
 
 /** The `<tr>` of a body row, with the selected-row accent. `dnd` holds what
@@ -126,6 +129,42 @@ function renderRowElement<TData extends RowData>(
   )
 }
 
+/** Whether the rows of a table are to be sortable now. */
+function useWantsSortableRows<TData extends RowData>(
+  table: DataTableInstance<TData>
+) {
+  const tableKey = React.useContext(DndKeyContext)
+  const {
+    enableRowOrdering,
+    enableRowDragging,
+    enableEditing,
+    editDisplayMode,
+  } = table.dataTable
+  // Inside a DataTableDndProvider the rows are always drop targets: a table
+  // that drags no rows of its own still takes those of the others, and
+  // reports the row they land on.
+  const isSortable = enableRowOrdering || enableRowDragging || tableKey != null
+  // The rows of a table whose cells are all editors (`editDisplayMode:
+  // "table"`) are sortable as soon as it is one, before anything is typed.
+  return !!(isSortable || (enableEditing && editDisplayMode === "table"))
+}
+
+/**
+ * Whether the rows of a table have been sortable since its body was shown.
+ * The table remembers it, not each row: a row that is first shown while
+ * dragging is off (another page, a filter, new data, a scrolled window) then
+ * starts out sortable like the rows around it, and is not mounted again when
+ * dragging comes back. A table that never drags rows never sets it.
+ */
+export function useRowsWereSortable<TData extends RowData>(
+  table: DataTableInstance<TData>
+) {
+  const wantsSortable = useWantsSortableRows(table)
+  const [wereSortable, setWereSortable] = React.useState(wantsSortable)
+  if (wantsSortable && !wereSortable) setWereSortable(true)
+  return wereSortable
+}
+
 /**
  * Body row. It takes part in dragging only when the table drags rows: each
  * sortable row registers itself with dnd-kit and renders again at every step
@@ -138,29 +177,19 @@ export function DataTableBodyRow<TData extends RowData>({
   canDrag = true,
   dragFromRow = false,
   canDropOn,
+  rowsWereSortable = false,
   ...rowProps
 }: RowElementProps & RowDragProps<TData> & { isExpanded: boolean }) {
-  const tableKey = React.useContext(DndKeyContext)
   const table = row.table as unknown as DataTableInstance<TData>
-  const {
-    enableRowOrdering,
-    enableRowDragging,
-    enableEditing,
-    editDisplayMode,
-  } = table.dataTable
   const { editingCell, editingRowId } = getUiState(table)
-  // Inside a DataTableDndProvider the rows are always drop targets: a table
-  // that drags no rows of its own still takes those of the others, and
-  // reports the row they land on.
-  const isSortable = enableRowOrdering || enableRowDragging || tableKey != null
   // Turning dragging on mounts the row again, which would drop what is typed
-  // in an open editor. So a row waits until its edit is over, and the rows of
-  // a table whose cells are all editors (`editDisplayMode: "table"`) are
-  // sortable as soon as it is one, before anything is typed. Turning dragging
-  // off changes nothing: a row that was sortable stays so, only disabled.
-  const wantsSortable =
-    isSortable || (enableEditing && editDisplayMode === "table")
-  const [sortable, setSortable] = React.useState(wantsSortable)
+  // in an open editor. So a row waits until its edit is over. Turning dragging
+  // off changes nothing: a row that was sortable stays so, only disabled, and
+  // a row that is first shown after that starts out the same way.
+  const wantsSortable = useWantsSortableRows(table)
+  const [sortable, setSortable] = React.useState(
+    wantsSortable || rowsWereSortable
+  )
   const isEditing = editingCell?.rowId === row.id || editingRowId === row.id
   if (wantsSortable && !sortable && !isEditing) setSortable(true)
   // Where the focus was in the row before it was mounted again.

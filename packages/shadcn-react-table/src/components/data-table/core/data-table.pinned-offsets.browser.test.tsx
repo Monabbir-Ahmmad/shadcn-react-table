@@ -1,8 +1,13 @@
 import { act, cleanup, render } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { userEvent } from "vitest/browser"
 
-import { nextFrame } from "../../../../test/browser/pointer"
+import {
+  dragMouse,
+  dragPointer,
+  nextFrame,
+} from "../../../../test/browser/pointer"
 import { DataTable } from "./data-table"
 import type { DataTableColumnDef } from "./table-types"
 import type { DataTableInstance, UseDataTableOptions } from "./types"
@@ -298,6 +303,359 @@ describe("stacked pinned columns in the automatic layout", () => {
       .filter((th) => th.hasAttribute("data-pinned"))
       .map((th) => th.getAttribute("data-pinned"))
     expect(pinned).toEqual(["left", "left", "right"])
+  })
+
+  // One column of the first group is pinned to the left and one of the last
+  // group to the right, so each sits right next to the rest of its group.
+  const partlyPinnedColumns = (): DataTableColumnDef<Row>[] => {
+    const [a, b, c, ...rest] = columns
+    const [x, y, z] = rest.slice(-3)
+    const [m0, ...middle] = rest.slice(0, -3)
+    return [
+      { id: "g1", header: "G1", footer: "F1", columns: [a!, b!] },
+      // A group that scrolls under the pinned column.
+      { id: "g3", header: "G3", footer: "F3", columns: [c!, m0!] },
+      ...middle,
+      y!,
+      { id: "g2", header: "G2", footer: "F2", columns: [x!, z!] },
+    ]
+  }
+  const groupOf: Record<string, string> = {
+    a: "g1",
+    b: "g1",
+    c: "g3",
+    m0: "g3",
+    x: "g2",
+    z: "g2",
+  }
+  /** The header rows and the footer rows, each from the groups to the
+   *  columns. */
+  const groupAndLeafRows = () => [
+    [...document.querySelectorAll("thead tr")],
+    [...document.querySelectorAll("tfoot tr")].reverse(),
+  ]
+  const cellAt = (x: number, row: Element) => {
+    const { top, height } = row.getBoundingClientRect()
+    return document
+      .elementFromPoint(x, top + height / 2)
+      ?.closest<HTMLTableCellElement>("th, td")
+  }
+  const boxOf = (row: Element, id: string) =>
+    row.querySelector(`[data-column-id="${id}"]`)!.getBoundingClientRect()
+  /** The cells of a row that draw the divider of the pinned columns. */
+  const dividers = (row: Element, pseudo: "::before" | "::after") =>
+    [...row.children].filter(
+      (cell) => getComputedStyle(cell, pseudo).content !== "none"
+    )
+
+  /**
+   * Asserts that, where the table is scrolled now, the header and the footer
+   * cell above and below each column in view are those of its own group
+   * (`groups` gives the group of a column that has one), and that the pinned
+   * columns `left` and `right` have their part of the group to themselves,
+   * with the divider of the pinned columns on their edge.
+   */
+  function expectGroupsOverOwnColumns(
+    groups: Record<string, string>,
+    left: string,
+    right: string
+  ) {
+    const view = surface().getBoundingClientRect()
+    // The side of the columns pinned left, and of those pinned right, that
+    // faces the columns between them.
+    const [leftEdge, rightEdge] = isRtl()
+      ? (["left", "right"] as const)
+      : (["right", "left"] as const)
+    for (const [groupRow, leafRow] of groupAndLeafRows()) {
+      for (let x = view.left + 10; x < view.right; x += 40) {
+        const id = cellAt(x, leafRow!)?.dataset.columnId
+        if (!id) continue
+        expect(cellAt(x, groupRow!)!.dataset.columnId).toBe(groups[id] ?? id)
+      }
+      for (const id of [left, right]) {
+        const leaf = boxOf(leafRow!, id)
+        const cell = cellAt(leaf.left + leaf.width / 2, groupRow!)!
+        expect(cell.dataset.columnId).toBe(groups[id])
+        const box = cell.getBoundingClientRect()
+        expect(Math.abs(box.left - leaf.left)).toBeLessThanOrEqual(1)
+        expect(Math.abs(box.right - leaf.right)).toBeLessThanOrEqual(1)
+      }
+      for (const row of [groupRow!, leafRow!]) {
+        for (const [pseudo, id, edge] of [
+          ["::after", left, leftEdge],
+          ["::before", right, rightEdge],
+        ] as const) {
+          const cells = dividers(row, pseudo)
+          expect(cells).toHaveLength(1)
+          expect(
+            Math.abs(
+              cells[0]!.getBoundingClientRect()[edge] -
+                boxOf(leafRow!, id)[edge]
+            )
+          ).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+  }
+
+  it.each<Partial<UseDataTableOptions<Row>> & { dir?: "rtl" }>([
+    {},
+    { enableColumnResizing: true },
+    { layoutMode: "grid" },
+    { enableColumnVirtualization: true },
+    { dir: "rtl" },
+  ])("split a group at the pinned edge (%j)", async (options) => {
+    render(
+      <Table
+        {...options}
+        columns={partlyPinnedColumns()}
+        initialState={{
+          columnPinning: { left: ["a"], right: ["z"] },
+          showColumnFilters: true,
+        }}
+      />
+    )
+    await settle()
+    await expectStacked(["a"], ["z"])
+    const el = surface()
+    const reach = el.scrollWidth - el.clientWidth
+    for (const at of [0, 350, reach / 2, reach]) {
+      el.scrollLeft = isRtl() ? -at : at
+      await settle()
+      expectGroupsOverOwnColumns(groupOf, "a", "z")
+    }
+    const pinned = [...document.querySelectorAll("thead tr:first-child th")]
+      .filter((th) => th.hasAttribute("data-pinned"))
+      .map((th) => th.getAttribute("data-pinned"))
+    expect(pinned).toEqual(["left", "right"])
+  })
+
+  it("split a group at the pinned edge when only some columns are drawn", async () => {
+    const narrow = Array.from({ length: 40 }, (_, i) => ({
+      accessorKey: `n${i}`,
+      header: `n${i}`,
+      footer: `n${i} total`,
+      size: 120,
+    }))
+    const first = narrow.slice(0, 5)
+    const last = narrow.slice(-5)
+    render(
+      <Table
+        enableColumnVirtualization
+        columns={[
+          { id: "g1", header: "G1", footer: "F1", columns: first },
+          ...narrow.slice(5, -5),
+          { id: "g2", header: "G2", footer: "F2", columns: last },
+        ]}
+        initialState={{ columnPinning: { left: ["n0"], right: ["n39"] } }}
+      />
+    )
+    await settle()
+    const groups = Object.fromEntries([
+      ...first.map((column) => [column.accessorKey, "g1"]),
+      ...last.map((column) => [column.accessorKey, "g2"]),
+    ])
+    const el = surface()
+    const reach = el.scrollWidth - el.clientWidth
+    for (const at of [0, 300, reach / 2, reach - 300, reach]) {
+      el.scrollLeft = at
+      await settle()
+      // A spacer stands in for the columns that are left out.
+      expect(document.querySelector("thead td[aria-hidden]")).not.toBeNull()
+      expectGroupsOverOwnColumns(groups, "n0", "n39")
+    }
+  })
+
+  it("let a column be dragged past the next one beside its group's pinned column", async () => {
+    render(
+      <Table
+        enableColumnOrdering
+        columns={partlyPinnedColumns()}
+        initialState={{ columnPinning: { left: ["a"] } }}
+      />
+    )
+    await settle()
+    const grips = (cells: string) =>
+      document.querySelectorAll<HTMLElement>(
+        `thead ${cells} button[aria-label="Reorder column"]`
+      )
+    expect(
+      document.querySelectorAll('thead tr:first-child [data-column-id="g1"]')
+    ).toHaveLength(2)
+    // Neither part of the group has a grip: one of its columns is pinned.
+    expect(grips('tr:first-child [data-column-id="g1"]')).toHaveLength(0)
+    const head = (id: string) =>
+      document.querySelector<HTMLElement>(
+        `thead tr:last-child [data-column-id="${id}"]`
+      )!
+    await dragPointer(grips('tr:last-child [data-column-id="b"]')[0]!, {
+      dx: head("b").offsetWidth * 0.7,
+    })
+    await settle()
+    expect(table.getState().columnOrder.slice(0, 3)).toEqual(["a", "c", "b"])
+    expect(head("c").getBoundingClientRect().left).toBeLessThan(
+      head("b").getBoundingClientRect().left
+    )
+  })
+
+  it("split and join a group as its columns are pinned and unpinned", async () => {
+    const errors = vi.spyOn(console, "error")
+    render(
+      <Table
+        columns={partlyPinnedColumns()}
+        initialState={{ columnPinning: {} }}
+      />
+    )
+    await settle()
+    // The spans of a group's header cells, then of its footer cells.
+    const spans = (id: string) =>
+      [
+        ...document.querySelectorAll<HTMLTableCellElement>(
+          `thead [data-column-id="${id}"], tfoot [data-column-id="${id}"]`
+        ),
+      ].map((cell) => cell.colSpan)
+    const header = (id: string) =>
+      document.querySelector(`thead [data-column-id="${id}"]`)
+    const own = header("a")
+    expect(spans("g1")).toEqual([2, 2])
+
+    act(() => table.getColumn("a")!.pin("start"))
+    await settle()
+    expect(spans("g1")).toEqual([1, 1, 1, 1])
+    // The column keeps the header it had.
+    expect(header("a")).toBe(own)
+
+    // With the whole group pinned, one cell sticks over both columns.
+    act(() => table.getColumn("b")!.pin("start"))
+    await settle()
+    expect(spans("g1")).toEqual([2, 2])
+    await expectStacked(["a", "b"])
+    surface().scrollLeft = 350
+    await settle()
+    for (const [groups, leaves] of groupAndLeafRows()) {
+      const group = boxOf(groups!, "g1")
+      const [first, last] = [boxOf(leaves!, "a"), boxOf(leaves!, "b")]
+      expect(Math.abs(group.left - first.left)).toBeLessThanOrEqual(1)
+      expect(Math.abs(group.right - last.right)).toBeLessThanOrEqual(1)
+    }
+
+    act(() => table.getColumn("g1")!.pin(false))
+    await settle()
+    expect(spans("g1")).toEqual([2, 2])
+    expect(header("a")).toBe(own)
+    // No two cells of a row had the same key.
+    const keys = errors.mock.calls.filter(([message]) =>
+      String(message).includes("same key")
+    )
+    errors.mockRestore()
+    expect(keys).toEqual([])
+  })
+
+  it.each([
+    [0, "Unpin"],
+    [-1, "Unpin"],
+    [0, "Pin to right"],
+  ] as const)(
+    "keep the focus in the header when the menu of part %i picks %s",
+    async (index, label) => {
+      render(
+        <Table
+          columns={partlyPinnedColumns()}
+          initialState={{ columnPinning: { left: ["a"] } }}
+        />
+      )
+      await settle()
+      const buttons = () =>
+        document.querySelectorAll<HTMLElement>(
+          'thead tr:first-child [data-column-id="g1"] button[aria-label="Column actions"]'
+        )
+      ;[...buttons()].at(index)!.focus()
+      await userEvent.keyboard("{Enter}")
+      await settle()
+      const item = [
+        ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ].find((el) => el.textContent?.trim() === label)!
+      item.focus()
+      await userEvent.keyboard("{Enter}")
+      await settle()
+      await settle()
+      // The group has one header cell again.
+      expect(buttons()).toHaveLength(1)
+      expect(document.activeElement).toBe(buttons()[0])
+    }
+  )
+
+  it("resize the pinned part of a group by itself", async () => {
+    render(
+      <Table
+        enableColumnResizing
+        columns={partlyPinnedColumns()}
+        initialState={{ columnPinning: { left: ["a"], right: ["z"] } }}
+      />
+    )
+    await settle()
+    const handles = () =>
+      [
+        ...document.querySelectorAll(
+          'thead tr:first-child [data-column-id="g1"]'
+        ),
+      ].map((cell) => cell.querySelector<HTMLElement>('[role="separator"]')!)
+    const sizes = () => ["a", "b"].map((id) => table.getColumn(id)!.getSize())
+    const [a, b] = sizes() as [number, number]
+    expect(
+      handles().map((handle) => handle.getAttribute("aria-valuenow"))
+    ).toEqual([String(Math.round(a)), String(Math.round(b))])
+
+    await dragMouse(handles()[0]!, { dx: 40 })
+    await settle()
+    expect(sizes()[0]).toBeCloseTo(a + 40, 0)
+    expect(sizes()[1]).toBe(b)
+
+    handles()[1]!.focus()
+    await userEvent.keyboard("{ArrowRight}")
+    await settle()
+    expect(sizes()[0]).toBeCloseTo(a + 40, 0)
+    expect(sizes()[1]).toBe(b + 10)
+    await expectStacked(["a"], ["z"])
+  })
+
+  it.each<Partial<UseDataTableOptions<Row>>>([
+    {},
+    { enableColumnVirtualization: true },
+  ])("keep the columns of a group at their sizes (%j)", async (options) => {
+    const [, b, c, ...rest] = columns
+    const sized = (column: DataTableColumnDef<Row>) => ({ ...column, size: 80 })
+    render(
+      <Table
+        {...options}
+        columns={[
+          {
+            id: "g1",
+            header: "G1",
+            footer: "F1",
+            columns: [sized(b!), sized(c!)],
+          },
+          // A group of one column.
+          { id: "g2", header: "G2", columns: [sized(rest.at(-1)!)] },
+          ...rest.slice(0, -1),
+        ]}
+        initialState={{ columnPinning: {} }}
+      />
+    )
+    await settle()
+    const widths = () =>
+      ["b", "c", "z"].map((id) =>
+        Math.round(
+          document
+            .querySelector(`thead [data-column-id="${id}"]`)!
+            .getBoundingClientRect().width
+        )
+      )
+    expect(widths()).toEqual([80, 80, 80])
+    // Each of the group's two cells is now over one column.
+    act(() => table.getColumn("b")!.pin("start"))
+    await settle()
+    expect(widths()).toEqual([80, 80, 80])
   })
 
   it("draw no row again when a column changes width", async () => {

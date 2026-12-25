@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest"
 import type { DataTableColumnDef } from "../core/table-types"
 import type { UseDataTableOptions } from "../core/types"
 import { useDataTable } from "../core/use-data-table"
+import { getHeaderRows } from "../helpers/column-pinning"
 import {
   getColumnGrowVars,
   getColumnPinningStyle,
   getColumnWidthStyle,
+  getHeaderWidthStyle,
   getWidthStyle,
 } from "./column-styles"
 
@@ -106,6 +108,61 @@ describe("grid layout styles", () => {
     expect(getColumnPinningStyle(resizable.getColumn("b")!)).toMatchObject({
       insetInlineStart: 200,
     })
+  })
+})
+
+describe("getHeaderWidthStyle", () => {
+  const grouped: DataTableColumnDef<Row>[] = [
+    {
+      id: "g",
+      header: "G",
+      columns: [
+        { accessorKey: "a", header: "A", size: 60 },
+        { accessorKey: "b", header: "B", size: 70 },
+      ],
+    },
+    { accessorKey: "c", header: "C", size: 200 },
+  ]
+  /** The styles of the first header row's cells. */
+  const topRow = (options: Partial<UseDataTableOptions<Row>>) => {
+    const table = setup({ columns: grouped, ...options })
+    return getHeaderRows(table)[0]!.map((header) =>
+      getHeaderWidthStyle(header, table)
+    )
+  }
+
+  it.each([{}, { enableColumnVirtualization: true }])(
+    "makes a group's cell as wide as the columns under it (%j)",
+    (options) => {
+      const layout = { layoutMode: "semantic" as const, ...options }
+      expect(topRow(layout)).toEqual([
+        { width: 130, minWidth: 130 },
+        { width: 200, minWidth: 200 },
+      ])
+      // Each part of a group split at the pinned edge has its own columns.
+      const pinned = topRow({
+        ...layout,
+        enableColumnPinning: true,
+        initialState: { columnPinning: { left: ["a"] } },
+      })
+      expect(pinned.slice(0, 2)).toEqual([
+        { width: 60, minWidth: 60 },
+        { width: 70, minWidth: 70 },
+      ])
+    }
+  )
+
+  it("leaves the widths that come from the table's variables alone", () => {
+    for (const options of [
+      { layoutMode: "grid" as const },
+      { layoutMode: "semantic" as const, enableColumnResizing: true },
+    ]) {
+      const table = setup({ columns: grouped, ...options })
+      const [group] = getHeaderRows(table)[0]!
+      expect(getHeaderWidthStyle(group!, table)).toEqual(
+        getWidthStyle(table.getColumn("g")!, table)
+      )
+    }
   })
 })
 

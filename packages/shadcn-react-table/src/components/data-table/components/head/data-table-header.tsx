@@ -29,12 +29,14 @@ import {
   getColumnDragStyle,
   getColumnPinningClass,
   getColumnPinningStyle,
+  getHeaderWidthStyle,
   getStickySectionClass,
   getWidthStyle,
 } from "../../utils/column-styles"
 import { DataTableHeadCell } from "../body/dnd"
 import { DataTableColumnFilter } from "./data-table-column-filter"
 import { DataTableColumnHeader } from "./data-table-column-header"
+import { getHeaderRows } from "../../helpers/column-pinning"
 import { isFilterRowVisible } from "../../helpers/grid-rows"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import type { DataTableHeader } from "../../core/table-types"
@@ -74,6 +76,8 @@ export function DataTableHeader<TData extends RowData>({
 
   const filterRowVisible = isFilterRowVisible(table)
   const headerGroups = table.getHeaderGroups()
+  // The cells of each row: a group's header ends at the pinned edge.
+  const headerRows = getHeaderRows(table)
   // Grid row positions (keyboard navigation makes the table a grid).
   const rowIndex = (index: number) =>
     enableKeyboardNavigation ? index + 1 : undefined
@@ -93,7 +97,7 @@ export function DataTableHeader<TData extends RowData>({
       // same predicate (see helpers/header-controls).
       draggable={shouldShowColumnDragGrip(header.column, controls)}
       resizable={enableColumnResizing}
-      widthStyle={layout?.widthStyle ?? getWidthStyle(header.column, table)}
+      widthStyle={layout?.widthStyle ?? getHeaderWidthStyle(header, table)}
       padding={padding}
     >
       {header.isPlaceholder ? null : (
@@ -172,11 +176,11 @@ export function DataTableHeader<TData extends RowData>({
           >
             {enableColumnVirtualization
               ? withHeaderSpacers(
-                  headerGroup.headers,
+                  headerRows[index]!,
                   renderHeadCell,
                   `head-${headerGroup.id}`
                 )
-              : headerGroup.headers.map((header) => renderHeadCell(header))}
+              : headerRows[index]!.map((header) => renderHeadCell(header))}
           </SortableContext>
         </TableRow>
       ))}

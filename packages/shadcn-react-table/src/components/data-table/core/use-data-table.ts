@@ -517,9 +517,16 @@ export function useDataTable<TData extends RowData>(
       autoResetPageIndex: tableOptions.autoResetPageIndex ?? false,
       // `enableFilters: false` is the master switch; TanStack v9 still applies
       // filters handed in through state, so hand the (no-op) filtering to us.
-      // Spread conditionally: an own `undefined` key would override a consumer
-      // `manualFiltering`.
-      ...(tableOptions.enableFilters === false && { manualFiltering: true }),
+      // The key is always passed, with your own `manualFiltering` otherwise:
+      // TanStack keeps an option that is no longer passed, so filtering would
+      // stay off after `enableFilters` is back on.
+      manualFiltering:
+        tableOptions.enableFilters === false
+          ? true
+          : tableOptions.manualFiltering,
+      // Always passed for the same reason: left out after `false`, it would
+      // keep the filter fields hidden over rows that are filtered again.
+      enableFilters: tableOptions.enableFilters,
       defaultColumn: {
         filterFn: dynamicFilterFn,
         aggregatedCell: DefaultAggregatedCell,

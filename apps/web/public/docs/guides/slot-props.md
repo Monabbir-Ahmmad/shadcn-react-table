@@ -62,7 +62,7 @@ Your props are merged with the table's own, so you add to the built-in behavior 
 
 A function for a part of the rows (`bodyRow`, `bodyCell`, `detailPanel`, `editField`, `selectCheckbox`, `skeleton`) runs when its row is drawn. Rows are drawn again when the data, the sorting, the filters, the page or the expanded rows change, so a function can read those from `table.getState()`.
 
-To stay fast, rows are **not** drawn again for state they don't show themselves: whether the table is full screen, its density, whether the filter row, the search box or the advanced filter dialog is open, whether a row is being created, and which **other** rows are selected or being edited. The same goes for loading and saving (`table.dataTable.isSaving`). If your function reads such state, name it in `stateSelector` and write the function inline. Your component then renders again when the state changes, and the new function redraws the rows:
+To stay fast, rows are **not** drawn again for state they don't show themselves: whether the table is full screen, its density, whether the filter row, the search box or the advanced filter dialog is open, whether a row is being created, and which **other** rows are selected or being edited. If your function reads such state, name it in `stateSelector` **and** write the function inline. Your component then renders again when the state changes, and the new function redraws the rows. It takes both: with `stateSelector` alone your component renders again but hands the table the function it already had, and without `stateSelector` your component does not render when the state changes, so an inline function is not made again.
 
 ```tsx
 const table = useDataTable({
@@ -76,6 +76,54 @@ const table = useDataTable({
     }),
   },
 })
+```
+
+Rows are not drawn again for loading, saving or the next page being fetched either. `isLoading`, `isSaving` and `isFetchingNextPage` are options that you pass, not table state, so `stateSelector` and `table.Subscribe` never see them. Your component already renders when you change one of them, so a function written inline follows it. For a function that is kept in a constant or `useMemo`, pass the value through the table's `meta` option (not a column's `meta`) and read it from `table.options.meta`. Rows are drawn again when a value in it changes:
+
+```tsx
+// Kept outside the component, so it is always the same function.
+const slotProps: DataTableSlots<Person> = {
+  bodyRow: ({ table }) => ({
+    className: (table.options.meta as { isSaving: boolean }).isSaving
+      ? "opacity-60"
+      : undefined,
+  }),
+}
+
+const table = useDataTable({
+  data,
+  columns,
+  isSaving,
+  meta: { isSaving },
+  slotProps,
+})
+```
+
+### In a cell, row actions or a detail panel
+
+The same holds for what you draw in a row with `cell`, `renderRowActions` or `renderDetailPanel`: it is not drawn again for the state and the options above. `renderRowActions` and `renderDetailPanel` are options like `slotProps`, so both ways above work for them too. A `cell` lives in `columns`, which must stay the same array, so it cannot be written inline: pass it `isLoading`, `isSaving` or `isFetchingNextPage` through `meta`. All three can draw table state inside `table.Subscribe`, which draws only its own part again and needs no `stateSelector`. The `table` that a `cell` is given is typed without `Subscribe`, so take the instance from `useDataTableInstance()` in a component of your own:
+
+```tsx
+function FullscreenHint() {
+  const table = useDataTableInstance<Person>()
+  return (
+    <table.Subscribe selector={(state) => state.isFullscreen}>
+      {(isFullscreen) => (isFullscreen ? <kbd>Esc</kbd> : null)}
+    </table.Subscribe>
+  )
+}
+
+const columns: DataTableColumnDef<Person>[] = [
+  {
+    accessorKey: "name",
+    header: "Name",
+    cell: ({ renderedCellValue }) => (
+      <>
+        {renderedCellValue} <FullscreenHint />
+      </>
+    ),
+  },
+]
 ```
 
 ## Column-level parts

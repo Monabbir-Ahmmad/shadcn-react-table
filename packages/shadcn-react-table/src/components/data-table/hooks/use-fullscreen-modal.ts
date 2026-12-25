@@ -95,6 +95,25 @@ function isUnderModal(paper: HTMLElement) {
   )
 }
 
+/** Whether the table is in a dialog of the page, which gets Escape first. */
+const isInDialog = (paper: HTMLElement) =>
+  paper.parentElement?.closest('[role="dialog"], [role="alertdialog"]') != null
+
+/** The tables that are in full screen now. */
+const fullscreenPapers = new Set<HTMLElement>()
+
+/**
+ * Whether a key belongs to a table inside this one that is in full screen
+ * itself: one pressed in that table or, as it is the one on top, on the page.
+ */
+function isOfInnerTable(paper: HTMLElement, target: HTMLElement) {
+  for (const inner of fullscreenPapers) {
+    if (inner === paper || !paper.contains(inner)) continue
+    if (target === document.body || inner.contains(target)) return true
+  }
+  return false
+}
+
 /**
  * Full-screen mode behaves as a modal dialog: the page behind stops
  * scrolling, the focus goes in when it opens and back to where it was when it
@@ -114,19 +133,30 @@ export function useFullscreenModal({
 }) {
   // What was open when the key went down: it can close on the key before the
   // key gets to `onKey`.
-  const hadTooltipRef = React.useRef(false)
   const wasUnderModalRef = React.useRef(false)
+  const hadPopupRef = React.useRef(false)
+  const hadTooltipRef = React.useRef(false)
+  // Whether a layer of the page took the key before the page itself got it.
+  const wasTakenRef = React.useRef(false)
 
   const onKey = (event: KeyEvent) => {
     const paper = paperRef.current
     if (!isFullscreen || !paper || wasUnderModalRef.current) return
+    const target = event.target as HTMLElement
+    if (isOfInnerTable(paper, target)) return
     if (event.key === "Escape") {
-      // A key that something used is not for full screen. Not so for a
-      // tooltip: it closes on Escape as the table does.
-      if (event.defaultPrevented && !hadTooltipRef.current) return
-      if (isRowDragging() || ownsEscape(paper, event.target as HTMLElement))
-        return
-      // A table around this one keeps its own full screen.
+      // A key that something in the page used is not for full screen. One that
+      // a layer took first is another matter, while a tooltip shows or the
+      // table is in a dialog: the tooltip closes on Escape as the table does,
+      // and the dialog closes or stays open by itself.
+      const byLayer =
+        wasTakenRef.current && (hadTooltipRef.current || isInDialog(paper))
+      if (event.defaultPrevented && !byLayer) return
+      // A popup of the table can be such a layer, and gone by now: the key
+      // was its own.
+      if (hadPopupRef.current) return
+      if (isRowDragging() || ownsEscape(paper, target)) return
+      // The key is used, for what the page does with Escape after the table.
       event.preventDefault()
       exit()
     } else if (event.key === "Tab" && !event.defaultPrevented) {
@@ -153,12 +183,19 @@ export function useFullscreenModal({
     const { overflow } = document.body.style
     document.body.style.overflow = "hidden"
 
-    // Before the tooltip or the modal itself sees the key.
+    fullscreenPapers.add(paper)
+    // Before the modal or the popup itself sees the key.
     const onKeyCapture = (event: KeyboardEvent) => {
       if (event.key !== "Escape" && event.key !== "Tab") return
       wasUnderModalRef.current = isUnderModal(paper)
+      hadPopupRef.current = paper.querySelector(OPEN_POPUP) !== null
       hadTooltipRef.current =
         document.querySelector('[role="tooltip"]') !== null
+    }
+    // After the layers of the page, which listen on the document (a dialog, a
+    // popover, a tooltip), and before the key gets to the page's own handlers.
+    const onLayersDone = (event: KeyboardEvent) => {
+      wasTakenRef.current = event.defaultPrevented
     }
     // With the focus nowhere (the focused control went away, or full screen is
     // how the page loaded) the keys go to the page, not to the paper.
@@ -175,10 +212,17 @@ export function useFullscreenModal({
     }
     document.addEventListener("focusin", onFocusIn)
     window.addEventListener("keydown", onKeyCapture, true)
+    document.documentElement.addEventListener("keydown", onLayersDone, true)
     document.addEventListener("keydown", onPageKey)
     return () => {
+      fullscreenPapers.delete(paper)
       document.removeEventListener("focusin", onFocusIn)
       window.removeEventListener("keydown", onKeyCapture, true)
+      document.documentElement.removeEventListener(
+        "keydown",
+        onLayersDone,
+        true
+      )
       document.removeEventListener("keydown", onPageKey)
       document.body.style.overflow = overflow
       const active = document.activeElement

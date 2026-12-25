@@ -33,7 +33,7 @@ type DragData = { type?: string; rowId?: string; columnId?: string }
 const dataOf = (item: { data: { current?: unknown } }) =>
   (item.data.current ?? {}) as DragData
 
-/** Whether the pointer is in the column of this header cell, at any height.
+/** Whether a point is in the column of this header cell, at any height.
  *  Measured now: a pinned header stays in place while the table scrolls under
  *  it, which the rects taken at the start of the drag do not know. */
 function isInColumnOf(container: DroppableContainer, x: number) {
@@ -102,8 +102,7 @@ export function useTableDnd<TData extends RowData>(
       (c) => dataOf(c).type === "column"
     )
     const sorted = new Set(table.getCenterVisibleLeafColumns().map((c) => c.id))
-    const point = args.pointerCoordinates
-    if (point) {
+    if (args.pointerCoordinates) {
       const pinned = new Set(
         [
           ...table.getStartVisibleLeafColumns(),
@@ -111,11 +110,21 @@ export function useTableDnd<TData extends RowData>(
         ].map((c) => c.id)
       )
       // Over a pinned column the dragged one is over itself: it keeps
-      // following the pointer, and letting go leaves it where it was.
-      if (
+      // following the pointer, and letting go leaves it where it was. Both
+      // the pointer and the middle of the dragged header have to be over a
+      // pinned column; either one alone is not enough. The pointer holds a
+      // wide column far from its middle, and is over the pinned column while
+      // the header is still beside it. Held by its other end, the middle of
+      // that header is over the pinned column while the pointer is still on
+      // the column next to it.
+      const { left, width } = args.collisionRect
+      const overPinned = (x: number) =>
         headers.some(
-          (c) => pinned.has(dataOf(c).columnId!) && isInColumnOf(c, point.x)
+          (c) => pinned.has(dataOf(c).columnId!) && isInColumnOf(c, x)
         )
+      if (
+        overPinned(args.pointerCoordinates.x) &&
+        overPinned(left + width / 2)
       ) {
         return headers
           .filter((c) => c.id === args.active.id)

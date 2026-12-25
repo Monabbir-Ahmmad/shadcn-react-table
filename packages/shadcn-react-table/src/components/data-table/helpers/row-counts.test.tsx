@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
-import type { UseDataTableOptions } from "../core/types"
+import type { DataTableInstance, UseDataTableOptions } from "../core/types"
 import { useDataTable } from "../core/use-data-table"
 import { pageRange, selectionCounts } from "./row-counts"
 
@@ -157,6 +157,135 @@ describe("selection counts", () => {
     const { result } = setup({ manualPagination: true, rowCount: 1 })
     act(() => result.current.toggleAllRowsSelected(true))
     expect(selectionCounts(result.current)).toEqual({ selected: 10, total: 10 })
+  })
+})
+
+describe("selection counts that are asked for again", () => {
+  /** An object that tells of each read of it: of a key, of its keys, or of a
+   *  walk over it by any method. */
+  function telling<T extends object>(target: T, read: () => void): T {
+    return new Proxy(target, {
+      get(...args) {
+        read()
+        return Reflect.get(...args)
+      },
+      has(...args) {
+        read()
+        return Reflect.has(...args)
+      },
+      ownKeys(...args) {
+        read()
+        return Reflect.ownKeys(...args)
+      },
+      getOwnPropertyDescriptor(...args) {
+        read()
+        return Reflect.getOwnPropertyDescriptor(...args)
+      },
+    })
+  }
+
+  /** The table, with its selection and its rows counting how often they are
+   *  read. They stay the same objects, as they do between renders. */
+  function watch(table: DataTableInstance<Row>) {
+    let reads = 0
+    const read = () => {
+      reads += 1
+    }
+    const state = table.getState()
+    const rowSelection = telling(state.rowSelection, read)
+    const [all, filtered] = [
+      table.getCoreRowModel(),
+      table.getFilteredRowModel(),
+    ].map((model) => ({
+      ...model,
+      rows: telling(model.rows, read),
+      flatRows: telling(model.flatRows, read),
+      rowsById: telling(model.rowsById, read),
+    }))
+    const watched: DataTableInstance<Row> = Object.assign(
+      Object.create(table),
+      {
+        getState: () => ({ ...state, rowSelection }),
+        getCoreRowModel: () => all,
+        getFilteredRowModel: () => filtered,
+      }
+    )
+    return { table: watched, reads: () => reads }
+  }
+
+  const ROWS = 400
+  const many = makeRows(ROWS)
+
+  it.each<[string, (table: DataTableInstance<Row>) => void, number]>([
+    ["one row", (table) => table.getRow("r7").toggleSelected(true), 1],
+    ["every row", (table) => table.toggleAllRowsSelected(true), ROWS],
+  ])(
+    "do not go through the rows or the selection again: %s selected",
+    (_, select, selected) => {
+      const { result } = setup({ data: many })
+      act(() => select(result.current))
+      const { table, reads } = watch(result.current)
+      const counts = { selected, total: ROWS }
+      expect(selectionCounts(table)).toEqual(counts)
+      // It did read what is watched here.
+      expect(reads()).toBeGreaterThan(0)
+
+      const before = reads()
+      for (let render = 0; render < 50; render++) {
+        expect(selectionCounts(table)).toEqual(counts)
+      }
+      // Fifty renders read less than one walk over the rows would.
+      expect(reads() - before).toBeLessThan(ROWS)
+    }
+  )
+
+  it("reads as much as is selected, not as much as there is", () => {
+    const { result } = setup({ data: many })
+    act(() => result.current.setRowSelection({ r1: true, r2: true, r3: true }))
+    const { table, reads } = watch(result.current)
+    expect(selectionCounts(table)).toEqual({ selected: 3, total: ROWS })
+    expect(reads()).toBeLessThan(ROWS / 4)
+  })
+
+  it("follow the rows, the filters and the options under a selection that stays", () => {
+    const { result, rerender } = setup()
+    const counts = () => selectionCounts(result.current)
+    act(() => result.current.setRowSelection({ r0: true, r1: true, r9: true }))
+    const selection = result.current.getState().rowSelection
+    expect(counts()).toEqual({ selected: 3, total: 10 })
+
+    act(() => result.current.setColumnFilters([{ id: "g", value: "a" }]))
+    // r0 is hidden now, so the total is of all rows.
+    expect(counts()).toEqual({ selected: 3, total: 10 })
+    act(() => result.current.setRowSelection({ r1: true, r9: true }))
+    expect(counts()).toEqual({ selected: 2, total: 5 })
+    const kept = result.current.getState().rowSelection
+    act(() => result.current.setColumnFilters([]))
+    expect(counts()).toEqual({ selected: 2, total: 10 })
+
+    // One array, so that the rows stay the same while the options change.
+    const five = ten.slice(0, 5)
+    rerender({ data: five })
+    expect(counts()).toEqual({ selected: 1, total: 5 })
+    rerender({ data: five, manualPagination: true, rowCount: 40 })
+    // r9 is on a page that is not loaded.
+    expect(counts()).toEqual({ selected: 2, total: 40 })
+    rerender({ data: five, manualPagination: true, rowCount: 60 })
+    expect(counts()).toEqual({ selected: 2, total: 60 })
+    expect(result.current.getState().rowSelection).toBe(kept)
+    expect(kept).not.toBe(selection)
+  })
+
+  it("follow the grouping option under a selection of another server page", () => {
+    const options = { manualPagination: true, rowCount: 100 }
+    const { result, rerender } = setup(options)
+    // A row of another page whose id looks like a group heading's.
+    act(() => result.current.setRowSelection({ "g:a": true, r0: true }))
+    expect(selectionCounts(result.current)).toEqual({ selected: 2, total: 100 })
+    rerender({ ...options, enableGrouping: true })
+    expect(selectionCounts(result.current)).toEqual({ selected: 1, total: 100 })
+    rerender({ ...options, enableGrouping: false })
+    expect(selectionCounts(result.current)).toEqual({ selected: 2, total: 100 })
   })
 })
 

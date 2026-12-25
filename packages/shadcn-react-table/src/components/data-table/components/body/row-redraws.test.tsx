@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { DataTable } from "../../core/data-table"
 import type { DataTableColumnDef, DataTableRow } from "../../core/table-types"
+import { useDataTableInstance } from "../../core/table-context"
 import type { DataTableInstance, UseDataTableOptions } from "../../core/types"
 import { useDataTable } from "../../core/use-data-table"
 
@@ -308,6 +309,275 @@ it("an inline slotProps function follows what stateSelector picks", () => {
   expect(screen.getAllByTitle("normal")).toHaveLength(ROWS)
   act(() => table.setIsFullscreen(true))
   expect(screen.getAllByTitle("full")).toHaveLength(ROWS)
+})
+
+// The guides tell how to show, inside a row, what rows are not drawn again
+// for. Each way they name is held here, and so is each way that looks right
+// and is not.
+describe("showing in a row what rows are not drawn again for", () => {
+  type Read = (
+    instance: Pick<DataTableInstance<Row>, "getState" | "dataTable" | "options">
+  ) => unknown
+  type Part = { table: DataTableInstance<Row> }
+  // `table.Subscribe` selects from the state as the table stores it.
+  type Select = (state: DataTableInstance<Row>["store"]["state"]) => unknown
+
+  const places = ["cell", "actions", "panel", "row"] as const
+  /** In how many rows each place shows the value. */
+  const showing = (value: unknown) =>
+    places.map((place) => screen.queryAllByTitle(`${place} ${value}`).length)
+  const everywhere = [ROWS, ROWS, ROWS, ROWS]
+  const nowhere = [0, 0, 0, 0]
+  // A function for `slotProps` returns props, so it has nothing to subscribe.
+  const whereDrawn = [ROWS, ROWS, ROWS, 0]
+
+  /** A value in each place of every row. The functions are made here: once
+   *  when a test keeps the result, as a constant or `useMemo` does, and on
+   *  every render when a component calls this, as functions written inline. */
+  const shownBy = (read: Read) =>
+    ({
+      columns: [
+        {
+          accessorKey: "name",
+          header: "Name",
+          cell: ({ table }) => <i title={`cell ${read(table)}`} />,
+        },
+      ],
+      renderRowActions: ({ table }) => <i title={`actions ${read(table)}`} />,
+      renderDetailPanel: ({ table }) => <i title={`panel ${read(table)}`} />,
+      slotProps: {
+        bodyRow: ({ table }) => ({ title: `row ${read(table)}` }),
+      },
+    }) satisfies Options
+
+  /** The same places, each drawing what `select` picks in `table.Subscribe`. */
+  const subscribedTo = (select: Select) => {
+    function Subscribed({ table, place }: Part & { place: string }) {
+      return (
+        <table.Subscribe selector={select}>
+          {(value) => <i title={`${place} ${value}`} />}
+        </table.Subscribe>
+      )
+    }
+    // A cell is given a table that is typed without `Subscribe`, so its
+    // component takes the instance from the table around it.
+    function Cell() {
+      return <Subscribed table={useDataTableInstance<Row>()} place="cell" />
+    }
+    return {
+      columns: [
+        {
+          accessorKey: "name",
+          header: "Name",
+          cell: ({ table }) =>
+            // @ts-expect-error Not on the type of the table that a cell gets.
+            table.Subscribe ? <Cell /> : null,
+        },
+      ],
+      renderRowActions: ({ table }) => (
+        <Subscribed table={table} place="actions" />
+      ),
+      renderDetailPanel: ({ table }) => (
+        <Subscribed table={table} place="panel" />
+      ),
+    } satisfies Options
+  }
+
+  const open: Options = { initialState: { expanded: true } }
+
+  describe.each<
+    [
+      (
+        | "isFullscreen"
+        | "showColumnFilters"
+        | "showGlobalFilter"
+        | "showAdvancedFilterPanel"
+      ),
+      (on: boolean) => void,
+    ]
+  >([
+    ["isFullscreen", (on) => table.setIsFullscreen(on)],
+    ["showColumnFilters", (on) => table.setShowColumnFilters(on)],
+    ["showGlobalFilter", (on) => table.setShowGlobalFilter(on)],
+    ["showAdvancedFilterPanel", (on) => table.setShowAdvancedFilterPanel(on)],
+  ])("the state %s", (key, set) => {
+    const kept = shownBy((instance) => instance.getState()[key])
+    const turnOn = () => set(true)
+    const rendered = vi.fn()
+
+    function Host({
+      selects,
+      inline,
+      starts = false,
+    }: {
+      selects?: boolean
+      inline?: boolean
+      starts?: boolean
+    }) {
+      rendered()
+      // Made once, as `initialState` is only read once.
+      const [initialState] = React.useState(() => ({
+        expanded: true as const,
+        [key]: starts,
+      }))
+      const instance = useDataTable<Row>({
+        initialState,
+        data,
+        getRowId: (row) => row.id,
+        enableAnimations: false,
+        enableAdvancedFilter: true,
+        ...(inline ? shownBy((own) => own.getState()[key]) : kept),
+        // Columns are kept either way.
+        columns: kept.columns,
+        stateSelector: selects ? (state) => state[key] : undefined,
+      })
+      keep(instance)
+      return <DataTable table={instance} />
+    }
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])("is not followed by functions that are kept: %s to %s", (from, to) => {
+      render(<Host starts={from} />)
+      expect(showing(from)).toEqual(everywhere)
+      act(() => set(to))
+      expect(table.getState()[key]).toBe(to)
+      expect(showing(from)).toEqual(everywhere)
+    })
+
+    it("is followed by what they draw in table.Subscribe", () => {
+      const subscribed = subscribedTo((state) => state[key])
+      render(<Table {...open} enableAdvancedFilter {...subscribed} />)
+      expect(showing(false)).toEqual(whereDrawn)
+      watchRows()
+      act(turnOn)
+      expect(showing(true)).toEqual(whereDrawn)
+      // Only what subscribes is drawn again, not the rows around it.
+      expect(drawn).toEqual([])
+    })
+
+    it("is not followed by them when stateSelector names it", () => {
+      render(<Host selects />)
+      rendered.mockClear()
+      act(turnOn)
+      // The component did render again, with the functions it had.
+      expect(rendered).toHaveBeenCalled()
+      expect(showing(false)).toEqual(everywhere)
+    })
+
+    it("is not followed by inline functions without stateSelector", () => {
+      render(<Host inline />)
+      act(turnOn)
+      expect(showing(false)).toEqual(everywhere)
+    })
+
+    it("is followed by inline functions when stateSelector names it", () => {
+      render(<Host selects inline />)
+      expect(showing(false)).toEqual(everywhere)
+      act(turnOn)
+      // The new functions redraw the rows, and with them the cell that is kept.
+      expect(showing(true)).toEqual(everywhere)
+    })
+  })
+
+  describe.each<["isLoading" | "isSaving" | "isFetchingNextPage", Options]>([
+    ["isLoading", {}],
+    ["isSaving", {}],
+    ["isFetchingNextPage", { enableInfiniteScroll: true, hasNextPage: true }],
+  ])("the option %s", (key, feature) => {
+    const kept = shownBy((instance) => instance.dataTable[key])
+    const fromMeta = shownBy(
+      (instance) => (instance.options.meta as { busy?: boolean }).busy
+    )
+    const meta = (busy: boolean) => ({ busy }) as NonNullable<Options["meta"]>
+    const options = (busy: boolean): Options => ({
+      ...open,
+      ...feature,
+      [key]: busy,
+    })
+
+    beforeEach(() => {
+      // Missing in jsdom, and infinite scroll needs it.
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          observe() {}
+          disconnect() {}
+        }
+      )
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])("is not followed by functions that are kept: %s to %s", (from, to) => {
+      const { rerender } = render(<Table {...options(from)} {...kept} />)
+      expect(showing(from)).toEqual(everywhere)
+      rerender(<Table {...options(to)} {...kept} />)
+      expect(table.dataTable[key]).toBe(to)
+      expect(showing(from)).toEqual(everywhere)
+    })
+
+    it("is not in the state that table.Subscribe and stateSelector read", () => {
+      const selected: unknown[] = []
+      const parts: Options = {
+        ...subscribedTo(
+          // @ts-expect-error An option is not on the type of the state.
+          (state) => state[key]
+        ),
+        slotProps: kept.slotProps,
+        stateSelector: (state) => {
+          // @ts-expect-error Nor on the type of what `stateSelector` is given.
+          const value: unknown = state[key]
+          selected.push(value)
+          return value
+        },
+      }
+      const { rerender } = render(<Table {...options(false)} {...parts} />)
+      rerender(<Table {...options(true)} {...parts} />)
+      expect(key in table.getState()).toBe(false)
+      expect(selected.length).toBeGreaterThan(0)
+      expect(selected.every((value) => value === undefined)).toBe(true)
+      expect(showing(undefined)).toEqual(whereDrawn)
+      // The function that is kept gained nothing from the selector.
+      expect(showing(false)).toEqual([0, 0, 0, ROWS])
+    })
+
+    it("is followed by functions that are kept, through meta", () => {
+      const { rerender } = render(
+        <Table {...options(false)} {...fromMeta} meta={meta(false)} />
+      )
+      expect(showing(false)).toEqual(everywhere)
+      rerender(<Table {...options(true)} {...fromMeta} meta={meta(true)} />)
+      expect(showing(true)).toEqual(everywhere)
+    })
+
+    it("is followed by functions written inline", () => {
+      function Host({ busy }: { busy: boolean }) {
+        const instance = useDataTable<Row>({
+          ...options(busy),
+          data,
+          getRowId: (row) => row.id,
+          enableAnimations: false,
+          ...shownBy(() => busy),
+          // Columns are kept: their cell reads the option from the table.
+          columns: kept.columns,
+        })
+        keep(instance)
+        return <DataTable table={instance} />
+      }
+      const { rerender } = render(<Host busy={false} />)
+      expect(showing(false)).toEqual(everywhere)
+      rerender(<Host busy />)
+      // The new functions redraw the rows, and with them the cell that is kept.
+      expect(showing(true)).toEqual(everywhere)
+      expect(showing(false)).toEqual(nowhere)
+    })
+  })
 })
 
 describe("a save that is running", () => {

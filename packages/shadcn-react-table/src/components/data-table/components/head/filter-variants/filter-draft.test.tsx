@@ -99,6 +99,29 @@ const type = (label: string, value: string) =>
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 const filters = () => table.getState().columnFilters
 
+/** Adds the texts the field shows over the next `ms` to `shown`. */
+function watch(label: string, ms: number, shown: string[]) {
+  for (let passed = 0; passed < ms; passed += 10) {
+    const { value } = input(label)
+    if (shown.at(-1) !== value) shown.push(value)
+    wait(10)
+  }
+  return shown
+}
+
+/** Presses the keys `every` ms apart, each on the text the field shows by
+ *  then, and watches the field until `rest` ms after the last one. Returns the
+ *  texts it showed, in order. */
+function pressKeys(label: string, keys: string[], every: number, rest: number) {
+  const shown: string[] = []
+  keys.forEach((key, index) => {
+    const { value } = input(label)
+    type(label, key === "Backspace" ? value.slice(0, -1) : value + key)
+    watch(label, index < keys.length - 1 ? every : rest, shown)
+  })
+  return shown
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
 })
@@ -150,6 +173,121 @@ describe("typing in a column filter", () => {
     wait(200)
     expect(input("Filter by Name").value).toBe("")
     expect(filters()).toEqual([])
+  })
+})
+
+// The state holds the corrected text twice on its way: once for the first "a",
+// once for the "a" the Backspace left.
+describe("correcting a typo in a column filter", () => {
+  const typo = ["a", "b", "Backspace", "c", "d"]
+  const typed = ["a", "ab", "a", "ac", "acd"]
+
+  /** Keeps the filters in state of its own, stored as they change. */
+  function Stored(options: Options) {
+    const [columnFilters, setColumnFilters] =
+      React.useState<ColumnFiltersState>([])
+    return (
+      <Harness
+        {...options}
+        state={{ columnFilters }}
+        onColumnFiltersChange={setColumnFilters}
+        onTable={(t) => (table = t)}
+      />
+    )
+  }
+
+  it.each([
+    ["as it is typed", {}, 400, 150],
+    [
+      "after each pause, under manualFiltering",
+      { manualFiltering: true },
+      1000,
+      400,
+    ],
+  ])(
+    "keeps what was typed, with every write stored late: sent %s",
+    (_, options, lag, every) => {
+      render(<Lagging lag={lag} {...options} />)
+      expect(pressKeys("Filter by Name", typo, every, lag + 1500)).toEqual(
+        typed
+      )
+      expect(filters()).toEqual([{ id: "name", value: "acd" }])
+    }
+  )
+
+  it.each([
+    ["quickly", 400, 150],
+    ["a key a second", 2500, 1100],
+  ])("keeps the deleted text out of the field, typed %s", (_, lag, every) => {
+    render(<Lagging lag={lag} />)
+    expect(
+      pressKeys("Filter by Name", typo.slice(0, 3), every, lag + 1500)
+    ).toEqual(typed.slice(0, 3))
+    expect(filters()).toEqual([{ id: "name", value: "a" }])
+  })
+
+  it("keeps what was typed when the field is left before the state has caught up", () => {
+    render(<Lagging lag={400} />)
+    const shown = pressKeys("Filter by Name", typo, 150, 0)
+    fireEvent.blur(input("Filter by Name"))
+    expect(watch("Filter by Name", 1900, shown)).toEqual(typed)
+    expect(filters()).toEqual([{ id: "name", value: "acd" }])
+  })
+
+  it("keeps a corrected bound of a number range", () => {
+    render(<Lagging lag={400} />)
+    const keys = ["1", "2", "Backspace", "5"]
+    expect(pressKeys("Filter by Age (Min)", keys, 150, 1900)).toEqual([
+      "1",
+      "12",
+      "1",
+      "15",
+    ])
+    expect(filters()).toEqual([{ id: "age", value: ["15", ""] }])
+  })
+
+  it("keeps what was typed, with every write stored late after a delay that varies", () => {
+    // In order, 1000 or 1150 ms after each change.
+    function Uneven() {
+      const [columnFilters, setColumnFilters] =
+        React.useState<ColumnFiltersState>([])
+      const made = React.useRef(0)
+      return (
+        <Harness
+          state={{ columnFilters }}
+          onColumnFiltersChange={(updater) =>
+            setTimeout(
+              () => setColumnFilters(updater),
+              made.current++ % 2 ? 1150 : 1000
+            )
+          }
+          onTable={(t) => (table = t)}
+        />
+      )
+    }
+    render(<Uneven />)
+    expect(pressKeys("Filter by Name", typo, 400, 3000)).toEqual(typed)
+    expect(filters()).toEqual([{ id: "name", value: "acd" }])
+  })
+
+  it("keeps what was typed, with the writes stored late, as one", () => {
+    render(<Merging lag={100} />)
+    // The first text that is stored is the one that was sent twice.
+    const shown = [
+      ...pressKeys("Filter by Name", typo.slice(0, 3), 30, 200),
+      ...pressKeys("Filter by Name", typo.slice(3), 30, 1900),
+    ]
+    expect(shown).toEqual(typed)
+    expect(filters()).toEqual([{ id: "name", value: "acd" }])
+  })
+
+  it.each<[string, () => void]>([
+    ["stored as they are made", () => render(<Stored />)],
+    ["kept by the table", () => mount()],
+  ])("keeps what was typed, with the writes %s", (_, show) => {
+    show()
+    expect(pressKeys("Filter by Name", typo, 150, 1900)).toEqual(typed)
+    expect(filters()).toEqual([{ id: "name", value: "acd" }])
   })
 })
 
@@ -271,6 +409,31 @@ describe("resetting a column filter whose text is still on its way", () => {
     expect(input("Filter by Name").value).toBe("")
     expect(rowIds()).toEqual(["1", "2"])
   })
+
+  // Typed, deleted and typed again with a moment between: the reset has the
+  // text of a write that state which stores every write on its own would
+  // bring back about then.
+  it.each([
+    ["at once, where no such write is due any more", 1100, 0],
+    ["once such a write is overdue", 0, 1300],
+  ])(
+    "empties the field after merged writes that were typed apart: %s",
+    (_, before, after) => {
+      render(<Merging lag={100} />)
+      type("Filter by Name", "a")
+      wait(30)
+      type("Filter by Name", "")
+      wait(200)
+      type("Filter by Name", "a")
+      wait(100)
+      expect(filters()).toEqual([{ id: "name", value: "a" }])
+      wait(before)
+      fireEvent.click(screen.getByRole("button", { name: "Clear all" }))
+      wait(after)
+      expect(input("Filter by Name").value).toBe("")
+      expect(rowIds()).toEqual(["1", "2"])
+    }
+  )
 
   it("shows a filter set after text that was typed and deleted again", () => {
     render(<Merging lag={100} />)

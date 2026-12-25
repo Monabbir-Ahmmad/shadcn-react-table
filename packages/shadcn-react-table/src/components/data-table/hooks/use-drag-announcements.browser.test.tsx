@@ -140,17 +140,35 @@ describe("announcements between tables", () => {
     expect(said.at(-1)).toBe(end)
   })
 
-  it("never reads the drag id of a table without a name", async () => {
-    render(
-      <DataTableDndProvider>
-        <Table label="Left" />
-        <Table label="Right" data={[]} />
-      </DataTableDndProvider>
-    )
-    await nextFrame()
-    const said = listen()
-    await dragTo(grip("Left", 0), region("Right").getByText("Right"))
-    expect(said.length).toBeGreaterThan(0)
-    expect(said.join()).not.toContain("::")
-  })
+  // A row let go on the header of a table is dropped on the table, like one
+  // let go on a table without rows.
+  it.each([
+    { name: "without rows", rows: [] },
+    { name: "with rows, on its header", rows: data },
+  ])(
+    "names a table without a name ($name) by its column headings, never by its drag id",
+    async ({ rows }) => {
+      render(
+        <DataTableDndProvider>
+          <Table label="Left" />
+          <Table
+            label="Right"
+            data={rows}
+            columns={[
+              { accessorKey: "id", header: "Id" },
+              { accessorKey: "name", header: "Right" },
+            ]}
+          />
+        </DataTableDndProvider>
+      )
+      await nextFrame()
+      const said = listen()
+      await dragTo(grip("Left", 0), region("Right").getByText("Right"))
+      expect(said.slice(-2)).toEqual([
+        "Row 1 is over Id, Right.",
+        "Row 1 was dropped on Id, Right.",
+      ])
+      expect(said.join()).not.toContain("::")
+    }
+  )
 })

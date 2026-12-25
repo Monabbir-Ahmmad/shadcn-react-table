@@ -72,3 +72,65 @@ describe.each(["top", "head-overlay"] as const)(
     })
   }
 )
+
+describe("the banner of a large selection", () => {
+  const ROWS = 500
+  const many: Row[] = Array.from({ length: ROWS }, (_, i) => ({
+    id: String(i),
+    name: `name-${i}`,
+  }))
+
+  it("does not go through the selection again when the table draws for something else", () => {
+    // Tells of each read of the selection: of a key, of its keys, or of a
+    // walk over it by any method.
+    let reads = 0
+    const tell =
+      <A extends unknown[], R>(trap: (...args: A) => R) =>
+      (...args: A) => {
+        reads += 1
+        return trap(...args)
+      }
+    const rowSelection = new Proxy<Record<string, true>>(
+      Object.fromEntries(many.map((row) => [row.id, true as const])),
+      {
+        get: tell(Reflect.get),
+        has: tell(Reflect.has),
+        ownKeys: tell(Reflect.ownKeys),
+        getOwnPropertyDescriptor: tell(Reflect.getOwnPropertyDescriptor),
+      }
+    )
+    const state = { rowSelection }
+    const slot = { draws: 0 }
+    const slotProps: UseDataTableOptions<Row>["slotProps"] = {
+      alertBanner: () => {
+        slot.draws += 1
+        return {}
+      },
+    }
+    render(
+      <Harness
+        data={many}
+        state={state}
+        slotProps={slotProps}
+        enableColumnResizing
+      />
+    )
+    expect(table.getState().rowSelection).toBe(rowSelection)
+    expect(count()).toBe(`${ROWS} of ${ROWS} rows selected`)
+
+    slot.draws = 0
+    const steps = 20
+    const readsOfStep: number[] = []
+    for (let step = 0; step < steps; step++) {
+      reads = 0
+      act(() => table.setColumnSizing({ name: 200 + step }))
+      readsOfStep.push(reads)
+    }
+    // The banner did draw at each step, as when a column is dragged wider.
+    expect(slot.draws).toBeGreaterThanOrEqual(steps)
+    expect(count()).toBe(`${ROWS} of ${ROWS} rows selected`)
+    // No step reads as much as one walk over the selection would. What is
+    // left are the rows on the page, which read their own key.
+    expect(Math.max(...readsOfStep)).toBeLessThan(ROWS)
+  })
+})

@@ -232,6 +232,8 @@ interface CellDraft {
   savedOver?: { value: unknown; original: unknown }
 }
 
+const MODIFIER_KEYS = ["Shift", "Control", "Alt", "Meta"]
+
 /**
  * Runs an action at once, or, when a press of the pointer caused it, once that
  * press is over. Closing an editor makes its row lower. During a press that
@@ -247,25 +249,47 @@ function useAfterPress(enabled: boolean) {
       window.clearTimeout(timer)
       isPressedRef.current = true
     }
+    const finish = () => {
+      window.clearTimeout(timer)
+      isPressedRef.current = false
+      const waiting = waitingRef.current
+      waitingRef.current = null
+      waiting?.()
+    }
     const onEnd = () => {
       window.clearTimeout(timer)
       // The click follows the release within the same task.
-      timer = window.setTimeout(() => {
-        isPressedRef.current = false
-        const waiting = waitingRef.current
-        waitingRef.current = null
-        waiting?.()
-      })
+      timer = window.setTimeout(finish)
+    }
+    // A release can go elsewhere: to a native dialog that the save opened, or
+    // to another window. The press is over all the same once a key goes down,
+    // the pointer moves with no button held, or the window loses the focus. A
+    // key that was held before the press repeats during it, a modifier key can
+    // go down late in a Shift, Ctrl or Cmd click, and the blur of any element
+    // passes here too.
+    const onLost = (event: Event) => {
+      if (!isPressedRef.current) return
+      const isOver =
+        event.type === "keydown"
+          ? !(event as KeyboardEvent).repeat &&
+            !MODIFIER_KEYS.includes((event as KeyboardEvent).key)
+          : event.type === "blur"
+            ? event.target === event.currentTarget
+            : (event as MouseEvent).buttons === 0
+      if (isOver) finish()
     }
     // On a touch screen the mouse events, which move the focus, come after the
     // pointer events. A native menu or drag takes the release away.
     const starts = ["pointerdown", "mousedown"]
     const ends = ["pointerup", "mouseup", "pointercancel", "contextmenu"]
+    const losses = ["keydown", "pointermove", "mousemove", "blur"]
     starts.forEach((type) => window.addEventListener(type, onStart, true))
     ends.forEach((type) => window.addEventListener(type, onEnd, true))
+    losses.forEach((type) => window.addEventListener(type, onLost, true))
     return () => {
       starts.forEach((type) => window.removeEventListener(type, onStart, true))
       ends.forEach((type) => window.removeEventListener(type, onEnd, true))
+      losses.forEach((type) => window.removeEventListener(type, onLost, true))
     }
   }, [enabled])
   return (action: () => void) => {

@@ -98,6 +98,47 @@ describe("rows and drag and drop", () => {
     expect(screen.getByText("Mason").closest("tr")).toBe(row)
   })
 
+  it.each([
+    {
+      name: "another page",
+      show: (table: DataTableInstance<Row>) => act(() => table.setPageIndex(1)),
+    },
+    {
+      name: "a filter",
+      show: (table: DataTableInstance<Row>) =>
+        act(() => table.setGlobalFilter("Jack")),
+    },
+  ])(
+    "keeps rows mounted that $name showed while row ordering was off",
+    ({ show }) => {
+      let table!: DataTableInstance<Row>
+      const options = {
+        onTable: (t: DataTableInstance<Row>) => (table = t),
+        initialState: { pagination: { pageIndex: 0, pageSize: 2 } },
+      }
+      const { rerender } = render(<Table {...options} enableRowOrdering />)
+      expect(screen.queryByText("Jack")).toBeNull()
+      rerender(<Table {...options} />)
+      show(table)
+      const row = screen.getByText("Jack").closest("tr")
+      rerender(<Table {...options} enableRowOrdering />)
+      expect(screen.getByText("Jack").closest("tr")).toBe(row)
+      expect(handles()).toHaveLength(1)
+    }
+  )
+
+  it("leaves new rows out of dnd-kit while the table has dragged no rows", () => {
+    let table!: DataTableInstance<Row>
+    const options = {
+      onTable: (t: DataTableInstance<Row>) => (table = t),
+      initialState: { pagination: { pageIndex: 0, pageSize: 2 } },
+    }
+    render(<Table {...options} />)
+    act(() => table.setPageIndex(1))
+    expect(screen.getByText("Jack")).toBeTruthy()
+    expect(sortable.rows).toBe(0)
+  })
+
   it("keeps what is typed in an open cell when row ordering is turned on", () => {
     let table!: DataTableInstance<Row>
     const options = {

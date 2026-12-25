@@ -41,7 +41,11 @@ import {
   getWidthStyle,
 } from "../../utils/column-styles"
 import { DataTableCreateRow } from "../editing/data-table-create-row"
-import { DataTableBodyRow, RowDragDescriptionContext } from "./dnd"
+import {
+  DataTableBodyRow,
+  RowDragDescriptionContext,
+  useRowsWereSortable,
+} from "./dnd"
 import { MemoRow } from "./memo-row"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { RowStateHubContext, useRowStateHub } from "./row-state-hub"
@@ -850,6 +854,9 @@ export function DataTableBody<TData extends RowData>({
   }
 
   const rowDnd = !!(enableRowOrdering || enableRowDragging)
+  // Kept for the table, so the rows shown while dragging is off are not
+  // mounted again when it comes back.
+  const rowsWereSortable = useRowsWereSortable(table)
   // Whether rows are dragged by themselves, with no handle column.
   const dragFromRow = usesRowDragMode(table)
   // In row mode the other rows stay in place during a drag.
@@ -886,6 +893,7 @@ export function DataTableBody<TData extends RowData>({
           canDrag={canDragRow(row)}
           dragFromRow={dragFromRow}
           canDropOn={canDropOn}
+          rowsWereSortable={rowsWereSortable}
         >
           {renderCells(row, rowIndex)}
         </NumberedBodyRow>
@@ -1040,6 +1048,7 @@ export function DataTableBody<TData extends RowData>({
                           canDrag={canDragRow(item.row)}
                           dragFromRow={dragFromRow}
                           canDropOn={canDropOn}
+                          rowsWereSortable={rowsWereSortable}
                         >
                           {renderCells(item.row, rowIndex)}
                         </NumberedBodyRow>

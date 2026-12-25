@@ -283,6 +283,103 @@ describe("table mode text editor", () => {
   })
 })
 
+describe("cell editor after a press whose release never comes", () => {
+  const editingCell = (table: () => DataTableInstance<Person>) =>
+    table().getState().editingCell
+
+  /** Opens the Name editor of the first row with "Maya" typed in it. */
+  function openEditor() {
+    const save = vi.fn()
+    const { table } = mount({
+      enableEditing: true,
+      editDisplayMode: "cell",
+      onEditingCellSave: ({ value }) => save(value),
+    })
+    act(() => table().setEditingCell({ rowId: "1", columnId: "name" }))
+    fireEvent.change(screen.getByDisplayValue("Mason"), {
+      target: { value: "Maya" },
+    })
+    return { table, saved: () => save.mock.calls.flat() }
+  }
+
+  const press = (target: Element) => {
+    fireEvent.pointerDown(target, { buttons: 1 })
+    fireEvent.mouseDown(target, { buttons: 1 })
+  }
+
+  /** A press next to the table, which takes the focus out of the editor. */
+  const pressOutside = () => {
+    press(document.body)
+    fireEvent.blur(screen.getByDisplayValue("Maya"))
+  }
+
+  it.each([
+    ["a key goes down", () => fireEvent.keyDown(document.body, { key: "Tab" })],
+    [
+      "the pointer moves with no button down",
+      () => fireEvent.pointerMove(document.body, { buttons: 0 }),
+    ],
+    [
+      "the mouse moves with no button down",
+      () => fireEvent.mouseMove(document.body, { buttons: 0 }),
+    ],
+    ["the window loses the focus", () => fireEvent.blur(window)],
+  ])("closes the editor that was left once %s", (_, happen) => {
+    const { table, saved } = openEditor()
+    pressOutside()
+    expect(editingCell(table)).toEqual({ rowId: "1", columnId: "name" })
+    happen()
+    expect(editingCell(table)).toBeNull()
+    expect(saved()).toEqual(["Maya"])
+  })
+
+  it.each([
+    [
+      "the pointer moves with the button down",
+      () => fireEvent.pointerMove(document.body, { buttons: 1 }),
+    ],
+    [
+      "a held key repeats",
+      () => fireEvent.keyDown(document.body, { key: "a", repeat: true }),
+    ],
+    // The modifier of a Shift, Ctrl or Cmd click can be a moment late.
+    ...["Shift", "Control", "Alt", "Meta"].map(
+      (key): [string, () => boolean] => [
+        `only ${key} goes down`,
+        () => fireEvent.keyDown(document.body, { key }),
+      ]
+    ),
+    ["something else loses the focus", () => fireEvent.blur(document.body)],
+  ])("waits for the release while %s", async (_, happen) => {
+    const { table, saved } = openEditor()
+    pressOutside()
+    happen()
+    expect(editingCell(table)).toEqual({ rowId: "1", columnId: "name" })
+    fireEvent.mouseUp(document.body)
+    await waitFor(() => expect(editingCell(table)).toBeNull())
+    expect(saved()).toEqual(["Maya"])
+  })
+
+  it("saves once and closes on Enter", () => {
+    const { table, saved } = openEditor()
+    const input = screen.getByDisplayValue("Maya")
+    press(input)
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(editingCell(table)).toBeNull()
+    expect(saved()).toEqual(["Maya"])
+  })
+
+  it("closes without a save on Escape", () => {
+    const { table, saved } = openEditor()
+    const input = screen.getByDisplayValue("Maya")
+    press(input)
+    fireEvent.keyDown(input, { key: "Escape" })
+    expect(editingCell(table)).toBeNull()
+    expect(saved()).toEqual([])
+    expect(screen.getByRole("button", { name: "Mason" })).toBeTruthy()
+  })
+})
+
 describe("keys of an input method", () => {
   // Safari ends the composition before the key press, which then only has the
   // key code.
