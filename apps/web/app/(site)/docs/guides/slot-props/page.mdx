@@ -37,21 +37,24 @@ Your props are merged with the table's own, so you add to the built-in behavior 
 
 A function for a part of the rows (`bodyRow`, `bodyCell`, `detailPanel`, `editField`, `selectCheckbox`, `skeleton`) runs when its row is drawn. Rows are drawn again when the data, the sorting, the filters, the page or the expanded rows change, so a function can read those from `table.getState()`.
 
-To stay fast, rows are **not** drawn again for state they don't show themselves: whether the table is full screen, its density, whether the filter row, the search box or the advanced filter dialog is open, whether a row is being created, and which **other** rows are selected or being edited. If your function reads such state, name it in `stateSelector` **and** write the function inline. Your component then renders again when the state changes, and the new function redraws the rows. It takes both: with `stateSelector` alone your component renders again but hands the table the function it already had, and without `stateSelector` your component does not render when the state changes, so an inline function is not made again.
+To stay fast, rows are **not** drawn again for state they don't show themselves: whether the table is full screen, its density, whether the filter row, the search box or the advanced filter dialog is open, whether a row is being created, and which **other** rows are selected or being edited. If your function shows such state, keep that state in your own component and write the function inline, so that it uses the value. When the value changes your component renders again, and the new function redraws the rows:
 
 ```tsx
+const [isFullscreen, setIsFullscreen] = useState(false)
+
 const table = useDataTable({
   data,
   columns,
-  stateSelector: (state) => state.isFullscreen,
+  state: { isFullscreen },
+  onIsFullscreenChange: setIsFullscreen,
   slotProps: {
-    // Written here, not kept in a constant or `useMemo`.
-    bodyRow: ({ table }) => ({
-      className: table.getState().isFullscreen ? "text-base" : undefined,
-    }),
+    // Written here, not kept in a constant.
+    bodyRow: () => ({ className: isFullscreen ? "text-base" : undefined }),
   },
 })
 ```
+
+Without React Compiler you can also leave the state in the table: name it in `stateSelector`, and read it with `table.getState()` in an inline function. With React Compiler that does not redraw the rows: it sees that the function uses no value of your component, and keeps the first one.
 
 Rows are not drawn again for loading, saving or the next page being fetched either. `isLoading`, `isSaving` and `isFetchingNextPage` are options that you pass, not table state, so `stateSelector` and `table.Subscribe` never see them. Your component already renders when you change one of them, so a function written inline follows it. For a function that is kept in a constant or `useMemo`, pass the value through the table's `meta` option (not a column's `meta`) and read it from `table.options.meta`. Rows are drawn again when a value in it changes:
 

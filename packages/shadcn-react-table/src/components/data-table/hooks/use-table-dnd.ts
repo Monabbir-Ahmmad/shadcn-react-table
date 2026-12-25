@@ -33,12 +33,17 @@ type DragData = { type?: string; rowId?: string; columnId?: string }
 const dataOf = (item: { data: { current?: unknown } }) =>
   (item.data.current ?? {}) as DragData
 
-/** Whether a point is in the column of this header cell, at any height.
- *  Measured now: a pinned header stays in place while the table scrolls under
- *  it, which the rects taken at the start of the drag do not know. */
-function isInColumnOf(container: DroppableContainer, x: number) {
-  const rect = container.node.current?.getBoundingClientRect()
-  return !!rect && x >= rect.left && x <= rect.right
+/** From the left edge of these header cells to the right one. Measured now: a
+ *  pinned header stays in place while the table scrolls under it, which the
+ *  rects taken at the start of the drag do not know. */
+function getExtent(containers: DroppableContainer[]) {
+  const rects = containers.flatMap(
+    (c) => c.node.current?.getBoundingClientRect() ?? []
+  )
+  return {
+    left: Math.min(...rects.map((rect) => rect.left)),
+    right: Math.max(...rects.map((rect) => rect.right)),
+  }
 }
 
 export function useTableDnd<TData extends RowData>(
@@ -103,29 +108,28 @@ export function useTableDnd<TData extends RowData>(
     )
     const sorted = new Set(table.getCenterVisibleLeafColumns().map((c) => c.id))
     if (args.pointerCoordinates) {
-      const pinned = new Set(
-        [
-          ...table.getStartVisibleLeafColumns(),
-          ...table.getEndVisibleLeafColumns(),
-        ].map((c) => c.id)
-      )
-      // Over a pinned column the dragged one is over itself: it keeps
-      // following the pointer, and letting go leaves it where it was. Both
-      // the pointer and the middle of the dragged header have to be over a
-      // pinned column; either one alone is not enough. The pointer holds a
-      // wide column far from its middle, and is over the pinned column while
-      // the header is still beside it. Held by its other end, the middle of
-      // that header is over the pinned column while the pointer is still on
-      // the column next to it.
-      const { left, width } = args.collisionRect
-      const overPinned = (x: number) =>
-        headers.some(
-          (c) => pinned.has(dataOf(c).columnId!) && isInColumnOf(c, x)
+      // Over the pinned columns of a side the dragged one is over itself: it
+      // keeps following the pointer, and letting go leaves it where it was.
+      // The middle of its header has to be there too, or past them, off the
+      // table: the pointer can hold a wide column by one end, and be over the
+      // pinned columns while most of the header is still beside them.
+      const { x } = args.pointerCoordinates
+      const middle = args.collisionRect.left + args.collisionRect.width / 2
+      const surface =
+        dt(table).refs.tableContainerRef.current?.getBoundingClientRect()
+      const isHeld = [
+        table.getStartVisibleLeafColumns(),
+        table.getEndVisibleLeafColumns(),
+      ].some((side) => {
+        const ids = new Set(side.map((c) => c.id))
+        const { left, right } = getExtent(
+          headers.filter((c) => ids.has(dataOf(c).columnId!))
         )
-      if (
-        overPinned(args.pointerCoordinates.x) &&
-        overPinned(left + width / 2)
-      ) {
+        if (!surface || x < left || x > right) return false
+        const isLeftSide = left - surface.left < surface.right - right
+        return isLeftSide ? middle <= right : middle >= left
+      })
+      if (isHeld) {
         return headers
           .filter((c) => c.id === args.active.id)
           .map((c) => ({ id: c.id, data: { droppableContainer: c } }))

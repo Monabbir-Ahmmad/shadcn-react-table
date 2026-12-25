@@ -99,6 +99,15 @@ function isUnderModal(paper: HTMLElement) {
 const isInDialog = (paper: HTMLElement) =>
   paper.parentElement?.closest('[role="dialog"], [role="alertdialog"]') != null
 
+/** Whether a dialog, popover or menu is open that is no part of the paper and
+ *  that the paper is not in either. In a dialog it gets Escape before it. */
+const hasLayerBeside = (paper: HTMLElement) =>
+  Array.from(
+    document.querySelectorAll(
+      '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+    )
+  ).some((layer) => !layer.contains(paper) && !paper.contains(layer))
+
 /** The tables that are in full screen now. */
 const fullscreenPapers = new Set<HTMLElement>()
 
@@ -136,6 +145,7 @@ export function useFullscreenModal({
   const wasUnderModalRef = React.useRef(false)
   const hadPopupRef = React.useRef(false)
   const hadTooltipRef = React.useRef(false)
+  const hadLayerBesideRef = React.useRef(false)
   // Whether a layer of the page took the key before the page itself got it.
   const wasTakenRef = React.useRef(false)
 
@@ -148,9 +158,12 @@ export function useFullscreenModal({
       // A key that something in the page used is not for full screen. One that
       // a layer took first is another matter, while a tooltip shows or the
       // table is in a dialog: the tooltip closes on Escape as the table does,
-      // and the dialog closes or stays open by itself.
+      // and the dialog closes or stays open by itself. A popup over the two
+      // took the key for itself.
       const byLayer =
-        wasTakenRef.current && (hadTooltipRef.current || isInDialog(paper))
+        wasTakenRef.current &&
+        (hadTooltipRef.current ||
+          (isInDialog(paper) && !hadLayerBesideRef.current))
       if (event.defaultPrevented && !byLayer) return
       // A popup of the table can be such a layer, and gone by now: the key
       // was its own.
@@ -189,6 +202,7 @@ export function useFullscreenModal({
       if (event.key !== "Escape" && event.key !== "Tab") return
       wasUnderModalRef.current = isUnderModal(paper)
       hadPopupRef.current = paper.querySelector(OPEN_POPUP) !== null
+      hadLayerBesideRef.current = hasLayerBeside(paper)
       hadTooltipRef.current =
         document.querySelector('[role="tooltip"]') !== null
     }

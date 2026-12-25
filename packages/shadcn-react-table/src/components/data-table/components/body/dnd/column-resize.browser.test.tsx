@@ -187,6 +187,55 @@ describe("column resizing", () => {
     expect(Math.abs(widthOf("Alpha") - widthOf("Bravo"))).toBeLessThan(2)
   })
 
+  // The group has a header cell, and a handle, on each side of the pinned edge.
+  it.each([
+    ["the pinned columns", 0, ["a"]],
+    ["the other columns", 1, ["b", "c"]],
+  ] as const)(
+    "fits only %s from their part of a group's header",
+    async (_, index, fitted) => {
+      // Sets its sizes from the ones it last rendered.
+      function Owner() {
+        const [columnSizing, setColumnSizing] = React.useState<
+          Record<string, number>
+        >({ a: 300, b: 300, c: 300 })
+        return (
+          <Table
+            columns={[
+              {
+                id: "group",
+                header: "Group",
+                columns: [
+                  ...columns,
+                  { id: "c", accessorFn: (row) => row.b, header: "Charlie" },
+                ],
+              },
+            ]}
+            enableColumnPinning
+            initialState={{ columnPinning: { left: ["a"] } }}
+            state={{ columnSizing }}
+            onColumnSizingChange={(updater) =>
+              setColumnSizing(
+                typeof updater === "function" ? updater(columnSizing) : updater
+              )
+            }
+          />
+        )
+      }
+      render(<Owner />)
+      await nextFrame()
+      const handles = document.querySelectorAll<HTMLElement>(
+        'th[data-column-id="group"] [role="separator"]'
+      )
+      expect(handles).toHaveLength(2)
+      handles[index]!.focus()
+      await userEvent.keyboard("{Enter}")
+      await nextFrame()
+      const changed = ["a", "b", "c"].filter((id) => sizeOf(id) !== 300)
+      expect(changed).toEqual(fitted)
+    }
+  )
+
   it("autosizes a growing column with a real double click", async () => {
     render(<Table layoutMode="grid" width={1000} />)
     await nextFrame()

@@ -1,10 +1,11 @@
 import { transformAsync } from "@babel/core"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import reactCompiler from "babel-plugin-react-compiler"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { FullscreenTable } from "../../../../test/react-compiler/fullscreen-table"
 import { UserTable } from "../../../../test/react-compiler/user-table"
 
 // Vitest globals are off, so Testing Library does not auto-unmount.
@@ -27,6 +28,16 @@ describe("DataTable — under React Compiler", () => {
     rerender(<UserTable users={[{ id: "1", name: "Lily" }]} />)
     expect(screen.queryByText("Mason")).toBeNull()
     expect(screen.getByText("Lily")).toBeTruthy()
+  })
+
+  it("redraws rows whose functions use the component's own state", () => {
+    expect(FullscreenTable.toString()).toMatch(/\$\[\d+\] !== isFullscreen/)
+    render(<FullscreenTable />)
+    const row = () => screen.getByText("Mason").closest("tr")!
+    expect(row().className).not.toContain("text-base")
+    fireEvent.click(screen.getByRole("button", { name: "Enter full screen" }))
+    expect(row().className).toContain("text-base")
+    expect(screen.queryByText("large")).not.toBeNull()
   })
 
   // The table's source is copied into the app, so the app's compiler sees it

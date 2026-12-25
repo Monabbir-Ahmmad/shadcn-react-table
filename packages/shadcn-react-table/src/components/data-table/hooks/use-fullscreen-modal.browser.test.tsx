@@ -140,6 +140,23 @@ async function openTwo() {
   await settle()
 }
 
+/** A button with a popup that it does not say is open. */
+function Hint() {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        <button type="button" onClick={() => setOpen(true)}>
+          Hint
+        </button>
+      </PopoverAnchor>
+      <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
+        Hint body
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 describe("full screen: Tab", () => {
   it.each([
     ["row actions", { enableEditing: true, editDisplayMode: "row" }],
@@ -366,21 +383,6 @@ describe("full screen: Escape", () => {
   })
 
   it("closes a popup whose button does not say that it is open", async () => {
-    function Hint() {
-      const [open, setOpen] = React.useState(false)
-      return (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverAnchor asChild>
-            <button type="button" onClick={() => setOpen(true)}>
-              Hint
-            </button>
-          </PopoverAnchor>
-          <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
-            Hint body
-          </PopoverContent>
-        </Popover>
-      )
-    }
     await openFromPage({ renderTopToolbarCustomActions: () => <Hint /> })
     button("Hint").focus()
     await press("{Enter}")
@@ -652,6 +654,28 @@ describe.each([
     expect(changes).toEqual(
       name === "a dialog that stays open on Escape" ? [] : [false]
     )
+  })
+
+  it("closes a popup first, whose button does not say that it is open", async () => {
+    changes = []
+    render(
+      <Around>
+        <Table renderTopToolbarCustomActions={() => <Hint />} />
+      </Around>
+    )
+    await settle()
+    act(() => table.setIsFullscreen(true))
+    await settle()
+    button("Hint").focus()
+    await press("{Enter}")
+    expect(screen.queryByText("Hint body")).not.toBeNull()
+    await expect.poll(tooltips).toEqual([])
+    await press("{Escape}")
+    await expect.poll(() => screen.queryByText("Hint body")).toBeNull()
+    expect(isFullscreen()).toBe(true)
+    expect(changes).toEqual([])
+    await press("{Escape}")
+    expect(isFullscreen()).toBe(false)
   })
 
   it.each(names)("leaves while a tooltip shows (%s)", async (name) => {

@@ -303,6 +303,52 @@ describe("column reordering", () => {
     expect(instance.getState().columnOrder).toEqual([])
   })
 
+  // The middle of the dragged header is then past the pinned column, off the
+  // table: held by the grip on its inner side, or wider than the pinned one.
+  it.each<{ side: "left" | "right"; order: string[]; at: number }>([
+    { side: "left", order: ["Alpha", "Bravo", "Charlie", "Delta"], at: 0.2 },
+    { side: "right", order: ["Delta", "Bravo", "Charlie", "Alpha"], at: 0.8 },
+  ])(
+    "leaves the order alone after a drop on the outer end of a column pinned to the $side",
+    async ({ side, order, at }) => {
+      const byLabel: Record<string, DataTableColumnDef<Row>> = {
+        Alpha: { ...columns[0]!, size: 150 },
+        Bravo: columns[1]!,
+        Charlie: columns[2]!,
+        Delta: {
+          id: "d",
+          accessorFn: (row) => row.c,
+          header: "Delta",
+          size: 350,
+          // The grip is on the side of the table's middle.
+          meta: { align: side === "left" ? "right" : "left" },
+        },
+      }
+      render(
+        <Table
+          columns={order.map((label) => byLabel[label]!)}
+          enableColumnOrdering
+          enableColumnPinning
+          // The surface would scroll after the header that leaves it, and take
+          // the pinned column away from the pointer.
+          slotProps={{ surface: { style: { overflow: "clip" } } }}
+          initialState={{ columnPinning: { [side]: ["a"] } }}
+        />
+      )
+      await nextFrame()
+      const pinned = headOf("Alpha").getBoundingClientRect()
+      const release = await holdAt(columnGrip("Delta"), {
+        x: pinned.left + pinned.width * at,
+        y: centerOf(headOf("Alpha")).y,
+      })
+      const middle = centerOf(headOf("Delta")).x
+      if (side === "left") expect(middle).toBeLessThan(pinned.left)
+      else expect(middle).toBeGreaterThan(pinned.right)
+      await release()
+      expect(headerOrder(order)).toEqual(order)
+    }
+  )
+
   // The grip follows the label, so a wide column is held far from its centre:
   // the pointer is over the pinned column while the header is still beside it.
   it.each<{

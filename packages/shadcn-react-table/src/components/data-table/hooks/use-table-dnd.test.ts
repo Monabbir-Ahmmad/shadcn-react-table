@@ -66,7 +66,10 @@ const detect = (
 const setup = (enableRowOrdering = true, canGroup = true) =>
   renderHook(() =>
     useTableDnd({
-      dataTable: { enableRowOrdering },
+      dataTable: {
+        enableRowOrdering,
+        refs: { tableContainerRef: { current: null } },
+      },
       getColumn: () => ({ getCanGroup: () => canGroup }),
       getStartVisibleLeafColumns: () => [{ id: "pinned" }],
       getCenterVisibleLeafColumns: () => [{ id: "dragged" }, { id: "name" }],
