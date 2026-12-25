@@ -12,6 +12,7 @@ import { DataTablePagination } from "./data-table-pagination"
 import { dt } from "../../core/internal"
 import { MOTION_TIMING_CLASS } from "../../core/motion"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
+import { useRegionState } from "../region"
 
 interface DataTableBottomToolbarProps<TData extends RowData> {
   table: DataTableInstance<TData>
@@ -20,9 +21,10 @@ interface DataTableBottomToolbarProps<TData extends RowData> {
 /**
  * The bottom toolbar region. Honors a `renderBottomToolbar` override; otherwise
  * lays out optional custom actions alongside the bottom pagination control,
- * rendering nothing when neither is present.
+ * rendering nothing when neither is present. `DataTable` draws it inside a
+ * region, which follows the table state for it.
  */
-export function DataTableBottomToolbar<TData extends RowData>({
+export function DataTableBottomToolbarContent<TData extends RowData>({
   table,
 }: DataTableBottomToolbarProps<TData>) {
   const {
@@ -79,4 +81,15 @@ export function DataTableBottomToolbar<TData extends RowData>({
       )}
     </div>
   )
+}
+
+/**
+ * The bottom toolbar for your own layout. It follows the table state by
+ * itself, as it does inside `DataTable` (see `useRegionState`).
+ */
+export function DataTableBottomToolbar<TData extends RowData>(
+  props: DataTableBottomToolbarProps<TData>
+) {
+  useRegionState(props.table)
+  return <DataTableBottomToolbarContent {...props} />
 }

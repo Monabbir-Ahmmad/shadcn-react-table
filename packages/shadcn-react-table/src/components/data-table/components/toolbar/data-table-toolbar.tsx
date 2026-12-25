@@ -23,6 +23,7 @@ import {
 import { hasFilterableColumn } from "../../helpers/grid-rows"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { useLayoutGlide } from "../../hooks/use-layout-glide"
+import { useRegionState } from "../region"
 
 /**
  * Glides the toolbar's two item groups. Renders nothing; it sits before the
@@ -45,16 +46,7 @@ function ToolbarGlide({
   return null
 }
 
-/**
- * Top toolbar. Left region: title slot + consumer toolbar actions. Right
- * region: the MRT-ordered icon cluster (global search → filters funnel →
- * column visibility → density → full screen).
- */
-export function DataTableToolbar<TData extends RowData>({
-  table,
-  toolbarRef,
-  searchInputRef,
-}: {
+interface DataTableToolbarProps<TData extends RowData> {
   table: DataTableInstance<TData>
   /** Optional ref forwarded to the toolbar root. Defaults to the instance's
    *  `topToolbarRef` when rendered by `DataTable`. */
@@ -62,7 +54,19 @@ export function DataTableToolbar<TData extends RowData>({
   /** Optional ref forwarded to the global-search input. Defaults to the
    *  instance's `searchInputRef` when rendered by `DataTable`. */
   searchInputRef?: React.RefObject<HTMLInputElement | null>
-}) {
+}
+
+/**
+ * Top toolbar. Left region: title slot + consumer toolbar actions. Right
+ * region: the MRT-ordered icon cluster (global search → filters funnel →
+ * column visibility → density → full screen). `DataTable` draws it inside a
+ * region, which follows the table state for it.
+ */
+export function DataTableToolbarContent<TData extends RowData>({
+  table,
+  toolbarRef,
+  searchInputRef,
+}: DataTableToolbarProps<TData>) {
   const {
     title,
     renderTopToolbarCustomActions,
@@ -173,4 +177,15 @@ export function DataTableToolbar<TData extends RowData>({
       {enableAdvancedFilter && <DataTableFilterPanel table={table} />}
     </>
   )
+}
+
+/**
+ * The top toolbar for your own layout. It follows the table state by itself,
+ * as it does inside `DataTable` (see `useRegionState`).
+ */
+export function DataTableToolbar<TData extends RowData>(
+  props: DataTableToolbarProps<TData>
+) {
+  useRegionState(props.table)
+  return <DataTableToolbarContent {...props} />
 }

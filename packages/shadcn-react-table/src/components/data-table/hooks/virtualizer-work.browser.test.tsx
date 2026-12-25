@@ -134,6 +134,25 @@ describe("a table without virtualization", () => {
   })
 })
 
+describe("a replaced top toolbar of a table with row virtualization", () => {
+  it("is not drawn again while the rows scroll", async () => {
+    const toolbar = vi.fn(() => null)
+    render(<Table enableRowVirtualization renderTopToolbar={toolbar} />)
+    await settle()
+    const first = shownRow()
+    toolbar.mockClear()
+    for (const offset of [1000, 2000, 3000, 4000]) {
+      surface().scrollTop = offset
+      await nextFrame()
+    }
+    await settle()
+    // The table drew other rows meanwhile.
+    expect(shownRow()).not.toBe(first)
+    expect(document.querySelector(`tr[data-row-id="${first}"]`)).toBeNull()
+    expect(toolbar).not.toHaveBeenCalled()
+  })
+})
+
 describe("the detail panels of a table with row virtualization", () => {
   const panel = vi.fn()
   const DetailPanel = ({ text }: { text: string }) => (

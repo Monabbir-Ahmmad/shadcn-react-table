@@ -34,10 +34,10 @@ import {
   DataTableAlertBanner,
   DataTableHeadOverlayBanner,
 } from "../components/toolbar/data-table-alert-banner"
-import { DataTableBottomToolbar } from "../components/toolbar/data-table-bottom-toolbar"
+import { DataTableBottomToolbarContent } from "../components/toolbar/data-table-bottom-toolbar"
 import { DataTableDropToGroupZone } from "../components/toolbar/data-table-grouping"
 import { DataTablePagination } from "../components/toolbar/data-table-pagination"
-import { DataTableToolbar } from "../components/toolbar/data-table-toolbar"
+import { DataTableToolbarContent } from "../components/toolbar/data-table-toolbar"
 import { EDITING_STATE, region } from "../components/region"
 import {
   GridSyncContext,
@@ -71,14 +71,28 @@ import {
 } from "./motion"
 import { usePresence } from "../hooks/use-presence"
 
+/**
+ * The app's own top toolbar (`renderTopToolbar`). A part of its own, so that
+ * it is drawn in a region like the toolbar it replaces, and again for the
+ * same state.
+ */
+function CustomTopToolbar<TData extends RowData>({
+  table,
+}: {
+  table: DataTableInstance<TData>
+}) {
+  return <>{dt(table).renderTopToolbar?.({ table })}</>
+}
+
 // The parts around the body re-render on their own state, not on every change
 // to the table (see components/region.tsx). The edit modal shows the edit
 // draft, so it is not one of them.
-const ToolbarRegion = region(DataTableToolbar)
+const ToolbarRegion = region(DataTableToolbarContent)
+const CustomTopToolbarRegion = region(CustomTopToolbar)
 const AlertBannerRegion = region(DataTableAlertBanner)
 const HeadOverlayBannerRegion = region(DataTableHeadOverlayBanner)
 const PaginationRegion = region(DataTablePagination)
-const BottomToolbarRegion = region(DataTableBottomToolbar)
+const BottomToolbarRegion = region(DataTableBottomToolbarContent)
 const DropToGroupZoneRegion = region(DataTableDropToGroupZone)
 const HeaderRegion = region(DataTableHeader, EDITING_STATE)
 const FooterRegion = region(DataTableFooter)
@@ -734,18 +748,20 @@ function DataTableRoot<TData extends RowData>({
         <div role="status" aria-live="polite" className="sr-only">
           {isLoading ? localization.loading : ""}
         </div>
-        {renderTopToolbar
-          ? renderTopToolbar({ table })
-          : enableTopToolbar && (
-              <ToolbarRegion
-                table={table}
-                config={dt(table)}
-                // Forwarding the exposed ref objects as props (not reading
-                // .current during render).
-                toolbarRef={refs.topToolbarRef}
-                searchInputRef={refs.searchInputRef}
-              />
-            )}
+        {renderTopToolbar ? (
+          <CustomTopToolbarRegion table={table} config={dt(table)} />
+        ) : (
+          enableTopToolbar && (
+            <ToolbarRegion
+              table={table}
+              config={dt(table)}
+              // Forwarding the exposed ref objects as props (not reading
+              // .current during render).
+              toolbarRef={refs.topToolbarRef}
+              searchInputRef={refs.searchInputRef}
+            />
+          )
+        )}
         {positionToolbarAlertBanner === "top" && (
           <AlertBannerRegion table={table} config={dt(table)} />
         )}

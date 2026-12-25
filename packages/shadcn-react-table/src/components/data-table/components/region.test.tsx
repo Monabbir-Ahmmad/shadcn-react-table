@@ -1,11 +1,22 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { OwnToolbarsTable } from "../../../../test/react-compiler/own-toolbars-table"
 import { ToolbarEditingTable } from "../../../../test/react-compiler/toolbar-editing-table"
 import { DataTable } from "../core/data-table"
+import { DataTableProvider } from "../core/table-context"
 import type { DataTableColumnDef } from "../core/table-types"
 import type { DataTableInstance, UseDataTableOptions } from "../core/types"
 import { useDataTable } from "../core/use-data-table"
+import { DataTableBottomToolbar } from "./toolbar/data-table-bottom-toolbar"
+import { DataTableToolbar } from "./toolbar/data-table-toolbar"
 
 // Vitest globals are off, so Testing Library does not auto-unmount.
 afterEach(cleanup)
@@ -91,8 +102,10 @@ const otherState: [slice: string, change: () => void][] = [
 ]
 
 describe.each([
+  "renderTopToolbar",
   "renderTopToolbarCustomActions",
   "renderToolbarInternalActions",
+  "renderBottomToolbar",
   "renderBottomToolbarCustomActions",
 ] as const)("%s", (option) => {
   const draw = (fn: Draw): Options => ({ [option]: fn })
@@ -145,6 +158,159 @@ describe.each([
     }
   )
 })
+
+it("draws the top toolbar that the latest render of its holder passes", () => {
+  const top = (label: string): Options => ({
+    renderTopToolbar: () => <output data-testid="top">{label}</output>,
+  })
+  const { rerender } = render(<Table {...top("first")} />)
+  expect(text("top")).toBe("first")
+  rerender(<Table {...top("second")} />)
+  expect(text("top")).toBe("second")
+  // Still the first thing that the card shows.
+  const card = document.querySelector('[data-slot="data-table"]')!
+  expect(screen.getByTestId("top").parentElement).toBe(card)
+  expect(
+    screen
+      .getByTestId("top")
+      .compareDocumentPosition(
+        card.querySelector('[data-slot="data-table-surface"]')!
+      ) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
+})
+
+// A toolbar in an app's own layout, inside DataTableProvider: next to the
+// table, and without it. It follows the state by itself, as inside the table.
+function OwnLayout({
+  part,
+  withTable,
+  ...options
+}: Options & {
+  part: "DataTableToolbar" | "DataTableBottomToolbar"
+  withTable: boolean
+}) {
+  const instance = useDataTable<Row>({
+    columns,
+    data,
+    getRowId: (row) => row.id,
+    enableAnimations: false,
+    enableEditing: true,
+    enableRowSelection: true,
+    // The app draws the top toolbar instead of the table. The bottom one
+    // stays on, as `enableBottomToolbar` turns the app's off too: the table
+    // then draws its own as well, and the tests read the app's.
+    enableTopToolbar: false,
+    ...options,
+  })
+  keep(instance)
+  return (
+    <DataTableProvider table={instance}>
+      <div data-testid="own">
+        {part === "DataTableToolbar" ? (
+          <DataTableToolbar table={instance} />
+        ) : (
+          <DataTableBottomToolbar table={instance} />
+        )}
+      </div>
+      {withTable && <DataTable table={instance} />}
+    </DataTableProvider>
+  )
+}
+
+const own = () => within(screen.getByTestId("own"))
+
+describe.each([
+  ["next to the table", true],
+  ["without the table", false],
+] as const)("a toolbar in an app's own layout, %s", (_, withTable) => {
+  describe.each([
+    ["DataTableToolbar", "renderTopToolbarCustomActions"],
+    ["DataTableToolbar", "renderToolbarInternalActions"],
+    ["DataTableBottomToolbar", "renderBottomToolbar"],
+    ["DataTableBottomToolbar", "renderBottomToolbarCustomActions"],
+  ] as const)("%s: %s", (part, option) => {
+    const layout = (options: Options = {}) =>
+      render(
+        <OwnLayout
+          part={part}
+          withTable={withTable}
+          {...{
+            [option]: (({ table }) => (
+              <output data-testid="read">{read(table)}</output>
+            )) satisfies Draw,
+          }}
+          {...options}
+        />
+      )
+    const shown = () => own().getByTestId("read").textContent
+
+    it.each(otherState)("is drawn again when %s changes", (_, change) => {
+      layout()
+      const before = shown()
+      act(change)
+      expect(shown()).not.toBe(before)
+      expect(shown()).toBe(read(table))
+    })
+
+    it.each(editState)(
+      "is not drawn again when %s changes",
+      (_, options, change) => {
+        layout(options)
+        const before = shown()
+        expect(before).toBe(read(table))
+        act(change)
+        expect(read(table)).not.toBe(before)
+        expect(shown()).toBe(before)
+        // The next change to other state reaches it.
+        act(() => table.setDensity("compact"))
+        expect(shown()).toBe(read(table))
+      }
+    )
+  })
+
+  // The toolbars' own controls read the state too.
+  it("opens the search box of DataTableToolbar from its button", () => {
+    render(<OwnLayout part="DataTableToolbar" withTable={withTable} />)
+    expect(own().queryByRole("textbox")).toBeNull()
+    fireEvent.click(own().getByRole("button", { name: "Search" }))
+    expect(own().getByRole("textbox")).toBeTruthy()
+  })
+
+  it("shows the page of DataTableBottomToolbar after its next button", () => {
+    render(
+      <OwnLayout
+        part="DataTableBottomToolbar"
+        withTable={withTable}
+        initialState={{ pagination: { pageIndex: 0, pageSize: 1 } }}
+      />
+    )
+    expect(own().getByText("1–1 of 2")).toBeTruthy()
+    fireEvent.click(own().getByRole("button", { name: "Go to next page" }))
+    expect(own().getByText("2–2 of 2")).toBeTruthy()
+  })
+})
+
+// An app component that places the toolbars is compiled as well. The compiler
+// keeps its functions, and the component is not drawn again for the state:
+// the toolbars show a change because they follow the state themselves.
+it.each([
+  ["next to the table", true],
+  ["without the table", false],
+])(
+  "follows the state in toolbars that a compiled component places, %s",
+  (_, withTable) => {
+    expect(OwnToolbarsTable.toString()).toMatch(/\$\[\d+\]/)
+    expect(OwnToolbarsTable.toString()).not.toContain("=>")
+    render(<OwnToolbarsTable withTable={withTable} />)
+    const shown = () => [
+      within(screen.getByRole("banner")).getByText(/^top /).textContent,
+      within(screen.getByRole("contentinfo")).getByText(/^bottom /).textContent,
+    ]
+    expect(shown()).toEqual(["top comfortable", "bottom comfortable"])
+    fireEvent.click(screen.getByRole("button", { name: /density/i }))
+    expect(shown()).toEqual(["top compact", "bottom compact"])
+  }
+)
 
 // React Compiler keeps a function that uses no value of the component: the
 // toolbar still shows the old value where it reads the table, and the new one

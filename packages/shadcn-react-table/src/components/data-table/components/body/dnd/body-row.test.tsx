@@ -202,10 +202,11 @@ describe("DataTableDndProvider", () => {
       tables++
       return null
     }
+    // The table draws its caption itself, so this counts its renders.
     const children = (
       <>
-        <Table renderTopToolbar={count} />
-        <Table renderTopToolbar={count} enableRowDragging />
+        <Table renderCaption={count} />
+        <Table renderCaption={count} enableRowDragging />
       </>
     )
     const ui = () => <DataTableDndProvider>{children}</DataTableDndProvider>

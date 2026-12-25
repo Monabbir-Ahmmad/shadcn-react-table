@@ -33,6 +33,20 @@ interface RegionProps {
 }
 
 /**
+ * Re-renders the calling part when table state changes, except the `skip`
+ * slices it never shows. For a part that is drawn outside a region: one that
+ * an app places in its own layout.
+ */
+export function useRegionState(
+  table: unknown,
+  skip: ReadonlySet<string> = TRANSIENT_STATE
+): void {
+  useTableState(table as DataTableInstance<RowData>, (state) =>
+    Object.fromEntries(Object.entries(state).filter(([key]) => !skip.has(key)))
+  )
+}
+
+/**
  * Wraps a part of the table (toolbar, header, pagination…) so it re-renders
  * when its props change or when table state changes, except the `skip`
  * slices it never shows. Consumer render props inside it still see every
@@ -45,11 +59,7 @@ export function region<P extends object>(
   // `config` only makes the memo compare a new value; the wrapped parts
   // ignore it.
   function Region(props: Omit<P, "table"> & RegionProps) {
-    useTableState(props.table as DataTableInstance<RowData>, (state) =>
-      Object.fromEntries(
-        Object.entries(state).filter(([key]) => !skip.has(key))
-      )
-    )
+    useRegionState(props.table, skip)
     return <Component {...(props as unknown as P)} />
   }
   Region.displayName = `Region(${Component.displayName ?? Component.name})`

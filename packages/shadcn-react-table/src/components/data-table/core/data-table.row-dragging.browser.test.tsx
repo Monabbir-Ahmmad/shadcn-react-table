@@ -132,6 +132,7 @@ describe("dragging rows between tables", () => {
   })
 
   it("marks the table under the row without rendering the tables again", async () => {
+    // A table draws its caption itself, so this counts the tables' renders.
     const renders = vi.fn(() => null)
     render(
       <DataTableDndProvider>
@@ -139,14 +140,10 @@ describe("dragging rows between tables", () => {
           <Table
             label="Left"
             data={rows("left")}
-            renderTopToolbar={renders}
+            renderCaption={renders}
             onRowDragEnd={() => {}}
           />
-          <Table
-            label="Right"
-            data={rows("right")}
-            renderTopToolbar={renders}
-          />
+          <Table label="Right" data={rows("right")} renderCaption={renders} />
         </div>
       </DataTableDndProvider>
     )
