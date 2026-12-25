@@ -136,6 +136,66 @@ describe("useTableDnd collisionDetection", () => {
   })
 })
 
+describe("useTableDnd column drag over a pinned column", () => {
+  // Header cells are measured where they are now, so these have an element.
+  const header = (id: string, left: number) => {
+    const r = rect(left, 0, 100)
+    return {
+      ...container(id, "column", r),
+      node: { current: { getBoundingClientRect: () => r } },
+    } as unknown as DroppableContainer
+  }
+
+  it.each([
+    { side: "start", direction: "ltr", pinnedOn: "left" },
+    { side: "end", direction: "rtl", pinnedOn: "left" },
+    { side: "end", direction: "ltr", pinnedOn: "right" },
+    { side: "start", direction: "rtl", pinnedOn: "right" },
+  ] as const)(
+    "has the columns pinned to the $side on the $pinnedOn in a $direction table",
+    ({ side, direction, pinnedOn }) => {
+      const collisionDetection = renderHook(() =>
+        useTableDnd({
+          dataTable: {
+            direction,
+            refs: { tableContainerRef: { current: null } },
+          },
+          getColumn: () => ({ getCanGroup: () => false }),
+          getStartVisibleLeafColumns: () =>
+            side === "start" ? [{ id: "pinned" }] : [],
+          getCenterVisibleLeafColumns: () => [
+            { id: "dragged" },
+            { id: "name" },
+          ],
+          getEndVisibleLeafColumns: () =>
+            side === "end" ? [{ id: "pinned" }] : [],
+        } as unknown as DataTableInstance)
+      ).result.current.collisionDetection
+      // The pinned header is at 300 to 400, with the sorted ones beside it.
+      const [name, dragged] = pinnedOn === "left" ? [400, 500] : [200, 100]
+      const headers = [
+        header("pinned", 300),
+        header("name", name),
+        header("dragged", dragged),
+      ]
+      // The pointer is on the pinned header, wherever the dragged one is.
+      const dropWithMiddleAt = (middle: number) =>
+        detect(
+          collisionDetection,
+          "column",
+          rect(middle - 50, 0, 100),
+          { x: 350, y: 50 },
+          headers
+        )
+      const [beside, past] = pinnedOn === "left" ? [450, 250] : [250, 450]
+      expect(dropWithMiddleAt(beside)[0]).toBe("name")
+      // Held: the dragged column is over itself and goes nowhere.
+      expect(dropWithMiddleAt(past)).toEqual(["dragged"])
+      expect(dropWithMiddleAt(350)).toEqual(["dragged"])
+    }
+  )
+})
+
 type Row = { a: string }
 const columns: DataTableColumnDef<Row>[] = ["a", "b", "c", "d"].map((id) => ({
   id,

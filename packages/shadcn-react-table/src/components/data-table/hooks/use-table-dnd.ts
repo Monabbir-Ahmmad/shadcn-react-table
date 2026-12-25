@@ -115,18 +115,26 @@ export function useTableDnd<TData extends RowData>(
       // pinned columns while most of the header is still beside them.
       const { x } = args.pointerCoordinates
       const middle = args.collisionRect.left + args.collisionRect.width / 2
-      const surface =
-        dt(table).refs.tableContainerRef.current?.getBoundingClientRect()
+      // Read now, as the rectangles are: the page can change direction without
+      // the table rendering again.
+      const surface = dt(table).refs.tableContainerRef.current
+      const isRtl =
+        (surface
+          ? getComputedStyle(surface).direction
+          : dt(table).direction) === "rtl"
       const isHeld = [
         table.getStartVisibleLeafColumns(),
         table.getEndVisibleLeafColumns(),
-      ].some((side) => {
+      ].some((side, index) => {
         const ids = new Set(side.map((c) => c.id))
         const { left, right } = getExtent(
           headers.filter((c) => ids.has(dataOf(c).columnId!))
         )
-        if (!surface || x < left || x > right) return false
-        const isLeftSide = left - surface.left < surface.right - right
+        if (x < left || x > right) return false
+        // The first side is the left one, or the right one in a right-to-left
+        // table. Where it is on the surface does not tell: in a table narrower
+        // than its surface both sides can be near the same edge.
+        const isLeftSide = (index === 0) !== isRtl
         return isLeftSide ? middle <= right : middle >= left
       })
       if (isHeld) {

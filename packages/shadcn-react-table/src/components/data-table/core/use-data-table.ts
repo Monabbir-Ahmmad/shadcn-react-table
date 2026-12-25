@@ -633,7 +633,7 @@ export function useDataTable<TData extends RowData>(
   const tableFooterRef = React.useRef<HTMLTableSectionElement>(null)
   const searchInputRef = React.useRef<HTMLInputElement>(null)
 
-  const { autoSizeColumn, autoSizeAllColumns } = useColumnAutosize(
+  const { autoSizeColumn, autoSizeAllColumns, fitColumns } = useColumnAutosize(
     table,
     headerControlsOptions
   )
@@ -680,6 +680,7 @@ export function useDataTable<TData extends RowData>(
       passedOptions.enableFilterMatchHighlighting &&
       tableOptions.enableFilters !== false,
     columnsWithCustomCell,
+    fitColumns,
     enableColumnAutosize: enableColumnAutosizeProp ?? enableColumnResizing,
     enableRowOrdering,
     getRowCanDrag,

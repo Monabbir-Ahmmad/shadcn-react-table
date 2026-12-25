@@ -6,7 +6,7 @@ import * as React from "react"
 
 import { dt } from "../core/internal"
 import { NOT_IN_LEAVE_COPY } from "../core/motion"
-import type { DataTableInstance, DataTableMethods } from "../core/types"
+import type { DataTableConfig, DataTableInstance } from "../core/types"
 import { getColumnLabel } from "../helpers/column-label"
 import { getUnspannedCellTest } from "../helpers/column-spans"
 import {
@@ -25,13 +25,17 @@ import {
 import { getTreeCellInsetRem } from "../helpers/tree-inset"
 
 /**
- * Fits columns to their widest value: `table.autoSizeColumn` (also called by a
- * double-click on a resize handle) and `table.autoSizeAllColumns`.
+ * Fits columns to their widest value: `table.autoSizeColumn`,
+ * `table.autoSizeAllColumns` and `fitColumns`, which a resize handle calls on
+ * Enter or a double click for the columns under its header.
  */
 export function useColumnAutosize<TData extends RowData>(
   table: DataTableInstance<TData>,
   headerControlsOptions: HeaderControlsOptions
-): Pick<DataTableMethods<TData>, "autoSizeColumn" | "autoSizeAllColumns"> {
+): Pick<
+  DataTableConfig<TData>,
+  "autoSizeColumn" | "autoSizeAllColumns" | "fitColumns"
+> {
   // Fits the given columns in one pass and one state change, so a consumer that
   // keeps the sizes gets one `onColumnSizingChange` however many columns there
   // are.
@@ -189,5 +193,5 @@ export function useColumnAutosize<TData extends RowData>(
     [table, fitColumns]
   )
 
-  return { autoSizeColumn, autoSizeAllColumns }
+  return { autoSizeColumn, autoSizeAllColumns, fitColumns }
 }

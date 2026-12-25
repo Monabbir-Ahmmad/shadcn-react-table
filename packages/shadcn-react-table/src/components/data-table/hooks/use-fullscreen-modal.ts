@@ -99,14 +99,36 @@ function isUnderModal(paper: HTMLElement) {
 const isInDialog = (paper: HTMLElement) =>
   paper.parentElement?.closest('[role="dialog"], [role="alertdialog"]') != null
 
-/** Whether a dialog, popover or menu is open that is no part of the paper and
- *  that the paper is not in either. In a dialog it gets Escape before it. */
+/**
+ * Whether a dialog, popover, menu or list is open over the dialog that the
+ * table is in: one that is no part of the paper, and that the paper is not in
+ * either. Escape closes it, and not the dialog. An element with such a role is
+ * not always one: a banner or a list of the page, shown or hidden, or the
+ * dialog or full-screen table that the table's dialog was opened from. The one
+ * that is open on top is what the pointer finds at its own middle: a modal
+ * dialog takes the pointer from the page under it. One that is not modal does
+ * not, so a banner that shows beside it still counts.
+ */
 const hasLayerBeside = (paper: HTMLElement) =>
   Array.from(
     document.querySelectorAll(
       '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
     )
-  ).some((layer) => !layer.contains(paper) && !paper.contains(layer))
+  ).some((layer) => {
+    if (layer.contains(paper) || paper.contains(layer)) return false
+    // The part of it that is in view: the middle of a long one can be out of
+    // the window.
+    const box = layer.getBoundingClientRect()
+    const { clientWidth, clientHeight } = document.documentElement
+    const left = Math.max(box.left, 0)
+    const top = Math.max(box.top, 0)
+    const width = Math.min(box.right, clientWidth) - left
+    const height = Math.min(box.bottom, clientHeight) - top
+    if (width <= 0 || height <= 0) return false
+    return layer.contains(
+      document.elementFromPoint(left + width / 2, top + height / 2)
+    )
+  })
 
 /** The tables that are in full screen now. */
 const fullscreenPapers = new Set<HTMLElement>()

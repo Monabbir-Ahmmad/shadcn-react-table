@@ -56,7 +56,7 @@ The component that calls `useDataTable` doesn't re-render when the table's state
 </table.Subscribe>
 ```
 
-Event handlers, effects and the table's own render options can call `table.getState()` directly.
+Event handlers, effects and the toolbar's render options (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) can call `table.getState()` directly. What you draw inside a row does not follow all state: see [Functions that read the table state](/docs/guides/slot-props#functions-that-read-the-table-state).
 
 ## Don't rely on `table` keeping its identity
 

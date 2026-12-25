@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { act, cleanup, render, screen, within } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cdp, userEvent } from "vitest/browser"
@@ -44,6 +44,21 @@ function Table(options: Partial<UseDataTableOptions<Row>>) {
     instance = table
   })
   return <DataTable table={table} />
+}
+
+/** A layout that turns right-to-left while the app runs. The table is one of
+ *  its children, so React does not render the table again. */
+let turnRightToLeft: () => void
+function SwitchingLayout({ children }: { children: React.ReactNode }) {
+  const [dir, setDir] = React.useState<"ltr" | "rtl">("ltr")
+  React.useEffect(() => {
+    turnRightToLeft = () => setDir("rtl")
+  }, [])
+  return (
+    <div dir={dir} style={{ width: 700 }}>
+      {children}
+    </div>
+  )
 }
 
 const headOf = (label: string) => screen.getByText(label).closest("th")!
@@ -455,6 +470,163 @@ describe("column reordering", () => {
       const dx = centerOf(headOf(neighbour)).x - centerOf(columnGrip("Delta")).x
       await dragPointer(columnGrip("Delta"), { dx })
       await nextFrame()
+      expect(headerOrder(order)).toEqual(dropped)
+    }
+  )
+
+  // A table that does not grow can end before the middle of its surface: the
+  // column pinned to its end is then nearer the surface's other edge.
+  it.each<{
+    dir: "ltr" | "rtl"
+    middle: "beside" | "past"
+    align: "left" | "right"
+    at: number
+    dropped: string[]
+  }>([
+    {
+      dir: "ltr",
+      middle: "beside",
+      align: "right",
+      at: 0.25,
+      dropped: ["Bravo", "Delta", "Alpha"],
+    },
+    {
+      dir: "ltr",
+      middle: "past",
+      align: "left",
+      at: 0.75,
+      dropped: ["Delta", "Bravo", "Alpha"],
+    },
+    {
+      dir: "rtl",
+      middle: "beside",
+      align: "right",
+      at: 0.75,
+      dropped: ["Alpha", "Delta", "Bravo"],
+    },
+    {
+      dir: "rtl",
+      middle: "past",
+      align: "left",
+      at: 0.25,
+      dropped: ["Alpha", "Bravo", "Delta"],
+    },
+  ])(
+    "goes by the middle of a header $middle the pinned column in a table narrower than its surface ($dir)",
+    async ({ dir, middle, align, at, dropped }) => {
+      const order = ["Delta", "Bravo", "Alpha"]
+      render(
+        <div dir={dir} style={{ width: 1250 }}>
+          <Table
+            columns={[
+              {
+                id: "d",
+                accessorFn: (row) => row.c,
+                header: "Delta",
+                size: 300,
+                // The label and the grip are at the end of the header that is
+                // near the pinned column, or at the one away from it.
+                meta: { align },
+              },
+              { ...columns[1]!, size: 100 },
+              { ...columns[0]!, size: 100 },
+            ]}
+            enableColumnOrdering
+            enableColumnPinning
+            layoutMode="grid-no-grow"
+            initialState={{ columnPinning: { right: ["a"] } }}
+          />
+        </div>
+      )
+      await nextFrame()
+      const rtl = dir === "rtl"
+      const surface = document
+        .querySelector('[data-slot="data-table-surface"]')!
+        .getBoundingClientRect()
+      const pinned = headOf("Alpha").getBoundingClientRect()
+      const toStart = rtl
+        ? surface.right - pinned.right
+        : pinned.left - surface.left
+      const toEnd = rtl
+        ? pinned.left - surface.left
+        : surface.right - pinned.right
+      expect(toStart).toBeLessThan(toEnd)
+
+      const release = await holdAt(columnGrip("Delta"), {
+        x: pinned.left + pinned.width * at,
+        y: centerOf(headOf("Alpha")).y,
+      })
+      // Towards the end of the table: past the pinned column when positive.
+      const { x } = centerOf(headOf("Delta"))
+      if (middle === "past") {
+        expect(rtl ? pinned.left - x : x - pinned.right).toBeGreaterThan(0)
+      } else {
+        expect(rtl ? x - pinned.right : pinned.left - x).toBeGreaterThan(0)
+      }
+      await release()
+      expect(headerOrder(order)).toEqual(dropped)
+    }
+  )
+
+  it.each<{
+    middle: "beside" | "past"
+    align: "left" | "right"
+    at: number
+    dropped: string[]
+  }>([
+    {
+      middle: "beside",
+      align: "right",
+      at: 0.75,
+      dropped: ["Alpha", "Delta", "Bravo"],
+    },
+    {
+      middle: "past",
+      align: "left",
+      at: 0.25,
+      dropped: ["Alpha", "Bravo", "Delta"],
+    },
+  ])(
+    "goes by the middle of a header $middle the pinned column once the page has turned right-to-left",
+    async ({ middle, align, at, dropped }) => {
+      const order = ["Delta", "Bravo", "Alpha"]
+      render(
+        <SwitchingLayout>
+          <Table
+            columns={[
+              {
+                id: "d",
+                accessorFn: (row) => row.c,
+                header: "Delta",
+                size: 300,
+                meta: { align },
+              },
+              { ...columns[1]!, size: 100 },
+              { ...columns[0]!, size: 100 },
+            ]}
+            enableColumnOrdering
+            enableColumnPinning
+            layoutMode="grid-no-grow"
+            initialState={{ columnPinning: { right: ["a"] } }}
+          />
+        </SwitchingLayout>
+      )
+      await nextFrame()
+      expect(headerOrder(order)).toEqual(order)
+      act(() => turnRightToLeft())
+      await nextFrame()
+      // The column pinned to the end is on the left now.
+      expect(headerOrder(order)).toEqual(["Alpha", "Bravo", "Delta"])
+
+      const pinned = headOf("Alpha").getBoundingClientRect()
+      const release = await holdAt(columnGrip("Delta"), {
+        x: pinned.left + pinned.width * at,
+        y: centerOf(headOf("Alpha")).y,
+      })
+      const { x } = centerOf(headOf("Delta"))
+      if (middle === "past") expect(x).toBeLessThan(pinned.left)
+      else expect(x).toBeGreaterThan(pinned.right)
+      await release()
       expect(headerOrder(order)).toEqual(dropped)
     }
   )

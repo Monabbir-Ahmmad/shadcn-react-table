@@ -79,19 +79,10 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   // Fits the columns to their content, or gives them their first size back.
   const fit = () => {
     if (dt(table).enableColumnAutosize) {
-      const isPart = header.column
-        .getLeafColumns()
-        .some((leaf) => leaf.getIsVisible() && !leaves.includes(leaf))
-      if (!isPart) {
-        dt(table).autoSizeColumn(header.column.id)
-        return
-      }
-      // This header covers a part of its group (the pinned columns, or the
-      // others). Each size is rendered before the next one is set, for an app
-      // that sets its own state from the sizes it last rendered.
-      for (const leaf of leaves) {
-        flushSync(() => dt(table).autoSizeColumn(leaf.id))
-      }
+      // Only the columns shown under this header: not a hidden one, nor the
+      // ones under the group's other header across a pinned edge. One change
+      // for all of them, each measured before any width moves.
+      dt(table).fitColumns(leaves.map((leaf) => leaf.id))
       return
     }
     const ids = new Set(leaves.map((leaf) => leaf.id))

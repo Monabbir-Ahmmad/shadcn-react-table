@@ -236,6 +236,121 @@ describe("column resizing", () => {
     }
   )
 
+  /** The handle of the group's header cell over the columns that are not
+   *  pinned, with an id that the real mouse finds it by. */
+  const partHandle = () => {
+    const handle = [
+      ...document.querySelectorAll<HTMLElement>(
+        'th[data-column-id="group"] [role="separator"]'
+      ),
+    ].at(-1)!
+    handle.dataset.testid = "part-handle"
+    return handle
+  }
+
+  it("fits every column of a part for an owner that stores the sizes later", async () => {
+    const ids = ["a", "b", "c", "d"]
+    const saved: Record<string, number>[] = []
+    function Owner() {
+      const [columnSizing, setColumnSizing] = React.useState(
+        Object.fromEntries(ids.map((id) => [id, 300]))
+      )
+      return (
+        <Table
+          columns={[
+            {
+              id: "group",
+              header: "Group",
+              columns: ids.map((id) => ({
+                id,
+                accessorFn: (row) => row.b,
+                header: id.toUpperCase(),
+              })),
+            },
+          ]}
+          enableColumnPinning
+          initialState={{ columnPinning: { left: ["a"] } }}
+          state={{ columnSizing }}
+          onColumnSizingChange={(updater) => {
+            // From the sizes it last rendered, as a store that tells its
+            // readers on a later tick does.
+            const next =
+              typeof updater === "function" ? updater(columnSizing) : updater
+            saved.push(next)
+            setTimeout(() => setColumnSizing(next))
+          }}
+        />
+      )
+    }
+    render(<Owner />)
+    await nextFrame()
+    partHandle().focus()
+    await userEvent.keyboard("{Enter}")
+    await expect
+      .poll(() => ids.filter((id) => sizeOf(id) !== 300))
+      .toEqual(["b", "c", "d"])
+    expect(saved).toHaveLength(1)
+  })
+
+  it("keeps room for the footers of a part's last columns, with column virtualization", async () => {
+    const LONG = "a value that is several times wider than its column was"
+    const TOTAL = "A total that is wider than the values 1,234,567.00"
+    const ids = ["p", ...Array.from({ length: 16 }, (_, index) => `c${index}`)]
+    const hasTotal = (id: string) => id === "c14" || id === "c15"
+    render(
+      <Table
+        width={1200}
+        columns={[
+          {
+            id: "group",
+            header: "Group",
+            columns: ids.map((id, index) => ({
+              id,
+              // Fitted, the first columns are wide enough to push the last
+              // ones out of the columns that are drawn.
+              accessorFn: () => (index > 0 && index < 7 ? LONG : "7"),
+              header: id.toUpperCase(),
+              footer: hasTotal(id) ? TOTAL : "7",
+              size: 110,
+            })),
+          },
+        ]}
+        enableColumnPinning
+        enableColumnVirtualization
+        initialState={{ columnPinning: { left: ["p"] } }}
+      />
+    )
+    await nextFrame()
+    const surface = document.querySelector<HTMLElement>(
+      '[data-slot="data-table-surface"]'
+    )!
+    surface.scrollLeft = surface.scrollWidth
+    await nextFrame()
+    await nextFrame()
+    // What each total needs, read while its cell is drawn.
+    const needed = ids.filter(hasTotal).map((id) => {
+      const footer = document.querySelector<HTMLElement>(
+        `tfoot td[data-column-id="${id}"]`
+      )!
+      const text = new Range()
+      text.selectNodeContents(footer)
+      const style = getComputedStyle(footer)
+      const padding =
+        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+      return [id, text.getBoundingClientRect().width + padding] as const
+    })
+
+    await userEvent.dblClick(partHandle(), { force: true })
+    await nextFrame()
+
+    const { columnSizing } = instance.getState()
+    expect(columnSizing.c0).toBeGreaterThan(300)
+    for (const [id, width] of needed) {
+      expect(width).toBeGreaterThan(200)
+      expect(columnSizing[id]).toBeGreaterThanOrEqual(Math.floor(width))
+    }
+  })
+
   it("autosizes a growing column with a real double click", async () => {
     render(<Table layoutMode="grid" width={1000} />)
     await nextFrame()

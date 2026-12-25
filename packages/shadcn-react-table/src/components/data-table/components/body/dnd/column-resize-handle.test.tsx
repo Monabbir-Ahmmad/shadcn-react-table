@@ -127,3 +127,144 @@ describe("the resize handle of a group header", () => {
     expect(sizing()).toEqual({ c: 170 })
   })
 })
+
+type LeafDef = { enableResizing?: boolean }
+
+/** One group over the columns `a` to `d`, which all show the same value. */
+const wideGroup = (
+  defs: Record<string, LeafDef> = {}
+): UseDataTableOptions<Row>["columns"] => [
+  {
+    id: "wide",
+    header: "Wide",
+    columns: ["a", "b", "c", "d"].map((id) => ({
+      id,
+      accessorFn: (row: Row) => row.b,
+      header: id.toUpperCase(),
+      ...defs[id],
+    })),
+  },
+]
+
+/** The handles of the group, one for each of its header cells. */
+const wideHandles = () =>
+  document.querySelectorAll<HTMLElement>(
+    'th[data-column-id="wide"] [role="separator"]'
+  )
+
+const fits = [
+  [
+    "Enter",
+    (handle: HTMLElement) => fireEvent.keyDown(handle, { key: "Enter" }),
+  ],
+  ["a double click", (handle: HTMLElement) => fireEvent.doubleClick(handle)],
+] as const
+
+// With some of its columns pinned, a group has a header cell on each side of
+// the pinned edge, each with a handle for the columns under it.
+describe.each(fits)(
+  "fitting the columns under a header cell with %s",
+  (_, fit) => {
+    const pinned = (columnPinning: { left?: string[]; right?: string[] }) => ({
+      enableColumnPinning: true,
+      initialState: { columnPinning },
+    })
+
+    it("reports the columns of a part of a group in one change", () => {
+      const onColumnSizingChange = vi.fn()
+      render(
+        <Table
+          columns={wideGroup()}
+          {...pinned({ left: ["a"] })}
+          onColumnSizingChange={onColumnSizingChange}
+        />
+      )
+      expect(wideHandles()).toHaveLength(2)
+      fit(wideHandles()[1]!)
+      expect(onColumnSizingChange).toHaveBeenCalledTimes(1)
+      const sizes = onColumnSizingChange.mock.calls[0]![0]({ a: 170 })
+      expect(Object.keys(sizes).sort()).toEqual(["a", "b", "c", "d"])
+      expect(sizes.a).toBe(170)
+    })
+
+    it("asks an owner of the sizes once for a part of a group", () => {
+      let calls = 0
+      function Owner() {
+        const [columnSizing, setColumnSizing] = React.useState({})
+        return (
+          <Table
+            columns={wideGroup()}
+            {...pinned({ left: ["a"] })}
+            state={{ columnSizing }}
+            onColumnSizingChange={(updater) => {
+              calls++
+              setColumnSizing(updater)
+            }}
+          />
+        )
+      }
+      render(<Owner />)
+      fit(wideHandles()[1]!)
+      expect(calls).toBe(1)
+      expect(Object.keys(sizing()).sort()).toEqual(["b", "c", "d"])
+    })
+
+    it("draws a part of a group at its new sizes only", () => {
+      // The columns that have a size at each render of the table.
+      const drawn: string[] = []
+      render(
+        <React.Profiler
+          id="table"
+          onRender={(_id, phase) => {
+            if (phase !== "mount") drawn.push(Object.keys(sizing()).join())
+          }}
+        >
+          <Table columns={wideGroup()} {...pinned({ left: ["a"] })} />
+        </React.Profiler>
+      )
+      drawn.length = 0
+      fit(wideHandles()[1]!)
+      expect([...new Set(drawn)]).toEqual(["b,c,d"])
+    })
+
+    it("fits the columns of its own part, with columns pinned to both sides", () => {
+      const parts = [0, 1, 2].map((index) => {
+        const { unmount } = render(
+          <Table
+            columns={wideGroup()}
+            {...pinned({ left: ["a"], right: ["d"] })}
+          />
+        )
+        expect(wideHandles()).toHaveLength(3)
+        fit(wideHandles()[index]!)
+        const fitted = Object.keys(sizing()).join()
+        unmount()
+        return fitted
+      })
+      expect(parts.sort()).toEqual(["a", "b,c", "d"])
+    })
+
+    it("skips a column of the part that cannot be resized", () => {
+      render(
+        <Table
+          columns={wideGroup({ c: { enableResizing: false } })}
+          {...pinned({ left: ["a"] })}
+        />
+      )
+      fit(wideHandles()[1]!)
+      expect(Object.keys(sizing())).toEqual(["b", "d"])
+    })
+
+    it("gives a hidden column of the group no size", () => {
+      render(
+        <Table
+          columns={wideGroup()}
+          initialState={{ columnVisibility: { d: false } }}
+        />
+      )
+      expect(wideHandles()).toHaveLength(1)
+      fit(wideHandles()[0]!)
+      expect(Object.keys(sizing())).toEqual(["a", "b", "c"])
+    })
+  }
+)

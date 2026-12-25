@@ -157,6 +157,76 @@ function Hint() {
   )
 }
 
+/** The same with a role of its own in place of a dialog's: a question to
+ *  answer, or no more than the frame of a list to pick from. */
+function Popup(content: React.ComponentProps<typeof PopoverContent>) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        <button type="button" onClick={() => setOpen(true)}>
+          More
+        </button>
+      </PopoverAnchor>
+      <PopoverContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        {...content}
+      />
+    </Popover>
+  )
+}
+
+/** A menu that stays open while the focus is somewhere else. */
+function ViewMenu() {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger>View</DropdownMenuTrigger>
+      <DropdownMenuContent
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <DropdownMenuItem>Compact</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** A notice of the page that calls itself a dialog, and is no popup. */
+function Banner({ hidden }: { hidden?: boolean }) {
+  return (
+    <div
+      role="dialog"
+      aria-label="Cookies"
+      hidden={hidden}
+      style={{ position: "fixed", left: 0, bottom: 0 }}
+    >
+      We use cookies <button type="button">Accept</button>
+    </div>
+  )
+}
+
+/** The list of cmdk, which is a listbox wherever it is drawn. */
+function Commands() {
+  return (
+    <Command>
+      <CommandList>
+        <CommandItem>First command</CommandItem>
+      </CommandList>
+    </Command>
+  )
+}
+
+/** A table of the page in full screen, with `children` in its toolbar. */
+function PageTable({ children }: { children: React.ReactNode }) {
+  const instance = useDataTable<Row>({
+    data,
+    columns: [{ accessorKey: "city", header: "City" }],
+    getRowId: (row) => row.id,
+    initialState: { isFullscreen: true },
+    renderTopToolbarCustomActions: () => children,
+  })
+  return <DataTable table={instance} />
+}
+
 describe("full screen: Tab", () => {
   it.each([
     ["row actions", { enableEditing: true, editDisplayMode: "row" }],
@@ -685,6 +755,184 @@ describe.each([
     // The tooltip is what closes on the key, not the dialog.
     expect(changes).toEqual([])
     expect(screen.queryByText("People")).not.toBeNull()
+  })
+
+  /** The dialog with the table, and what else is in it. */
+  const tableIn = (
+    keepsOpen: boolean,
+    more?: React.ReactNode,
+    options?: Partial<UseDataTableOptions<Row>>
+  ) => (
+    <Around keepsOpen={keepsOpen}>
+      {more}
+      <Table {...options} />
+    </Around>
+  )
+
+  /** Pages with a dialog, a menu or a list that is not open over the table's
+   *  dialog: a part of the page or of the dialog, or what the dialog was
+   *  opened from. */
+  const bystanders: Record<string, (keepsOpen: boolean) => React.ReactNode> = {
+    "a banner on the page": (keepsOpen) => (
+      <>
+        <Banner />
+        {tableIn(keepsOpen)}
+      </>
+    ),
+    "a hidden banner on the page": (keepsOpen) => (
+      <>
+        <Banner hidden />
+        {tableIn(keepsOpen)}
+      </>
+    ),
+    "a navigation list on the page": (keepsOpen) => (
+      <>
+        <ul role="menu">
+          <li role="menuitem">Home</li>
+        </ul>
+        {tableIn(keepsOpen)}
+      </>
+    ),
+    "a command list on the page": (keepsOpen) => (
+      <>
+        <Commands />
+        {tableIn(keepsOpen)}
+      </>
+    ),
+    "a command list next to the table": (keepsOpen) =>
+      tableIn(keepsOpen, <Commands />),
+    "another dialog under it": (keepsOpen) => (
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Team</DialogTitle>
+          {tableIn(keepsOpen)}
+        </DialogContent>
+      </Dialog>
+    ),
+    "a sheet under it": (keepsOpen) => (
+      <Sheet open>
+        <SheetContent>
+          <SheetTitle>Team</SheetTitle>
+          {tableIn(keepsOpen)}
+        </SheetContent>
+      </Sheet>
+    ),
+    "a table in full screen under it": (keepsOpen) => (
+      <PageTable>{tableIn(keepsOpen)}</PageTable>
+    ),
+  }
+
+  describe.each([
+    ["closes", false],
+    ["stays open", true],
+  ] as const)("that %s on Escape", (_, keepsOpen) => {
+    /** Full screen in the dialog of a page. */
+    async function openOn(page: React.ReactNode) {
+      changes = []
+      render(page)
+      await settle()
+      act(() => table.setIsFullscreen(true))
+      await settle()
+    }
+
+    it.each(Object.keys(bystanders))(
+      "leaves on Escape, with %s",
+      async (name) => {
+        await openOn(bystanders[name]!(keepsOpen))
+        cellOf("name-1").focus()
+        await expect.poll(tooltips).toEqual([])
+        await press("{Escape}")
+        expect(isFullscreen()).toBe(false)
+        // The dialog does with the key as it does without the table.
+        expect(changes).toEqual(keepsOpen ? [] : [false])
+      }
+    )
+
+    it("leaves on Escape, with a command list in the table", async () => {
+      await openOn(
+        tableIn(keepsOpen, null, {
+          renderTopToolbarCustomActions: () => <Commands />,
+        })
+      )
+      // Not on a cell, which a small dialog scrolls to: the list stays in
+      // view, on top of everything else.
+      paper().focus()
+      await expect.poll(tooltips).toEqual([])
+      await press("{Escape}")
+      expect(isFullscreen()).toBe(false)
+      expect(changes).toEqual(keepsOpen ? [] : [false])
+    })
+
+    /** The first Escape closes what is open over the dialog and nothing
+     *  else, the next one leaves. */
+    async function closesFirst(text: string) {
+      expect(screen.queryByText(text)).not.toBeNull()
+      await expect.poll(tooltips).toEqual([])
+      await press("{Escape}")
+      await expect.poll(() => screen.queryByText(text)).toBeNull()
+      expect(isFullscreen()).toBe(true)
+      expect(changes).toEqual([])
+      await press("{Escape}")
+      expect(isFullscreen()).toBe(false)
+      expect(changes).toEqual(keepsOpen ? [] : [false])
+    }
+
+    it.each<[string, string, React.ComponentProps<typeof PopoverContent>]>([
+      [
+        "a question",
+        "Delete the rows?",
+        {
+          role: "alertdialog",
+          "aria-label": "Delete",
+          children: "Delete the rows?",
+        },
+      ],
+      [
+        "a list to pick from",
+        "First command",
+        { role: "presentation", children: <Commands /> },
+      ],
+    ])(
+      "closes %s first, that is open beside its button",
+      async (_, text, content) => {
+        await openOn(
+          tableIn(keepsOpen, null, {
+            renderTopToolbarCustomActions: () => <Popup {...content} />,
+          })
+        )
+        button("More").focus()
+        await press("{Enter}")
+        expect(active()).toBe(button("More"))
+        await closesFirst(text)
+      }
+    )
+
+    it("closes a popup first, that is longer than the window", async () => {
+      await openOn(
+        tableIn(keepsOpen, null, {
+          renderTopToolbarCustomActions: () => (
+            <Popup style={{ height: window.innerHeight * 3 }}>Long list</Popup>
+          ),
+        })
+      )
+      button("More").focus()
+      await press("{Enter}")
+      expect(active()).toBe(button("More"))
+      await closesFirst("Long list")
+    })
+
+    it("closes a menu of the dialog first, that is open beside the table", async () => {
+      changes = []
+      render(tableIn(keepsOpen, <ViewMenu />))
+      await settle()
+      // Before full screen, which covers the button of the menu.
+      button("View").focus()
+      await press("{Enter}")
+      act(() => table.setIsFullscreen(true))
+      await settle()
+      cellOf("name-1").focus()
+      await closesFirst("Compact")
+    })
   })
 })
 

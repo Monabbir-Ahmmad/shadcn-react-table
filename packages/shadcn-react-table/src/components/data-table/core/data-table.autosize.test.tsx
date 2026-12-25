@@ -98,6 +98,24 @@ describe("fitting the columns", () => {
     })
   })
 
+  it("fits every column of a group by the group's id, in one change", () => {
+    const onColumnSizingChange = vi.fn()
+    const table = mount({
+      // With a pinned column the group has two header cells.
+      columns: [{ id: "group", header: "Group", columns }],
+      enableColumnPinning: true,
+      initialState: { columnPinning: { left: ["title"] } },
+      onColumnSizingChange,
+    })
+    act(() => table.autoSizeColumn("group"))
+    expect(onColumnSizingChange).toHaveBeenCalledTimes(1)
+    expect(Object.keys(onColumnSizingChange.mock.calls[0]![0]({}))).toEqual([
+      "title",
+      "note",
+      "city",
+    ])
+  })
+
   it("reports nothing when no column can be resized", () => {
     const onColumnSizingChange = vi.fn()
     const table = mount({ onColumnSizingChange, enableColumnResizing: false })

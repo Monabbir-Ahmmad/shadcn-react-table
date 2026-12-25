@@ -556,7 +556,7 @@ export type DataTableMethodKey = keyof DataTableMethods<RowData>
 
 /** Members for the table's own parts only. */
 type DataTableInternalKey =
-  "setDirection" | "columnsWithCustomCell" | "isExpanderInline"
+  "setDirection" | "columnsWithCustomCell" | "fitColumns" | "isExpanderInline"
 
 /** The table's resolved options and refs: `table.dataTable`. */
 export type DataTableOptionsResolved<TData extends RowData> = Omit<
@@ -589,6 +589,9 @@ export interface DataTableConfig<TData extends RowData>
   enableColumnFilters: boolean
   /** Column ids that supply a custom cell renderer (skipped by auto-highlight). */
   columnsWithCustomCell: ReadonlySet<string>
+  /** Fits the given columns to their widest value in one change of
+   *  `columnSizing`. A column group stands for the columns under it. */
+  fitColumns: (columnIds: string[]) => void
   enableColumnAutosize: boolean
   enableRowOrdering: boolean
   /** Whether a row can be dragged, when `enableRowOrdering` is a function. */
