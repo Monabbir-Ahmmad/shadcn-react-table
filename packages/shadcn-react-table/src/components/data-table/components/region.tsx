@@ -4,6 +4,7 @@
 import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
 
+import { useFollowTableOptions } from "../core/table-context"
 import type { DataTableInstance } from "../core/types"
 import { useTableState } from "../hooks/use-table-state"
 
@@ -49,7 +50,8 @@ export function useRegionState(
 /**
  * The part that an app places in its own layout: `Content` under
  * `useRegionState`, so it follows the table state by itself, except the `skip`
- * slices (those of the region that `DataTable` draws it in). The table's own
+ * slices (those of the region that `DataTable` draws it in), and the data and
+ * options also when its table comes from the context. The table's own
  * parts draw `Content`: the region around them already follows the state.
  */
 export function ownLayoutPart<C extends (props: never) => React.ReactNode>(
@@ -59,6 +61,7 @@ export function ownLayoutPart<C extends (props: never) => React.ReactNode>(
   const Body = Content as unknown as React.ComponentType<{ table: unknown }>
   function Part(props: { table: unknown }) {
     useRegionState(props.table, skip)
+    useFollowTableOptions()
     return <Body {...props} />
   }
   Part.displayName = (Body.displayName ?? Body.name).replace(/Content$/, "")

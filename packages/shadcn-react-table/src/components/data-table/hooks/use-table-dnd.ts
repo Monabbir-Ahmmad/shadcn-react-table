@@ -102,16 +102,11 @@ export function useTableDnd<TData extends RowData>(
     args: Parameters<CollisionDetection>[0],
     source: DragData
   ): ReturnType<CollisionDetection> => {
-    let zones = table.getColumn(source.columnId!)?.getCanGroup()
+    const zones = table.getColumn(source.columnId!)?.getCanGroup()
       ? args.droppableContainers.filter((c) => dataOf(c).type === "group-zone")
       : []
     const [zoneHit] = pointerWithin({ ...args, droppableContainers: zones })
     if (zoneHit) return [zoneHit]
-    // An app draws its zone where it likes, also with its middle right above
-    // the edge between two headers, where it would be nearer than both. The
-    // pointer has to be on it, so that columns can still be reordered there.
-    const placed = zones.filter((c) => dataOf(c).isPlaced)
-    zones = zones.filter((c) => !dataOf(c).isPlaced)
     // Only the columns between the pinned ones are sorted (the items of the
     // header's sortable list), so only they can be a target: not a pinned
     // column, nor the header of a column group.
@@ -156,26 +151,30 @@ export function useTableDnd<TData extends RowData>(
       }
     }
     // The keyboard has no pointer. It moves the column along the headers, or up
-    // and down off them: onto a zone that an app drew once that one is nearer
-    // in height than the headers. By the middle, a wide zone could be nearer
-    // than the next header, or never be the nearest.
+    // and down off them: onto a zone once that one is nearer in height than the
+    // headers. By the middle, a wide zone could be nearer than the next header,
+    // or never be the nearest.
     if (!args.pointerCoordinates) {
       const getDistance = (c: DroppableContainer) => {
         const rect = args.droppableRects.get(c.id)
         return rect ? Math.abs(rect.top - args.collisionRect.top) : Infinity
       }
-      const nearest = Math.min(...[...headers, ...zones].map(getDistance))
-      const [placedHit] = closestCorners({
+      const nearest = Math.min(...headers.map(getDistance))
+      const [nearestZone] = closestCorners({
         ...args,
-        droppableContainers: placed.filter((c) => getDistance(c) < nearest),
+        droppableContainers: zones.filter((c) => getDistance(c) < nearest),
       })
-      if (placedHit) return [placedHit]
+      if (nearestZone) return [nearestZone]
     }
     return closestCenter({
       ...args,
       droppableContainers: [
         ...headers.filter((c) => sorted.has(dataOf(c).columnId!)),
-        ...zones,
+        // An app draws its zone where it likes, also with its middle right
+        // above the edge between two headers, where it would be nearer than
+        // both. The pointer has to be on it, so that columns can still be
+        // reordered there.
+        ...zones.filter((c) => !dataOf(c).isPlaced),
       ],
     })
   }

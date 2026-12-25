@@ -117,9 +117,10 @@ const OPEN_LAYER = ["[data-radix-popper-content-wrapper] > ", ...LAYER_ROLES]
   .map((layer) => `${layer}[data-state="open"]`)
   .join(", ")
 
-/** The same roles on an element that does not say whether it is open. */
+/** The same roles on an element that does not say whether it is open, or says
+ *  something of its own in `data-state` (Tippy: `visible`). */
 const UNMARKED_LAYER = LAYER_ROLES.map(
-  (layer) => `${layer}:not([data-state])`
+  (layer) => `${layer}:not([data-state="open"], [data-state="closed"])`
 ).join(", ")
 
 /** Whether an element is on top at the middle of its part that is in view: the
@@ -146,9 +147,10 @@ function isOnTop(el: Element) {
  * was open first: the dialog or sheet that it was opened from.
  *
  * An element that only has the role can be a popup of another library: one
- * that comes after the dialog and is on top. Before the dialog or in it, it is
- * no layer, in view or not: a banner or a list of the page, or a full-screen
- * table under the dialog.
+ * that comes after the dialog, or is put in it, and is on top. Before the
+ * dialog, under the full-screen table or in it, it is no layer, in view or not:
+ * a banner or a list of the page or the dialog, or a full-screen table under
+ * the dialog.
  *
  * Not told apart: a popup that is put in a container before the dialog, which
  * closes together with full screen, and a banner that the page adds after the
@@ -165,7 +167,11 @@ const hasLayerBeside = (paper: HTMLElement) => {
       (layer) => !layer.contains(paper) && !isBefore(layer)
     ) ||
     Array.from(document.querySelectorAll(UNMARKED_LAYER)).some(
-      (el) => !dialog.contains(el) && !isBefore(el) && isOnTop(el)
+      (el) =>
+        !el.contains(paper) &&
+        !paper.contains(el) &&
+        !isBefore(el) &&
+        isOnTop(el)
     )
   )
 }

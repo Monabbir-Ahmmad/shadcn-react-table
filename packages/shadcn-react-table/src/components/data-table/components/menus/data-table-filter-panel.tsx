@@ -38,6 +38,7 @@ import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
 import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
 import { ownLayoutPart } from "../region"
+import { ReturnFocus } from "../return-focus"
 
 // Stands in for the All/Any picker when splitting the localized sentence.
 const LOGIC_SLOT = "\u0000"
@@ -89,7 +90,12 @@ export function DataTableFilterPanelContent<TData extends RowData>({
       open={showAdvancedFilterPanel}
       onOpenChange={setShowAdvancedFilterPanel}
     >
-      {showAdvancedFilterPanel && <FilterPanelBody table={table} />}
+      {showAdvancedFilterPanel && (
+        <>
+          <ReturnFocus />
+          <FilterPanelBody table={table} />
+        </>
+      )}
     </Dialog>
   )
 }

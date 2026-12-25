@@ -192,8 +192,9 @@ function Popup({
 }
 
 /** A menu by hand, as other libraries draw one: it has the role and does not
- *  say that it is open. */
-function OwnMenu() {
+ *  say that it is open, or says it with a word of its own. `inDialog`: put in
+ *  the dialog that the table is in, which leaves the pointer to it. */
+function OwnMenu({ state, inDialog }: { state?: string; inDialog?: boolean }) {
   const [open, setOpen] = React.useState(false)
   React.useEffect(() => {
     if (!open) return
@@ -212,6 +213,7 @@ function OwnMenu() {
         createPortal(
           <div
             role="menu"
+            data-state={state}
             style={{
               position: "fixed",
               inset: "45%",
@@ -221,7 +223,11 @@ function OwnMenu() {
           >
             Own menu
           </div>,
-          document.body
+          inDialog
+            ? document.querySelector(
+                '[role="dialog"]:not([data-slot="data-table"])'
+              )!
+            : document.body
         )}
     </>
   )
@@ -1153,8 +1159,12 @@ describe.each([
 
       if (keepsOpen) {
         // A dialog that closes on Escape takes the menu along with it.
-        it("closes a menu first, that does not say it is open", async () => {
-          await openWith(<OwnMenu />)
+        it.each<[string, React.ComponentProps<typeof OwnMenu>]>([
+          ["that does not say it is open", {}],
+          ["that says it in its own way", { state: "visible" }],
+          ["that is put in the dialog", { inDialog: true }],
+        ])("closes a menu first, %s", async (_, props) => {
+          await openWith(<OwnMenu {...props} />)
           await openPopup()
           await closesFirst("Own menu")
         })

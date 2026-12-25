@@ -32,12 +32,18 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   // a group header, whose width is theirs added up. A column with
   // `enableResizing: false` keeps its size under a group too, so the others
   // take the whole change.
-  const leafHeaders = header
+  const allLeafHeaders = header
     .getLeafHeaders()
-    .filter((leaf) => !leaf.subHeaders.length && leaf.column.getCanResize())
+    .filter((leaf) => !leaf.subHeaders.length)
+  const leafHeaders = allLeafHeaders.filter((leaf) =>
+    leaf.column.getCanResize()
+  )
   // No handle over columns that all keep their size, as on such a column.
   if (leafHeaders.length === 0) return null
   const leaves = leafHeaders.map((leaf) => leaf.column)
+  const keptLeaves = allLeafHeaders
+    .map((leaf) => leaf.column)
+    .filter((leaf) => !leaf.getCanResize())
   // In grid mode a growing column is wider than its size by its share of the
   // spare width (written on the surface, see `useColumnGrow`). Read when
   // used: the shares change without re-rendering the header.
@@ -66,6 +72,11 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
       leaf.id,
       Math.min(maxOf(leaf), Math.max(minOf(leaf), widthOf(leaf))),
     ])
+    // A growing column that keeps its size would take up the change in spare
+    // width, and hold the group's edge back: it stays as wide as it shows.
+    for (const leaf of keptLeaves) {
+      if (growOf(leaf.id) > 0) sizes.push([leaf.id, shownOf(leaf)])
+    }
     table.setColumnSizing((prev) => ({
       ...prev,
       ...Object.fromEntries(sizes),
@@ -130,7 +141,7 @@ export function ColumnResizeHandle<TData extends RowData, TValue>({
   // the drag moves its edge from where it is), committed before TanStack
   // reads the start size.
   const startResize = (event: PressEvent) => {
-    if (leaves.some((leaf) => growOf(leaf.id) > 0)) {
+    if ([...leaves, ...keptLeaves].some((leaf) => growOf(leaf.id) > 0)) {
       flushSync(() => resizeTo(shownOf))
     }
     resizeHandler(event)

@@ -14,6 +14,21 @@ const DataTableContext = React.createContext<DataTableInstance<never> | null>(
 )
 
 /**
+ * The table's options for the latest render of the component that calls
+ * `useDataTable`: a new object each time. The instance in the context above
+ * never changes, so this is what tells the table and its parts below a
+ * provider about new data and options, also where the component between them
+ * is not drawn again (a memoized one, or `children`).
+ */
+const DataTableConfigContext = React.createContext<unknown>(null)
+
+/** Re-renders the calling part with the component that calls `useDataTable`,
+ *  for a table that comes from `useDataTableInstance`. */
+export function useFollowTableOptions(): void {
+  React.useContext(DataTableConfigContext)
+}
+
+/**
  * Makes `table` available to `useDataTableInstance()` below it, and supplies
  * the tooltip provider the table's parts need. `<DataTable>` renders one; wrap
  * your own layout in it when you compose the exported parts yourself.
@@ -29,18 +44,20 @@ export function DataTableProvider<TData extends RowData>({
     <DataTableContext.Provider
       value={toStableInstance(table) as unknown as DataTableInstance<never>}
     >
-      {/* Radix names the open delay `delayDuration`; Base UI's provider names
+      <DataTableConfigContext.Provider value={table.dataTable}>
+        {/* Radix names the open delay `delayDuration`; Base UI's provider names
           it `delay`. Both ignore foreign props, so passing both (via an
           assertion, since each flavor types only its own) keeps this file
           flavor-neutral for the registry's install-time transform. */}
-      <TooltipProvider
-        {...({
-          delayDuration: 300,
-          delay: 300,
-        } as Partial<React.ComponentProps<typeof TooltipProvider>>)}
-      >
-        {children}
-      </TooltipProvider>
+        <TooltipProvider
+          {...({
+            delayDuration: 300,
+            delay: 300,
+          } as Partial<React.ComponentProps<typeof TooltipProvider>>)}
+        >
+          {children}
+        </TooltipProvider>
+      </DataTableConfigContext.Provider>
     </DataTableContext.Provider>
   )
 }

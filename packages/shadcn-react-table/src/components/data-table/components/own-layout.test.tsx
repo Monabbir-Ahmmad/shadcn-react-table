@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react"
-import type * as React from "react"
+import * as React from "react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { OwnLayoutTable } from "../../../../test/react-compiler/own-layout-table"
@@ -32,6 +32,7 @@ import {
   DataTableToolbar,
   DataTableViewOptions,
   useDataTable,
+  useDataTableInstance,
   type DataTableColumnDef,
   type DataTableInstance,
   type UseDataTableOptions,
@@ -948,3 +949,58 @@ it.each([
     expectOwnLayoutToFollow()
   }
 )
+
+// The table from the context is always the same object, and these components
+// are not drawn again with the one that calls useDataTable: they get no new
+// props. The table and its parts still show new data and options.
+describe("parts whose table comes from useDataTableInstance", () => {
+  const Footer = React.memo(function Footer() {
+    return <DataTablePagination table={useDataTableInstance<Row>()} />
+  })
+  const Body = React.memo(function Body() {
+    return <DataTable table={useDataTableInstance<Row>()} />
+  })
+  function Holder({
+    children,
+    ...options
+  }: Options & { children: React.ReactNode }) {
+    const instance = useDataTable<Row>({
+      columns,
+      data,
+      enableTopToolbar: false,
+      enableBottomToolbar: false,
+      ...options,
+    })
+    return <DataTableProvider table={instance}>{children}</DataTableProvider>
+  }
+  const parts = (
+    <>
+      <Body />
+      <footer>
+        <Footer />
+      </footer>
+    </>
+  )
+  const range = () =>
+    within(screen.getByRole("contentinfo")).getByText(/ of \d+$/).textContent
+
+  it("follow data that arrives later", () => {
+    const { rerender } = render(<Holder data={[]}>{parts}</Holder>)
+    expect(range()).toBe("0–0 of 0")
+    rerender(<Holder>{parts}</Holder>)
+    expect(range()).toBe("1–10 of 30")
+    expect(screen.getByRole("cell", { name: "Ann 1" })).toBeTruthy()
+  })
+
+  it("follow an option", () => {
+    const server = { manualPagination: true, rowCount: 30 }
+    const { rerender } = render(<Holder {...server}>{parts}</Holder>)
+    expect(range()).toBe("1–10 of 30")
+    rerender(
+      <Holder {...server} rowCount={99}>
+        {parts}
+      </Holder>
+    )
+    expect(range()).toBe("1–10 of 99")
+  })
+})

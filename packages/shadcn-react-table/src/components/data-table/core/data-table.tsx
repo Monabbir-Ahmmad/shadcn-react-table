@@ -65,7 +65,7 @@ import { useColumnGrow } from "../hooks/use-column-grow"
 import { usePinnedOffsets } from "../hooks/use-pinned-offsets"
 import { type DataTableInstance } from "./types"
 import { dt } from "./internal"
-import { DataTableProvider } from "./table-context"
+import { DataTableProvider, useFollowTableOptions } from "./table-context"
 import { DENSITY_PADDING_VARS, EDGE_CELL_PADDING } from "./constants"
 import {
   isEditingOrCreating,
@@ -179,6 +179,7 @@ export function DataTable<TData extends RowData>({
   table,
   ...props
 }: DataTableProps<TData>) {
+  useFollowTableOptions()
   // The caller's handle is new on every render; the table works on the
   // long-lived instance behind it, so its subscriptions and memos hold.
   return <DataTableRoot table={toStableInstance(table)} {...props} />

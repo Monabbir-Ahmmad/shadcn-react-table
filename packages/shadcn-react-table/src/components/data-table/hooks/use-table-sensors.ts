@@ -44,9 +44,9 @@ const rowKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
       droppableContainers.getEnabled().filter(({ data }) =>
         isRow
           ? ROW_TARGET_TYPES.has(data.current?.type)
-          : // Left and right move a column along the headers. A group zone
-            // that an app drew in a toolbar can be nearer than the next one.
-            VERTICAL_KEYS.has(event.code) || !data.current?.isPlaced
+          : // Left and right move a column along the headers. A group zone can
+            // be nearer than the next one.
+            VERTICAL_KEYS.has(event.code) || data.current?.type !== "group-zone"
       ),
   } as typeof droppableContainers
   const next = sortableKeyboardCoordinates(event, {

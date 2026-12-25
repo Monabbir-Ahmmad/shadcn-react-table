@@ -422,6 +422,69 @@ describe("column resizing", () => {
     expect(["a", "b", "c"].map(sizeOf)).toEqual([240, 200, 600])
   })
 
+  describe("in a grid whose columns grow", () => {
+    const widthOf = (columnId: string) =>
+      document
+        .querySelector(`th[data-column-id="${columnId}"]`)!
+        .getBoundingClientRect().width
+    const widths = () => ["group", "b"].map(widthOf)
+
+    // All of the table, and next to a column that takes up spare width.
+    const layouts = [
+      ["the whole table", []],
+      [
+        "a part of the table",
+        [{ id: "d", accessorFn: (row: Row) => row.b, header: "D", size: 200 }],
+      ],
+    ] as [string, DataTableColumnDef<Row>[]][]
+
+    describe.each(layouts)("over %s", (_, others) => {
+      it.each([
+        ["onChange", 60],
+        ["onChange", -60],
+        ["onEnd", 60],
+        ["onEnd", -60],
+      ] as const)(
+        "moves a group's edge with the pointer, past a column that keeps its size (%s, %i)",
+        async (columnResizeMode, dx) => {
+          render(
+            <Table
+              width={1200}
+              layoutMode="grid"
+              columnResizeMode={columnResizeMode}
+              columns={[...groupWithKept(), ...others]}
+            />
+          )
+          await nextFrame()
+          const [group, kept] = widths()
+          // It shows wider than its size.
+          expect(kept).toBeGreaterThan(210)
+          await dragMouse(groupHandle(), { dx })
+          await nextFrame()
+          expect(Math.abs(widthOf("group") - group! - dx)).toBeLessThan(2)
+          expect(Math.abs(widthOf("b") - kept!)).toBeLessThan(1)
+        }
+      )
+
+      it("moves a group's edge with the arrow keys", async () => {
+        render(
+          <Table
+            width={1200}
+            layoutMode="grid"
+            columns={[...groupWithKept(), ...others]}
+          />
+        )
+        await nextFrame()
+        const [group, kept] = widths()
+        groupHandle().focus()
+        for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowLeft}")
+        await nextFrame()
+        expect(Math.abs(widthOf("group") - group! + 50)).toBeLessThan(2)
+        expect(Math.abs(widthOf("b") - kept!)).toBeLessThan(1)
+      })
+    })
+  })
+
   it.each(["onChange", "onEnd"] as const)(
     "gives a dragged group no size of its own (%s)",
     async (columnResizeMode) => {

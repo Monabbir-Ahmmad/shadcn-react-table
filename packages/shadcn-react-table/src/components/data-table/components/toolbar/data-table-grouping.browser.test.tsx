@@ -102,6 +102,27 @@ function Layout({
   )
 }
 
+/** A table without a zone of the app. */
+function Plain({ width, ...options }: Options & { width: number }) {
+  const table = useDataTable<Row>({
+    columns,
+    data,
+    getRowId: (row) => row.id,
+    enablePagination: false,
+    enableGrouping: true,
+    ...options,
+  })
+  // Read by the tests only, never while rendering.
+  React.useEffect(() => {
+    instances.set("Table", table)
+  })
+  return (
+    <section aria-label="Table" style={{ width }}>
+      <DataTable table={table} />
+    </section>
+  )
+}
+
 const tableOf = (label = "Table") => instances.get(label)!
 const section = (label = "Table") =>
   within(screen.getByRole("region", { name: label }))
@@ -451,6 +472,58 @@ describe("a group zone that the app draws", () => {
     await nextFrame()
     expect(tableOf().getState().grouping).toEqual(["a"])
   })
+
+  // The zones that the table draws are as wide as it is.
+  it.each([
+    ["top", "ArrowUp", 560],
+    ["top", "ArrowUp", 1200],
+    ["bottom", "ArrowDown", 560],
+    ["bottom", "ArrowDown", 1200],
+  ] as const)(
+    "groups by a column moved with the keyboard onto the table's own zone (%s, %s, %i px wide)",
+    async (positionToolbarDropZone, key, width) => {
+      render(
+        <Plain
+          width={width}
+          enableColumnOrdering
+          positionToolbarDropZone={positionToolbarDropZone}
+        />
+      )
+      columnGrip("Bravo").focus()
+      await userEvent.keyboard("[Space]")
+      await nextFrame()
+      await userEvent.keyboard(`[${key}]`)
+      await expect.poll(() => isHighlighted(zones()[0]!)).toBe(true)
+      expect(announced()).toContain("over Group by Bravo")
+      await userEvent.keyboard("[Space]")
+      await expect.poll(() => tableOf().getState().grouping).toEqual(["b"])
+      expect(tableOf().getState().columnOrder).toEqual([])
+    }
+  )
+
+  it.each(["ArrowLeft", "ArrowRight"])(
+    "leaves the table's own zone alone with the keyboard's %s",
+    async (key) => {
+      render(
+        <Plain
+          width={560}
+          enableColumnOrdering
+          positionToolbarDropZone="both"
+        />
+      )
+      columnGrip("Bravo").focus()
+      await userEvent.keyboard("[Space]")
+      await nextFrame()
+      await userEvent.keyboard(`[${key}]`)
+      await expect.poll(announced).toMatch(/over (Alpha|Charlie)/)
+      expect(zones().map(isHighlighted)).toEqual([false, false])
+      await userEvent.keyboard("[Space]")
+      await expect
+        .poll(() => tableOf().getState().columnOrder)
+        .toEqual(key === "ArrowLeft" ? ["b", "a", "c"] : ["a", "c", "b"])
+      expect(tableOf().getState().grouping).toEqual([])
+    }
+  )
 
   // The keyboard moves the column over the rows on its way.
   it.each([560, 1100])(

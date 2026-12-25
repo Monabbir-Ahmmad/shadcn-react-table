@@ -22,6 +22,7 @@ import {
   isComposingKey,
   type OpenChangeDetails,
 } from "../../helpers/key-press"
+import { ReturnFocus } from "../return-focus"
 import { DataTableEditField } from "./data-table-edit-field"
 import { dt } from "../../core/internal"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
@@ -158,6 +159,7 @@ export function DataTableEditModal<TData extends RowData>({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
+      <ReturnFocus />
       <DialogContent
         {...mergeProps(
           {
