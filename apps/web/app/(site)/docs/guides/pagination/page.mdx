@@ -20,9 +20,9 @@ useDataTable({
 
 - `paginationDisplayMode: "default"` — the row range ("1–10 of 48") with first / previous / next / last buttons.
 - `paginationDisplayMode: "pages"` — numbered page buttons.
-- `paginationDisplayMode: "custom"` — no built-in controls; render your own in `renderBottomToolbarCustomActions`, or place the exported `DataTablePagination` anywhere (see [Composition](/docs/guides/composition)).
+- `paginationDisplayMode: "custom"` — no built-in controls; render your own, for example in `renderBottomToolbarCustomActions`, with the table's page methods (`table.nextPage()`, `table.previousPage()`, `table.setPageIndex(index)`). Turn a button off when `table.getCanNextPage()` or `table.getCanPreviousPage()` is false: with server pagination `table.nextPage()` goes past the last page. The exported `DataTablePagination` draws nothing in this mode.
 
-`positionPagination` puts the controls at the `"bottom"` (default), `"top"`, `"both"` or `"none"`.
+`positionPagination` puts the controls at the `"bottom"` (default), `"top"`, `"both"` or `"none"`. To place them yourself, set `positionPagination: "none"` and render the exported `DataTablePagination` where you want it inside `DataTableProvider` (see [Composition](/docs/guides/composition)); it draws the `"default"` or `"pages"` style.
 
 <Example slug="pagination-pages" />
 
