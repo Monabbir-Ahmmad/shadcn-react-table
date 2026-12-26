@@ -1,3 +1,5 @@
+"use no memo"
+
 import * as React from "react"
 
 import { cn } from "@workspace/ui/lib/utils"
@@ -38,7 +40,11 @@ export const Highlight = React.memo(function Highlight({
           <mark
             key={index}
             className={cn(
-              "rounded-xs bg-highlight px-0.5 text-highlight-foreground",
+              // No padding: a marked value is as wide as the plain one, so it
+              // still fits a column that was sized to it. A negative margin
+              // would take padding back too, but it draws the background over
+              // the letter in front of the match.
+              "rounded-xs bg-highlight text-highlight-foreground",
               className
             )}
           >

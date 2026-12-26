@@ -1,5 +1,7 @@
 import { createSortedRowModel, type RowData } from "@tanstack/react-table"
-import type { RankingInfo } from "@tanstack/match-sorter-utils"
+import { rankItem, type RankingInfo } from "@tanstack/match-sorter-utils"
+
+import { searchText } from "./filter-factories"
 import type {
   DataTableCoreTable,
   DataTableFeatures,
@@ -9,25 +11,26 @@ import type {
 } from "../core/table-types"
 
 /**
- * Descending comparator over the best fuzzy rank a row earned across the
- * columns the global search ran on. Drives `enableGlobalFilterRankedResults`.
- * Ranks are written to `row.columnFiltersMeta` by the fuzzy branch of
- * `createGlobalFilterFn`; only that branch writes meta, so this never picks up
- * per-column filter state.
+ * How well a row matches the fuzzy global search: its best rank over the
+ * searched columns. TanStack stops at the first column that matches, so
+ * `row.columnFiltersMeta` (written by the fuzzy branch of
+ * `createGlobalFilterFn`) lacks the columns after it; those are ranked here. A
+ * row without any rank was not searched that way and gets 0.
  */
-export function rankGlobalFuzzy<TData extends RowData>(
-  rowA: DataTableRow<TData>,
-  rowB: DataTableRow<TData>
+function bestRank<TData extends RowData>(
+  row: DataTableRow<TData>,
+  columnIds: string[],
+  search: string
 ): number {
-  const best = (row: DataTableRow<TData>): number => {
-    let max = -Infinity
-    for (const meta of Object.values(row.columnFiltersMeta)) {
-      const rank = (meta as RankingInfo | undefined)?.rank
-      if (rank != null && rank > max) max = rank
-    }
-    return max === -Infinity ? 0 : max
-  }
-  return best(rowB) - best(rowA)
+  const rankOf = (columnId: string) =>
+    (row.columnFiltersMeta[columnId] as RankingInfo | undefined)?.rank
+  if (!columnIds.some((columnId) => rankOf(columnId) !== undefined)) return 0
+  return Math.max(
+    ...columnIds.map(
+      (columnId) =>
+        rankOf(columnId) ?? rankItem(searchText(row, columnId), search).rank
+    )
+  )
 }
 
 /**
@@ -51,7 +54,18 @@ export function createRankedSortedRowModel<TData extends RowData>(
       const model = delegate()
       if (!isActive(table)) return model
       if (cached && cachedFor === model) return cached
-      cached = { ...model, rows: [...model.rows].sort(rankGlobalFuzzy) }
+      const columnIds = table
+        .getAllLeafColumns()
+        .filter((column) => column.getCanGlobalFilter())
+        .map((column) => column.id)
+      const search = String(table.store.state.globalFilter ?? "")
+      const ranks = new Map(
+        model.rows.map((row) => [row, bestRank(row, columnIds, search)])
+      )
+      cached = {
+        ...model,
+        rows: [...model.rows].sort((a, b) => ranks.get(b)! - ranks.get(a)!),
+      }
       cachedFor = model
       return cached
     }

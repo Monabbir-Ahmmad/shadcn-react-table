@@ -175,4 +175,17 @@ export const dataTableLocalizationFi: DataTableLocalization = {
     "Poimi rivi kohdistamalla johonkin sen soluista ja painamalla välilyöntiä. Vedon aikana siirrä riviä ylä- ja alanuolinäppäimillä. Pudota rivi painamalla välilyöntiä uudelleen tai peruuta painamalla Escape.", // needs review
   dragOverRefused: (label, over) =>
     `Kohdetta ${label} ei voi pudottaa kohteen ${over} päälle.`, // needs review
+  aggregationFns: {
+    sum: "Summa", // needs review
+    mean: "Keskiarvo", // needs review
+    median: "Mediaani", // needs review
+    min: "Minimi", // needs review
+    max: "Maksimi", // needs review
+    count: "Lukumäärä", // needs review
+    unique: "Yksilölliset", // needs review
+    uniqueCount: "Yksilöllisten määrä", // needs review
+    extent: "Vaihteluväli", // needs review
+    first: "Ensimmäinen", // needs review
+    last: "Viimeinen", // needs review
+  },
 }

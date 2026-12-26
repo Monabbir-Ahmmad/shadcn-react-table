@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
 import { DataTable } from "./data-table"
-import { defaultIcons, type DataTableIcons } from "./icons"
+import { defaultIcons, resolveIcons, type DataTableIcons } from "./icons"
 import type { UseDataTableOptions } from "./types"
 import { useDataTable } from "./use-data-table"
 
@@ -201,5 +201,22 @@ describe("row pin button icon", () => {
     expect(pinButton(false).getAttribute("data-icon")).toBe("bottom")
     fireEvent.click(screen.getAllByRole("button", { name: "Pin row" })[0]!)
     expect(pinButton(true).getAttribute("data-icon")).toBe("pinned")
+  })
+})
+
+describe("an icon that is undefined", () => {
+  it("shows the default icon", () => {
+    render(<Harness icons={{ search: undefined }} />)
+    expect(
+      screen.getByRole("button", { name: "Search" }).querySelector("svg")
+    ).not.toBeNull()
+  })
+
+  it("does not hide an icon given by a layer below", () => {
+    const Mine = Marker("mine")
+    expect(resolveIcons({ pin: Mine }, { pin: undefined })).toMatchObject({
+      pin: Mine,
+      pinLeft: Mine,
+    })
   })
 })

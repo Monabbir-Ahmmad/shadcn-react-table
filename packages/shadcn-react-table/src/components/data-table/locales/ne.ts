@@ -175,4 +175,17 @@ export const dataTableLocalizationNe: DataTableLocalization = {
   dragInstructionsRow:
     "पङ्क्ति उठाउन यसको कुनै एउटा कक्षमा फोकस गर्नुहोस् र स्पेस थिच्नुहोस्। तान्दा माथि र तल तीर कुञ्जीहरूले सार्नुहोस्। छोड्न फेरि स्पेस थिच्नुहोस्, वा रद्द गर्न Escape थिच्नुहोस्।", // needs review
   dragOverRefused: (label, over) => `${label} ${over} मा छोड्न मिल्दैन।`, // needs review
+  aggregationFns: {
+    sum: "जम्मा", // needs review
+    mean: "औसत", // needs review
+    median: "मध्यिका", // needs review
+    min: "न्यूनतम", // needs review
+    max: "अधिकतम", // needs review
+    count: "गणना", // needs review
+    unique: "अद्वितीय", // needs review
+    uniqueCount: "अद्वितीय गणना", // needs review
+    extent: "दायरा", // needs review
+    first: "पहिलो", // needs review
+    last: "अन्तिम", // needs review
+  },
 }

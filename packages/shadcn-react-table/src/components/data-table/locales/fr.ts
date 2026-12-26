@@ -177,4 +177,17 @@ export const dataTableLocalizationFr: DataTableLocalization = {
     "Pour saisir une ligne, placez le focus sur l'une de ses cellules et appuyez sur la barre d'espace. Pendant le déplacement, utilisez les flèches haut et bas. Appuyez de nouveau sur la barre d'espace pour la déposer, ou sur Échap pour annuler.", // needs review
   dragOverRefused: (label, over) =>
     `${label} ne peut pas être déposée sur ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Somme", // needs review
+    mean: "Moyenne", // needs review
+    median: "Médiane", // needs review
+    min: "Min", // needs review
+    max: "Max", // needs review
+    count: "Nombre", // needs review
+    unique: "Valeurs uniques", // needs review
+    uniqueCount: "Nombre de valeurs uniques", // needs review
+    extent: "Étendue", // needs review
+    first: "Premier", // needs review
+    last: "Dernier", // needs review
+  },
 }

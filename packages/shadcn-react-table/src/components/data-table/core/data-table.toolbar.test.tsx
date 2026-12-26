@@ -78,6 +78,23 @@ describe("toolbar controls", () => {
     expect(screen.queryByLabelText("Filter by Name")).toBeNull()
   })
 
+  it("offers the filter row when every column is under a header group", () => {
+    mount({
+      columns: [
+        {
+          id: "person",
+          header: "Person",
+          columns: [
+            { accessorKey: "name", header: "Name" },
+            { accessorKey: "city", header: "City" },
+          ],
+        },
+      ],
+    })
+    fireEvent.click(button("Show filters"))
+    expect(screen.getByLabelText("Filter by Name")).toBeTruthy()
+  })
+
   it("hides a column from the column visibility menu", () => {
     const { table } = mount()
     const trigger = button("Column visibility")

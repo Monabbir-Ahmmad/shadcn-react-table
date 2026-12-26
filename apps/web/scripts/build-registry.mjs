@@ -17,6 +17,8 @@ import { join, dirname, relative } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
 
+import { findUndeclaredPackages } from "./registry-imports.mjs"
+
 // Anchor to the repo root from this file (apps/web/scripts/), so the script
 // works regardless of the cwd `pnpm --filter` runs it in.
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..")
@@ -32,13 +34,19 @@ const PKG = JSON.parse(
 const UI_SRC = join(REPO, "packages/shadcn-react-table/src")
 const OUT = join(REPO, "apps/web/public/r")
 
-// npm packages and shadcn primitives the shipped source imports are derived
-// from an import scan (see `scanImports` below), so a new import can't ship
-// without its dependency. Versions come from this package's own
-// package.json — the ranges the tests run against. The shadcn primitives
-// bring their own deps (radix-ui or @base-ui/react, cmdk, react-day-picker,
-// cva, …) when the consumer's CLI installs them, so those are not listed.
-const PROVIDED_BY_CONSUMER = new Set(["react", "react-dom"])
+// The npm packages the block installs: this package's own `dependencies`, at
+// the ranges the tests run against (workspace packages are not on npm). The
+// shadcn primitives bring their own deps (radix-ui or @base-ui/react, cmdk,
+// react-day-picker, cva, …) when the consumer's CLI installs them, so those
+// are not listed.
+//
+// CI also runs this script without installing the workspace, so it can only
+// use Node built-ins. It refuses to write an item whose files import a package
+// that is not declared here (see below). verify-registry.mjs parses the
+// shipped files and fails for any other difference between the two.
+const NPM_DEPENDENCIES = Object.entries(PKG.dependencies)
+  .filter(([, range]) => !range.startsWith("workspace:"))
+  .map(([name, range]) => `${name}@${range}`)
 
 // Type-only packages for deps that don't ship their own declarations. Without
 // these the consumer's `tsc --noEmit` fails. shadcn installs these into the
@@ -125,49 +133,16 @@ for (const abs of walk(DT_DIR).sort()) {
   })
 }
 
-/**
- * The npm packages and shadcn primitives the shipped files import. Fails the
- * build for a package the block's package.json doesn't declare, since the
- * registry could not give it a version.
- */
-function scanImports(contents) {
-  const packages = new Set()
-  const primitives = new Set()
-  for (const content of contents) {
-    for (const [, spec] of content.matchAll(
-      /(?:^|\n)\s*(?:import|export)\s[^"']*?from\s+["']([^"']+)["']/g
-    )) {
-      if (spec.startsWith(".")) continue
-      const primitive = /^@\/components\/ui\/([\w-]+)$/.exec(spec)
-      if (primitive) {
-        primitives.add(primitive[1])
-        continue
-      }
-      if (spec.startsWith("@/")) continue
-      const parts = spec.split("/")
-      const name = spec.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]
-      if (!PROVIDED_BY_CONSUMER.has(name)) packages.add(name)
-    }
-  }
-  const missing = [...packages].filter((name) => !PKG.dependencies?.[name])
-  if (missing.length > 0) {
-    console.error(
-      `registry: imported but not in packages/shadcn-react-table/package.json dependencies: ${missing.join(", ")}`
+const REGISTRY_DEPENDENCIES = [
+  ...new Set(
+    files.flatMap(({ content }) =>
+      Array.from(
+        content.matchAll(/["']@\/components\/ui\/([\w-]+)["']/g),
+        ([, primitive]) => primitive
+      )
     )
-    process.exit(1)
-  }
-  return {
-    dependencies: [...packages]
-      .sort()
-      .map((name) => `${name}@${PKG.dependencies[name]}`),
-    registryDependencies: [...primitives].sort(),
-  }
-}
-
-const {
-  dependencies: NPM_DEPENDENCIES,
-  registryDependencies: REGISTRY_DEPENDENCIES,
-} = scanImports(files.map((file) => file.content))
+  ),
+].sort()
 
 const item = {
   $schema: "https://ui.shadcn.com/schema/registry-item.json",
@@ -182,6 +157,17 @@ const item = {
   registryDependencies: REGISTRY_DEPENDENCIES,
   files,
   cssVars,
+}
+
+// `shadcn add` would install the item and leave the import unresolved. The
+// site's build and `pnpm version-packages` run this script and not
+// verify-registry.mjs, so it stops here, before anything is written.
+const undeclared = findUndeclaredPackages(item)
+if (undeclared.length > 0) {
+  console.error(
+    `registry: imported but not in packages/shadcn-react-table/package.json dependencies: ${undeclared.join(", ")}`
+  )
+  process.exit(1)
 }
 
 // One registry item per locale file (locales/<id>.ts). Each is a single file

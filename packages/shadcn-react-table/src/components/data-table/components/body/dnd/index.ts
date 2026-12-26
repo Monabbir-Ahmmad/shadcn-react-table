@@ -4,7 +4,7 @@
 
 export { ColumnResizeHandle } from "./column-resize-handle"
 export { DataTableHeadCell, ColumnDragHandle } from "./head-cell"
-export { DataTableBodyRow } from "./body-row"
+export { DataTableBodyRow, useRowsWereSortable } from "./body-row"
 export { DraggedRowTracker } from "./dragged-row-tracker"
 export { RowDraggingFlag } from "./row-dragging-flag"
 export { RowDragPreview } from "./row-drag-preview"

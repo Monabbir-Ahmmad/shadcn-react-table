@@ -143,6 +143,46 @@ describe("keyboard commands", () => {
     writeText.mockRestore()
   })
 
+  // Denied, as in an iframe without the permission, or missing, as on a page
+  // served over http.
+  it.each([
+    { api: "denied", isFullscreen: false, row: 1 },
+    { api: "denied", isFullscreen: true, row: 2 },
+    { api: "missing", isFullscreen: false, row: 3 },
+  ])(
+    "copies with the clipboard API $api (full screen: $isFullscreen)",
+    async ({ api, isFullscreen, row }) => {
+      const onRejection = vi.fn((event: Event) => event.preventDefault())
+      window.addEventListener("unhandledrejection", onRejection)
+      Object.defineProperty(navigator, "clipboard", {
+        value:
+          api === "missing"
+            ? undefined
+            : { writeText: () => Promise.reject(new Error("denied")) },
+        configurable: true,
+      })
+      try {
+        render(<Table initialState={{ isFullscreen }} />)
+        await settle()
+        const cell = focusCell(`city-${row}`)
+        await userEvent.keyboard("{Control>}c{/Control}")
+        await settle()
+        expect(active()).toBe(cell)
+        expect(onRejection).not.toHaveBeenCalled()
+        cleanup()
+        render(<textarea aria-label="target" />)
+        const target = screen.getByRole<HTMLTextAreaElement>("textbox")
+        target.focus()
+        await userEvent.paste()
+        expect(target.value).toBe(`city-${row}`)
+      } finally {
+        // Back to the browser's own, on the prototype.
+        Reflect.deleteProperty(navigator, "clipboard")
+        window.removeEventListener("unhandledrejection", onRejection)
+      }
+    }
+  )
+
   it("keeps focus in the grid when the focused row is deleted", async () => {
     render(<Table />)
     await settle()

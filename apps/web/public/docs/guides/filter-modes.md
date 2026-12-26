@@ -43,6 +43,22 @@ const table = useDataTable({ data, columns, getRowId: (row) => row.id })
 return <DataTable table={table} />
 ```
 
+Empty and Not empty need no value from the user, so the table stores the mode's name as the filter value. To start with one, set both:
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  initialState: {
+    columnFilterModes: { title: "empty" },
+    columnFilters: [{ id: "title", value: "empty" }],
+  },
+})
+```
+
+They end with that value. When the filter is cleared, or gets another value (from a toolbar filter or `setColumnFilters`), the column goes back to its starting mode.
+
 ## Toggling the mode menu
 
 `enableColumnFilterModes` is `true` by default. Turn it off globally to hide every mode menu, or override it per column with `meta.enableColumnFilterModes`.

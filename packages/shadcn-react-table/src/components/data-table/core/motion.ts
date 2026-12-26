@@ -1,3 +1,5 @@
+"use no memo"
+
 import * as React from "react"
 
 /** Default timing for the table's motion (ms and a CSS easing). */
@@ -40,8 +42,65 @@ export function readMotionTokens(el: Element | null) {
   }
 }
 
+/** Whether the Web Animations API is there (jsdom and the server have none). */
+export const canAnimate = () =>
+  typeof HTMLElement !== "undefined" &&
+  typeof HTMLElement.prototype.animate === "function"
+
+/** Animations in flight, each with what to do once it is over. */
+function createAnimationSet() {
+  const live = new Map<Animation, (() => void) | undefined>()
+  /** `onEnd` runs once, when the animation finishes or is stopped. */
+  const track = (animation: Animation, onEnd?: () => void) => {
+    live.set(animation, onEnd)
+    const done = () => {
+      if (live.delete(animation)) onEnd?.()
+    }
+    animation.finished.then(done, done)
+    return animation
+  }
+  /** Drops all motion at once. */
+  const stop = () => {
+    for (const [animation, onEnd] of live) {
+      live.delete(animation)
+      animation.cancel()
+      onEnd?.()
+    }
+  }
+  return { live, track, stop }
+}
+
+/** The animations a component runs. They stop when it unmounts. */
+export function useAnimationSet() {
+  const [set] = React.useState(createAnimationSet)
+  React.useEffect(() => set.stop, [set])
+  return set
+}
+
 /** `data-slot` of the short-lived copies of leaving rows (motion layer). */
 export const LEAVE_COPY_SLOT = "data-table-leave-copy"
+
+// Attributes every leave copy drops so nothing mistakes it for the live
+// element: keys grid navigation looks up, ids, tab stops, and form control
+// names (a copied checked radio would uncheck the live one).
+const COPY_DROPS = [
+  "id",
+  "name",
+  "for",
+  "tabindex",
+  "data-cell-row",
+  "data-cell-col",
+  "aria-colindex",
+]
+
+/** A copy of a leaving element, without `COPY_DROPS` and `drops`. */
+export function cloneLeaving<T extends Element>(el: T, drops: string[]): T {
+  const copy = el.cloneNode(true) as T
+  for (const node of [copy, ...copy.querySelectorAll("*")]) {
+    for (const name of [...COPY_DROPS, ...drops]) node.removeAttribute(name)
+  }
+  return copy
+}
 
 /** Selector suffix that keeps a query out of the leave copies. */
 export const NOT_IN_LEAVE_COPY = `:not([data-slot="${LEAVE_COPY_SLOT}"] *)`

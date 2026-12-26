@@ -114,7 +114,7 @@ function ControlledStateExample() {
 
 ## Reading state in your component
 
-`<DataTable>` subscribes to the state it shows. The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
+`<DataTable>` subscribes to the state it shows, and so does each of its parts that you place in [your own layout](/docs/guides/composition#your-own-layout). The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
 
 ```tsx
 const table = useDataTable({
@@ -136,7 +136,9 @@ To re-render only a small part of your component, use `table.Subscribe` instead:
 </table.Subscribe>
 ```
 
-Event handlers, effects and the table's own render props (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) always see the current state; only reads during your component's render need this.
+Event handlers and effects always see the current state; only reads during a render need this. The toolbar's render props (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) and `renderCaption` are drawn again when the state changes, but not when only the cell or row being edited or the row draft changes (`editingCell`, `editingRowId`, `rowDraft`): show those inside `table.Subscribe`.
+
+What you draw inside a row (`cell`, `renderRowActions`, `renderDetailPanel`, and `slotProps` functions for rows and cells) follows the data, sorting, filters, page and expanded rows, but not state that rows don't show, such as `isFullscreen` or an open search box. See [Functions that read the table state](/docs/guides/slot-props#functions-that-read-the-table-state).
 
 ## Reading and setting from the instance
 

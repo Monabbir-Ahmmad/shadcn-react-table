@@ -62,7 +62,7 @@ const columns = [
 
 ## Auto-sizing
 
-Double-click a column's resize handle to size it to fit its widest value — header and data, across the full dataset (not just the rows currently on screen). This is on by default whenever `enableColumnResizing` is set, and respects each column's `minSize`/`maxSize` bounds.
+Double-click a column's resize handle to size it to fit its widest value — header and data. With pagination on, it measures the rows of the current page, not those of the other pages; without it, every row, also those that virtualization does not render. This is on by default whenever `enableColumnResizing` is set, and respects each column's `minSize`/`maxSize` bounds.
 
 Set `enableColumnAutosize: false` to turn it off; double-clicking the handle then resets the column to its default size instead.
 

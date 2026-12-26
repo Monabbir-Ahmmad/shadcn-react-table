@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useInfiniteScroll } from "./use-infinite-scroll"
+import { MAX_EMPTY_LOADS, useInfiniteScroll } from "./use-infinite-scroll"
 
 /**
  * Controllable IntersectionObserver stand-in (jsdom has none). Each instance
@@ -201,5 +201,100 @@ describe("useInfiniteScroll", () => {
     attach(document.createElement("div"))
     expect(first.observed.has(sentinel)).toBe(false)
     expect(latestObserver()).not.toBe(first)
+  })
+})
+
+describe("useInfiniteScroll after a load that added no rows", () => {
+  /** Asks for a chunk, then ends the load with the rows it is given. */
+  function failOnce(overrides: Partial<Props> = {}) {
+    const view = setup({ rowCount: 50, ...overrides })
+    act(() => latestObserver().trigger(true))
+    act(() => view.rerenderWith({ isFetchingNextPage: true }))
+    act(() => view.rerenderWith({ isFetchingNextPage: false }))
+    // The new observer's first report: the bottom is still in reach.
+    act(() => latestObserver().trigger(true))
+    expect(view.onLoadMore).toHaveBeenCalledTimes(1)
+    return view
+  }
+
+  it("asks again once the sentinel left and came back", () => {
+    const { onLoadMore } = failOnce()
+    act(() => latestObserver().trigger(false))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks again when both changes come in one batch", () => {
+    const { onLoadMore } = failOnce()
+    act(() => latestObserver().trigger(false, true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("looks again when the rows change", () => {
+    const { onLoadMore, rerenderWith, sentinel } = failOnce()
+    const observer = latestObserver()
+    const observe = vi.spyOn(observer, "observe")
+    act(() => rerenderWith({ rowCount: 51 }))
+    expect(latestObserver()).toBe(observer)
+    expect(observe).toHaveBeenCalledWith(sentinel)
+    act(() => observer.trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks again when hasNextPage turned off and on", () => {
+    const { onLoadMore, rerenderWith } = failOnce()
+    act(() => rerenderWith({ hasNextPage: false }))
+    act(() => rerenderWith({ hasNextPage: true }))
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks again after an empty chunk, which came with new data", () => {
+    const { onLoadMore, rerenderWith } = setup({ rowCount: 50, data: ["a"] })
+    act(() => latestObserver().trigger(true))
+    act(() => rerenderWith({ isFetchingNextPage: true }))
+    act(() => rerenderWith({ data: ["a"] }))
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("looks again when the new data comes after the load ended", () => {
+    const data = ["a"]
+    const { onLoadMore, rerenderWith } = failOnce({ data })
+    const observe = vi.spyOn(latestObserver(), "observe")
+    act(() => rerenderWith({ data: ["a"] }))
+    expect(observe).toHaveBeenCalledTimes(1)
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it("stops after a number of loads with new data and no new rows", () => {
+    // Data built inline is new on every render, so a request that keeps
+    // failing looks like chunks that keep coming back empty.
+    const { onLoadMore, rerenderWith } = setup({ rowCount: 50, data: [] })
+    const load = (props: Partial<Props>) => {
+      act(() => latestObserver().trigger(true))
+      act(() => rerenderWith({ ...props, isFetchingNextPage: true }))
+      act(() => rerenderWith({ ...props, data: [] }))
+    }
+    for (let i = 0; i < 30; i++) load({})
+    expect(onLoadMore).toHaveBeenCalledTimes(1 + MAX_EMPTY_LOADS)
+
+    // New rows start the count again, and so does scrolling away and back.
+    for (let i = 0; i < 30; i++) load({ rowCount: 51 })
+    expect(onLoadMore).toHaveBeenCalledTimes(2 * (1 + MAX_EMPTY_LOADS))
+    act(() => latestObserver().trigger(false))
+    for (let i = 0; i < 30; i++) load({ rowCount: 51 })
+    expect(onLoadMore).toHaveBeenCalledTimes(3 * (1 + MAX_EMPTY_LOADS))
+  })
+
+  it("counts a chunk that replaced as many older rows as a load", () => {
+    const { onLoadMore, rerenderWith } = setup({ rowCount: 50, lastRow: "a" })
+    act(() => latestObserver().trigger(true))
+    act(() => rerenderWith({ isFetchingNextPage: true }))
+    act(() => rerenderWith({ lastRow: "b" }))
+    act(() => latestObserver().trigger(true))
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
   })
 })

@@ -2,7 +2,6 @@ import type { RankingInfo } from "@tanstack/match-sorter-utils"
 import {
   aggregationFns,
   createExpandedRowModel,
-  createFacetedMinMaxValues,
   createFacetedRowModel,
   createFacetedUniqueValues,
   createFilteredRowModel,
@@ -28,7 +27,7 @@ import {
 import { toDataTableState } from "../helpers/table-state"
 import type { DataTableCoreTable } from "./table-types"
 import type { DataTableMethodKey } from "./types"
-import { createUiStateFeature, type DataTableUiState } from "./ui-state"
+import { uiStateFeature } from "./ui-state"
 
 // TanStack types `aggregationFns` with a type alias it doesn't export, which
 // declaration emit can't name. A named interface over the same type gives the
@@ -59,9 +58,6 @@ const sortFnRegistry: SortFnRegistry = sortFns
 // base entry is a placeholder that puts the key on `DataTableFeatures`; each
 // table gets the working one from `createDataTableFeatures`.
 const dataTableInstanceFeature: TableFeature = {}
-// Placeholder for the typed feature map; `createDataTableFeatures` supplies
-// the real one (it needs the hook's defaults).
-const dataTableUiFeature: TableFeature = {}
 
 // Filtering and sorting are filled per table with our own factories, each
 // typed for the hook's `TData`. Their slots take TanStack's own declared type
@@ -74,6 +70,49 @@ type SortedRowModelSlot = NonNullable<TableFeatures["sortedRowModel"]>
 const filteredRowModel: FilteredRowModelSlot = createFilteredRowModel()
 const sortedRowModel: SortedRowModelSlot = createSortedRowModel()
 
+/**
+ * The lowest and highest number among a column's rows (all searchable columns
+ * for `getGlobalFacetedMinMaxValues()`). TanStack's own reads a
+ * blank cell as 0 and lets an infinite one through; here both are skipped, so
+ * a range filter runs over the numbers the column shows.
+ */
+const facetedMinMaxValues: NonNullable<TableFeatures["facetedMinMaxValues"]> = (
+  table: DataTableCoreTable<RowData>,
+  columnId
+) => {
+  const isGlobal = columnId === "__global__"
+  let cachedFor: unknown = null
+  let cached: [number, number] | undefined
+  return () => {
+    const { flatRows } = isGlobal
+      ? table.getGlobalFacetedRowModel()
+      : (table.getColumn(columnId)?.getFacetedRowModel() ??
+        table.getPreFilteredRowModel())
+    if (cachedFor === flatRows) return cached
+    const columnIds = isGlobal
+      ? table
+          .getAllLeafColumns()
+          .filter((column) => column.getCanGlobalFilter())
+          .map((column) => column.id)
+      : [columnId]
+    let min = Infinity
+    let max = -Infinity
+    for (const row of flatRows) {
+      for (const id of columnIds) {
+        const value: unknown = row.getValue(id)
+        if (value == null || String(value).trim() === "") continue
+        const n = Number(value)
+        if (!Number.isFinite(n)) continue
+        if (n < min) min = n
+        if (n > max) max = n
+      }
+    }
+    cached = min <= max ? [min, max] : undefined
+    cachedFor = flatRows
+    return cached
+  }
+}
+
 // Every built-in feature (MRT parity) plus every row model and the full fn
 // registries, so string fns like "sum" / "mean" / "includesString" and the
 // "auto" defaults resolve as they did on TanStack v8. `filterMeta` types what
@@ -81,7 +120,7 @@ const sortedRowModel: SortedRowModelSlot = createSortedRowModel()
 const baseFeatures = tableFeatures({
   ...stockFeatures,
   dataTableInstanceFeature,
-  dataTableUiFeature,
+  dataTableUiFeature: uiStateFeature,
   filteredRowModel,
   sortedRowModel,
   groupedRowModel: createGroupedRowModel(),
@@ -89,7 +128,7 @@ const baseFeatures = tableFeatures({
   paginatedRowModel: createPaginatedRowModel(),
   facetedRowModel: createFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),
-  facetedMinMaxValues: createFacetedMinMaxValues(),
+  facetedMinMaxValues,
   filterFns: filterFnRegistry,
   sortFns: sortFnRegistry,
   aggregationFns: builtInAggregationFns,
@@ -156,24 +195,25 @@ function liveAggregationFns(
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** Every method the table adds to the TanStack instance. */
-export const DATA_TABLE_METHODS = [
-  "setDensity",
-  "setIsFullscreen",
-  "setShowColumnFilters",
-  "setShowGlobalFilter",
-  "setColumnFilterMode",
-  "setGlobalFilterMode",
-  "setAdvancedFilter",
-  "setShowAdvancedFilterPanel",
-  "setEditingCell",
-  "setRowDraftValue",
-  "beginRowEdit",
-  "beginCreate",
-  "cancelEdit",
-  "autoSizeColumn",
-  "autoSizeAllColumns",
-] as const satisfies readonly DataTableMethodKey[]
+/** Every method the table adds to the TanStack instance: the keys of
+ *  `DataTableMethods`, no more and no less. */
+export const DATA_TABLE_METHODS = Object.keys({
+  setDensity: true,
+  setIsFullscreen: true,
+  setShowColumnFilters: true,
+  setShowGlobalFilter: true,
+  setColumnFilterMode: true,
+  setGlobalFilterMode: true,
+  setAdvancedFilter: true,
+  setShowAdvancedFilterPanel: true,
+  setEditingCell: true,
+  setRowDraftValue: true,
+  beginRowEdit: true,
+  beginCreate: true,
+  cancelEdit: true,
+  autoSizeColumn: true,
+  autoSizeAllColumns: true,
+} satisfies Record<DataTableMethodKey, true>) as DataTableMethodKey[]
 
 /**
  * The per-table feature set. TanStack builds each row model once, on first
@@ -187,7 +227,6 @@ export function createDataTableFeatures({
   getTableInstance,
   filteredRowModel,
   sortedRowModel,
-  uiDefaults,
   getCustomFns,
 }: {
   /** The consumer's `filterFns` / `sortFns` / `aggregationFns`, added to the
@@ -195,8 +234,6 @@ export function createDataTableFeatures({
    *  each registered function calls the latest version. */
   getCustomFns: () => CustomFns
   gates: () => RowModelGates
-  /** Starting values of the UI state slices (see `ui-state.ts`). */
-  uiDefaults: () => DataTableUiState
   /** The hook's `dataTable` config, read lazily. */
   getTableInstance: () => unknown
   filteredRowModel: DataTableFeatures["filteredRowModel"]
@@ -230,7 +267,6 @@ export function createDataTableFeatures({
         })
       },
     },
-    dataTableUiFeature: createUiStateFeature(uiDefaults),
     filterFns: {
       ...baseFeatures.filterFns,
       ...liveFns(getCustomFns, "filterFns"),

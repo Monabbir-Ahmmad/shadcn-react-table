@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -11,7 +12,9 @@ import {
 } from "@workspace/ui/components/popover"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { isInactive } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
+import { setFieldFilterValue } from "../../../helpers/effective-filter-mode"
 import { parseDate } from "../../../helpers/parse-date"
 import {
   calendarFormatters,
@@ -28,12 +31,12 @@ export function DateRangeFilterField<TData extends RowData, TValue>({
   table,
 }: FilterFieldProps<TData, TValue>) {
   const { localization, icons } = dt(table)
-  const value = (column.getFilterValue() as [Date?, Date?]) ?? [
-    undefined,
-    undefined,
-  ]
-  const from = value[0]
-  const to = value[1]
+  // Not always a pair of dates: stored state brings them back as strings, and
+  // a controlled mode can change before its value does.
+  const value = column.getFilterValue()
+  const [from, to] = (Array.isArray(value) ? value : []).map(
+    (bound) => parseDate(bound) ?? undefined
+  )
   const shown =
     from || to
       ? `${from ? formatDate(from, localization.language) : "…"} – ${to ? formatDate(to, localization.language) : "…"}`
@@ -42,7 +45,9 @@ export function DateRangeFilterField<TData extends RowData, TValue>({
     <FilterInputGroup
       column={column}
       table={table}
-      onClear={from || to ? () => column.setFilterValue(undefined) : undefined}
+      onClear={
+        isInactive(value) ? undefined : () => column.setFilterValue(undefined)
+      }
     >
       <Popover>
         <PopoverTrigger asChild>
@@ -70,9 +75,11 @@ export function DateRangeFilterField<TData extends RowData, TValue>({
             mode="range"
             selected={{ from, to }}
             // Open on the range's month, not today's.
-            defaultMonth={parseDate(from) ?? parseDate(to) ?? undefined}
+            defaultMonth={from ?? to}
             onSelect={(range) =>
-              column.setFilterValue(
+              setFieldFilterValue(
+                column,
+                table,
                 range?.from || range?.to ? [range?.from, range?.to] : undefined
               )
             }

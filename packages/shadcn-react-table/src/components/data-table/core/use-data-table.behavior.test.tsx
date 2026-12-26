@@ -86,6 +86,39 @@ describe("useDataTable engine behaviour", () => {
     expect(ids(result.current.getRowModel().rows)).toEqual(["3", "2", "1"])
   })
 
+  it("ranks a row by its best column, not the first that matches", () => {
+    const { result } = setup({
+      enableGlobalFilterRankedResults: true,
+      data: [
+        { ...people[0]!, id: "loose", name: "b o b", dept: "x" },
+        { ...people[0]!, id: "inside", name: "say bob now", dept: "x" },
+        { ...people[0]!, id: "exact", name: "b o b", dept: "bob" },
+      ],
+    })
+    act(() => result.current.setGlobalFilter("bob"))
+    expect(ids(result.current.getRowModel().rows)).toEqual([
+      "exact",
+      "inside",
+      "loose",
+    ])
+  })
+
+  it("ranks by the searched columns only", () => {
+    const { result } = setup({
+      enableGlobalFilterRankedResults: true,
+      columns: [
+        { accessorKey: "name", header: "Name" },
+        { accessorKey: "dept", header: "Dept", enableGlobalFilter: false },
+      ],
+      data: [
+        { ...people[0]!, id: "loose", name: "b o b", dept: "bob" },
+        { ...people[0]!, id: "inside", name: "say bob now", dept: "x" },
+      ],
+    })
+    act(() => result.current.setGlobalFilter("bob"))
+    expect(ids(result.current.getRowModel().rows)).toEqual(["inside", "loose"])
+  })
+
   it("re-filters when the global filter mode changes", () => {
     const { result } = setup()
     act(() => result.current.setGlobalFilter("ann"))
@@ -358,6 +391,86 @@ describe("useDataTable engine behaviour", () => {
     expect(result.current.getRowModel().rows).toHaveLength(2)
   })
 
+  describe("the filtering gate when toggled after mount", () => {
+    const initialState = { columnFilters: [{ id: "name", value: "ann" }] }
+    const all = ["1", "2", "3", "4"]
+    const filtered = ["1", "2", "3"]
+
+    function mount(initialProps: Options) {
+      return renderHook(
+        (options: Options) =>
+          useDataTable<Person>({
+            columns,
+            data: people,
+            getRowId: (row) => row.id,
+            initialState,
+            ...options,
+          }),
+        { initialProps }
+      )
+    }
+
+    it.each<[string, Options[]]>([
+      ["false to true", [{ enableFilters: false }, { enableFilters: true }]],
+      ["false to left out", [{ enableFilters: false }, {}]],
+      [
+        "false to undefined",
+        [{ enableFilters: false }, { enableFilters: undefined }],
+      ],
+      [
+        "true to false to true",
+        [
+          { enableFilters: true },
+          { enableFilters: false },
+          { enableFilters: true },
+        ],
+      ],
+    ])(
+      "filters again when enableFilters goes from %s",
+      (_, [first, ...rest]) => {
+        const { result, rerender } = mount(first!)
+        const shown = (options: Options) =>
+          options.enableFilters === false ? all : filtered
+        expect(ids(result.current.getRowModel().rows)).toEqual(shown(first!))
+        for (const options of rest) {
+          rerender(options)
+          expect(ids(result.current.getRowModel().rows)).toEqual(shown(options))
+        }
+        // A filter that is set once filtering is back on applies too.
+        act(() => result.current.getColumn("name")!.setFilterValue("bob"))
+        expect(ids(result.current.getRowModel().rows)).toEqual(["4"])
+      }
+    )
+
+    it.each<[string, Options]>([
+      ["true", { enableFilters: true }],
+      ["undefined", { enableFilters: undefined }],
+      ["left out", {}],
+    ])("brings the search and the filter of a column back: %s", (_, on) => {
+      const { result, rerender } = mount({ enableFilters: false })
+      const name = () => result.current.getColumn("name")!
+      expect(name().getCanFilter()).toBe(false)
+      rerender(on)
+      expect(name().getCanFilter()).toBe(true)
+      expect(name().getCanGlobalFilter()).toBe(true)
+      act(() => result.current.setColumnFilters([]))
+      act(() => result.current.setGlobalFilter("joanna"))
+      expect(ids(result.current.getRowModel().rows)).toEqual(["1"])
+    })
+
+    it("keeps your own manualFiltering, whatever enableFilters was", () => {
+      const { result, rerender } = mount({ manualFiltering: true })
+      expect(ids(result.current.getRowModel().rows)).toEqual(all)
+      rerender({ manualFiltering: true, enableFilters: false })
+      expect(ids(result.current.getRowModel().rows)).toEqual(all)
+      // Filtering is on again, and still yours to do.
+      rerender({ manualFiltering: true, enableFilters: true })
+      expect(ids(result.current.getRowModel().rows)).toEqual(all)
+      rerender({ manualFiltering: false, enableFilters: true })
+      expect(ids(result.current.getRowModel().rows)).toEqual(filtered)
+    })
+  })
+
   it("reports controlled pinning changes through the left/right handler", () => {
     const onColumnPinningChange = vi.fn()
     const { result } = setup({
@@ -421,6 +534,21 @@ describe("useDataTable engine behaviour", () => {
     act(() => result.current.setColumnFilterMode("name", "empty"))
     expect(onColumnFiltersChange).toHaveBeenCalledTimes(1)
   })
+
+  it.each(["contains", "empty"] as const)(
+    "keeps the filter when its own mode is set again: %s",
+    (mode) => {
+      const onColumnFiltersChange = vi.fn()
+      const value = mode === "empty" ? "empty" : "ann"
+      const { result } = setup({
+        onColumnFiltersChange,
+        state: { columnFilters: [{ id: "name", value }] },
+        initialState: { columnFilterModes: { name: mode } },
+      })
+      act(() => result.current.setColumnFilterMode("name", mode))
+      expect(onColumnFiltersChange).not.toHaveBeenCalled()
+    }
+  )
 
   it("does not rank rows by a global filter when enableFilters is false", () => {
     const { result } = setup({

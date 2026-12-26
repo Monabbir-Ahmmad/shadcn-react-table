@@ -1,3 +1,5 @@
+"use no memo"
+
 import type { RowData } from "@tanstack/react-table"
 import type { VirtualItem } from "@tanstack/react-virtual"
 import * as React from "react"
@@ -15,9 +17,10 @@ interface ColumnSizingProps<TData extends RowData> {
 
 /**
  * Sets the width of each column with a `<colgroup>`, for a fixed-layout table
- * that has no header row. Without it the browser reads the widths from the
- * first body row, and a cell that spans columns would share its width equally
- * between them. When columns are virtualized, each run of skipped columns gets
+ * whose first row can hold a cell that spans columns: a header group, or a
+ * spanned cell of the body when there is no header. The browser reads the
+ * widths from the first row, and would share the width of that cell equally
+ * between its columns. When columns are virtualized, each run of skipped columns gets
  * one `<col>`, to match the spacer cells.
  */
 export function ColumnSizing<TData extends RowData>({

@@ -417,6 +417,10 @@ function EditDialogExample() {
 
 With `createDisplayMode: "row"`, the create row sits above the data. Set `positionCreatingRow: "bottom"` to put it below, or a row index (`positionCreatingRow: 3`) to insert it before that row on the current page.
 
+The inline forms (the create row, and `editDisplayMode: "row"`) use the table's own cells, so they neither show nor validate a hidden column. Use the dialog, which has a field for every editable column, to ask for one, or fill it in `createRowDefaults`.
+
+In a text or number field of either inline form, Enter saves the row and Escape cancels.
+
 Example (`create-row`):
 
 ```tsx
@@ -454,7 +458,7 @@ function CreateRowExample() {
 Configure editors on each column's `meta`:
 
 - `editVariant: "text" | "number" | "select"` — the input type.
-- `editSelectOptions` — options for the `"select"` variant, or `({ row, column, table }) => options` to vary them by row (`row` is undefined when creating).
+- `editSelectOptions` — an array of `{ label, value }` for the `"select"` variant, or `({ row, column, table }) => options` to vary them by row (`row` is undefined when creating).
 - `validate: (value) => string | undefined` — return a message to block the save.
 - `enableEditing: false` — lock a single column, or `(row) => boolean` to lock it on some rows.
 
@@ -465,7 +469,11 @@ const columns = [
     header: "Role",
     meta: {
       editVariant: "select",
-      editSelectOptions: ["admin", "member", "viewer"],
+      editSelectOptions: [
+        { label: "Admin", value: "admin" },
+        { label: "Member", value: "member" },
+        { label: "Viewer", value: "viewer" },
+      ],
     },
   },
   {
@@ -570,8 +578,8 @@ When `editVariant` isn't enough, supply your own editor with `meta.renderEditCel
 | `createDisplayMode` | `CreateDisplayMode` | `"modal"` | How the create form is surfaced, independent of `editDisplayMode`: `"modal"` (dialog, default), `"row"` (an inline editable row at the top of the table), or `"custom"` (you render it from `isCreating` + `rowDraft`). |
 | `createRowDefaults` | `Record<string, unknown>` |  | Default values for the create form, keyed by column id. |
 | `onEditingCellSave` | `(props: { row: DataTableRow<TData> column: DataTableColumn<TData, unknown> value: unknown table: DataTableInstance<TData> }) => void` |  | Called when a cell edit is committed (cell and table editing) with the new `value`. Persist it; the table does not change `data` itself. |
-| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. |
-| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it. |
+| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. It closes only the form this save came from, not one opened since. |
+| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it; it closes only the form this save came from. |
 
 Per-column, via `columnDef.meta`:
 

@@ -28,8 +28,6 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `sortAscending` | `string` | `Sort ascending` |  |
 | `sortDescending` | `string` | `Sort descending` |  |
 | `clearSort` | `string` | `Clear sort` |  |
-| `sortedAscending` | `string` | `Sorted ascending` |  |
-| `sortedDescending` | `string` | `Sorted descending` |  |
 | `columnActions` | `string` | `Column actions` |  |
 | `hideColumn` | `string` | `Hide column` |  |
 | `showAllColumns` | `string` | `Show all columns` |  |
@@ -43,15 +41,11 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `resizeColumn` | `string` | `Resize column` |  |
 | `groupByColumn` | `(column: string) => string` | `(column) => `Group by ${column}`` |  |
 | `ungroupByColumn` | `(column: string) => string` | `(column) => `Ungroup by ${column}`` |  |
-| `groupedBy` | `string` | `Grouped by` |  |
 | `dropToGroupBy` | `string` | `Drag a column here to group by it` |  |
-| `expand` | `string` | `Expand` |  |
-| `collapse` | `string` | `Collapse` |  |
 | `expandAll` | `string` | `Expand all` |  |
 | `collapseAll` | `string` | `Collapse all` |  |
 | `toggleRowExpanded` | `string` | `Toggle row expanded` |  |
 | `columnVisibility` | `string` | `Column visibility` |  |
-| `toggleColumnVisibility` | `string` | `Toggle column visibility` |  |
 | `filterByColumn` | `(column: string) => string` | `(column) => `Filter by ${column}`` |  |
 | `clearFilter` | `string` | `Clear filter` |  |
 | `filterMode` | `string` | `Filter mode` |  |
@@ -102,17 +96,14 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `edit` | `string` | `Edit` |  |
 | `save` | `string` | `Save` |  |
 | `cancel` | `string` | `Cancel` |  |
-| `delete` | `string` | `Delete` |  |
-| `create` | `string` | `Create` |  |
 | `createNewRow` | `string` | `Create new row` |  |
 | `editRow` | `string` | `Edit row` |  |
-| `required` | `string` | `Required` |  |
 | `copy` | `string` | `Copy` |  |
 | `copied` | `string` | `Copied` |  |
 | `cellActions` | `string` | `Cell actions` |  |
 | `noRecordsToDisplay` | `string` | `No records to display` |  |
 | `noResultsFound` | `string` | `No results found` | Shown instead of `noRecordsToDisplay` when filters or the search hide every row. |
-| `aggregationFns` | `Record<string, string>` |  | Labels for aggregation function names, shown when a column lists several (`aggregationFn: ["sum", "mean"]`). Merged with the English defaults by key; unknown names show as written. |
+| `aggregationFns` | `Record<string, string>` | `{     sum: "Sum",     mean: "Mean",     median: "Median",     min: "Min",     max: "Max",     count: "Count",     unique: "Unique",     uniqueCount: "Unique count",     extent: "Range",     first: "First",     last: "Last",   }` | Labels for aggregation function names, shown when a column lists several (`aggregationFn: ["sum", "mean"]`). Merged with the English defaults by key; unknown names show as written. |
 | `loading` | `string` | `Loading…` |  |
 | `loadingMore` | `string` | `Loading more…` |  |
 | `dragStart` | `(label: string) => string` | `(label) => `Picked up ${label}.`` |  |
@@ -123,3 +114,12 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `dragInstructions` | `string` | `To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.` |  |
 | `dragInstructionsRow` | `string` | `To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.` | The instructions of a table whose rows are dragged by themselves (`rowDragMode: "row"`), where Enter does not pick a row up. |
 | `dragRowLabel` | `(position: number) => string` | `(position) => `Row ${position.toLocaleString("en")}`` |  |
+| `sortedAscending` | `string` | `Sorted ascending` | Not used by the table. |
+| `sortedDescending` | `string` | `Sorted descending` | Not used by the table. |
+| `groupedBy` | `string` | `Grouped by` | Not used by the table. |
+| `expand` | `string` | `Expand` | Not used by the table. |
+| `collapse` | `string` | `Collapse` | Not used by the table. |
+| `toggleColumnVisibility` | `string` | `Toggle column visibility` | Not used by the table. |
+| `delete` | `string` | `Delete` | Not used by the table. |
+| `create` | `string` | `Create` | Not used by the table. |
+| `required` | `string` | `Required` | Not used by the table. |

@@ -174,4 +174,17 @@ export const dataTableLocalizationNl: DataTableLocalization = {
     "Om een rij op te pakken, zet je de focus op een van de cellen en druk je op de spatiebalk. Tijdens het slepen verplaats je de rij met de pijl omhoog en omlaag. Druk nogmaals op de spatiebalk om de rij neer te zetten, of op Escape om te annuleren.", // needs review
   dragOverRefused: (label, over) =>
     `${label} kan niet worden neergezet op ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Som", // needs review
+    mean: "Gemiddelde", // needs review
+    median: "Mediaan", // needs review
+    min: "Min", // needs review
+    max: "Max", // needs review
+    count: "Aantal", // needs review
+    unique: "Uniek", // needs review
+    uniqueCount: "Aantal uniek", // needs review
+    extent: "Bereik", // needs review
+    first: "Eerste", // needs review
+    last: "Laatste", // needs review
+  },
 }

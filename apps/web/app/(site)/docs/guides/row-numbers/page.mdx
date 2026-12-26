@@ -21,7 +21,7 @@ return <DataTable table={table} />
 
 `rowNumberMode` controls how the numbers are computed:
 
-- `"static"` (default) numbers the current view and is page-aware, so the first visible row on each page restarts the count appropriately.
+- `"static"` (default) numbers the current view and is page-aware, so the first visible row on each page restarts the count appropriately. A pinned row shown on another page keeps the number of its own place, and one that the filters leave out has no number.
 - `"original"` uses the source row index, so each row keeps the same number regardless of sorting or pagination.
 
 ```tsx

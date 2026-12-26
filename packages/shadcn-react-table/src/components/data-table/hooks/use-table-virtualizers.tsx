@@ -15,6 +15,7 @@ import {
   withKeptIndexes,
 } from "../helpers/pinned-range-extractor"
 import { resolveRowHeight } from "../helpers/resolve-row-height"
+import { useRowListOffsets } from "./use-row-list-offsets"
 import { getVirtualHeaderRuns } from "../helpers/virtual-header-runs"
 import type { DataTableRow } from "../core/table-types"
 import { dt } from "../core/internal"
@@ -49,6 +50,44 @@ export type WithHeaderSpacers = <H extends { id: string; colSpan: number }>(
 ) => React.ReactNode
 
 /**
+ * Where a virtualizer starts. One that is switched on while the table is shown
+ * starts from the surface as it is: it would otherwise take it for an empty
+ * one at the top, draw no rows and scroll there. In the first render there is
+ * no surface yet, and the consumer's own values apply (or the defaults).
+ */
+function startFromSurface<GetOffset extends (...args: never[]) => number>(
+  surfaceRef: React.RefObject<HTMLElement | null>,
+  axis: "x" | "y",
+  own: {
+    initialOffset?: number | GetOffset
+    initialRect?: { width: number; height: number }
+  } = {}
+) {
+  const { initialOffset = 0, initialRect } = own
+  return {
+    // Newer versions of the virtualizer pass themselves in.
+    initialOffset: (...args: Parameters<GetOffset>) => {
+      const surface = surfaceRef.current
+      // Right-to-left scroll offsets run negative; the virtualizer's do not.
+      if (surface)
+        return axis === "x" ? Math.abs(surface.scrollLeft) : surface.scrollTop
+      return typeof initialOffset === "function"
+        ? initialOffset(...args)
+        : initialOffset
+    },
+    // Read only until the virtualizer observes the surface.
+    initialRect: {
+      get width() {
+        return surfaceRef.current?.clientWidth || (initialRect?.width ?? 0)
+      },
+      get height() {
+        return surfaceRef.current?.clientHeight || (initialRect?.height ?? 0)
+      },
+    },
+  }
+}
+
+/**
  * Row + column virtualization for {@link DataTable}. Builds the flattened
  * virtualization list (center rows + their expanded detail panels), wires both
  * `@tanstack/react-virtual` instances, exposes them via the optional instance
@@ -59,6 +98,7 @@ export type WithHeaderSpacers = <H extends { id: string; colSpan: number }>(
 export function useTableVirtualizers<TData extends RowData>(
   table: DataTableInstance<TData>,
   gridRef: React.RefObject<HTMLDivElement | null>,
+  tableRef: React.RefObject<HTMLTableElement | null>,
   draggedRowId: string | null = null
 ) {
   const {
@@ -73,6 +113,8 @@ export function useTableVirtualizers<TData extends RowData>(
     columnVirtualizerOptions,
     rowVirtualizerInstanceRef,
     columnVirtualizerInstanceRef,
+    enableStickyHeader,
+    enableStickyFooter,
     direction,
   } = dt(table)
 
@@ -108,10 +150,10 @@ export function useTableVirtualizers<TData extends RowData>(
     (typeof rowVirtualizerOptions === "function"
       ? rowVirtualizerOptions({ table })
       : rowVirtualizerOptions) ?? {}
-  const columnVOptions =
-    typeof columnVirtualizerOptions === "function"
+  const { rangeExtractor: userColumnRangeExtractor, ...columnVOptions } =
+    (typeof columnVirtualizerOptions === "function"
       ? columnVirtualizerOptions({ table })
-      : columnVirtualizerOptions
+      : columnVirtualizerOptions) ?? {}
 
   // The row being dragged stays rendered while the drag scrolls it out of the
   // window: unmounting it would end the drag. Added on top of the window from
@@ -135,6 +177,14 @@ export function useTableVirtualizers<TData extends RowData>(
     [userRowRangeExtractor, draggedIndex]
   )
 
+  const offsets = useRowListOffsets({
+    enabled: !!enableRowVirtualization,
+    surfaceRef: gridRef,
+    tableRef,
+    stickyHeader: enableStickyHeader,
+    stickyFooter: enableStickyFooter,
+  })
+
   // The React Compiler bails on TanStack Virtual's mutable instance; expected.
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
@@ -155,10 +205,37 @@ export function useTableVirtualizers<TData extends RowData>(
         ? (el) => el?.getBoundingClientRect().height ?? 0
         : undefined,
     ...rowVOptions,
+    scrollMargin: rowVOptions.scrollMargin ?? offsets.scrollMargin,
+    scrollPaddingStart:
+      rowVOptions.scrollPaddingStart ?? offsets.scrollPaddingStart,
+    scrollPaddingEnd: rowVOptions.scrollPaddingEnd ?? offsets.scrollPaddingEnd,
     rangeExtractor: rowRangeExtractor,
+    ...startFromSurface(gridRef, "y", rowVOptions),
+    // Off, it does not listen to the surface, so a scroll renders nothing.
+    enabled: enableRowVirtualization && rowVOptions.enabled !== false,
   })
 
-  // Horizontal virtualizer for wide tables. When off, count is 0 and the
+  // With `align: "center"` the virtualizer centers a row in the whole
+  // surface and moves it down by the start padding only, which can put it
+  // behind a sticky footer. Center it in the part the paddings leave free.
+  React.useLayoutEffect(() => {
+    const getOffsetForAlignment = rowVirtualizer.getOffsetForAlignment
+    // The instance's own method, which `scrollToIndex` asks for its target. It
+    // gets a row's size only for a row, and its start less the start padding.
+    rowVirtualizer.getOffsetForAlignment = (toOffset, align, rowSize) => {
+      const { scrollPaddingStart, scrollPaddingEnd } = rowVirtualizer.options
+      const shift =
+        align === "center" && rowSize !== undefined
+          ? (scrollPaddingStart + scrollPaddingEnd) / 2
+          : 0
+      return getOffsetForAlignment(toOffset + shift, align, rowSize)
+    }
+    return () => {
+      rowVirtualizer.getOffsetForAlignment = getOffsetForAlignment
+    }
+  }, [rowVirtualizer])
+
+  // Horizontal virtualizer for wide tables. When off, it has no items and the
   // helpers below fall through to rendering all columns. Leaf columns are taken
   // in render order (pinned columns moved to the edges, as cells and headers
   // are); `getVisibleLeafColumns` ignores pinning.
@@ -174,12 +251,16 @@ export function useTableVirtualizers<TData extends RowData>(
     getScrollElement: () => gridRef.current,
     estimateSize: (index) => leafColumns[index]?.getSize() ?? 150,
     getItemKey: (index) => leafColumns[index]?.id ?? index,
-    // Pinned columns are sticky, so they must render even when scrolled out.
-    rangeExtractor: (range) => pinnedRangeExtractor(range, pinnedIndexes),
     // Right-to-left scroll offsets run negative.
     isRtl: direction === "rtl",
     overscan: virtualOverscan,
     ...columnVOptions,
+    // Pinned columns are sticky, so they must render even when scrolled out:
+    // they are added to the columns that the consumer's extractor picks.
+    rangeExtractor: (range) =>
+      pinnedRangeExtractor(range, pinnedIndexes, userColumnRangeExtractor),
+    ...startFromSurface(gridRef, "x", columnVOptions),
+    enabled: enableColumnVirtualization && columnVOptions.enabled !== false,
   })
 
   // Sizes are estimates, which the virtualizer caches; re-measure when a

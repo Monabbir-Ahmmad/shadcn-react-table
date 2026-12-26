@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
@@ -18,10 +19,11 @@ import { ClickToCopy, copyText } from "../body/click-to-copy"
 import { DataTableEditField } from "./data-table-edit-field"
 import type { DataTableCell } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { getUiState } from "../../core/ui-state"
 import { ALIGN_CELL } from "../../core/constants"
 import { getSlotProps } from "../../helpers/slot-props"
 import { getEditSelectOptions } from "../../helpers/edit-select-options"
-import { saveEditedRow } from "./row-draft"
+import { saveRowDraft } from "./row-draft"
 
 /**
  * Resolves a leaf data cell's interactive content: an inline editor when this
@@ -169,6 +171,7 @@ function CellActionsMenu<TData extends RowData>({
         <span className="block">{children}</span>
       </ContextMenuTrigger>
       <ContextMenuContent
+        aria-label={cn.localization.cellActions}
         onClick={stopPropagation}
         onDoubleClick={stopPropagation}
       >
@@ -209,7 +212,7 @@ function RowDraftEditor<TData extends RowData>({
       ariaLabel={getColumnLabel(column)}
       onChange={(next) => cn.setRowDraftValue(column.id, next)}
       // Enter saves the row, Escape leaves it as it was.
-      onSubmit={() => saveEditedRow(table, cell.row)}
+      onSubmit={() => saveRowDraft(table, cell.row)}
       onCancel={cn.cancelEditing}
       fieldProps={getSlotProps(
         table,
@@ -221,7 +224,85 @@ function RowDraftEditor<TData extends RowData>({
   )
 }
 
-/** Editor with local draft state (cell + table editing). */
+/** What the user typed in a cell and did not see back in the data yet. */
+interface CellDraft {
+  value: unknown
+  /** The cell's value and record when this draft was saved, unset until
+   *  then. */
+  savedOver?: { value: unknown; original: unknown }
+}
+
+const MODIFIER_KEYS = ["Shift", "Control", "Alt", "Meta"]
+
+/**
+ * Runs an action at once, or, when a press of the pointer caused it, once that
+ * press is over. Closing an editor makes its row lower. During a press that
+ * would move what is under the pointer, and the click would miss it.
+ */
+function useAfterPress(enabled: boolean) {
+  const isPressedRef = React.useRef(false)
+  const waitingRef = React.useRef<(() => void) | null>(null)
+  React.useEffect(() => {
+    if (!enabled) return
+    let timer: number | undefined
+    const onStart = () => {
+      window.clearTimeout(timer)
+      isPressedRef.current = true
+    }
+    const finish = () => {
+      window.clearTimeout(timer)
+      isPressedRef.current = false
+      const waiting = waitingRef.current
+      waitingRef.current = null
+      waiting?.()
+    }
+    const onEnd = () => {
+      window.clearTimeout(timer)
+      // The click follows the release within the same task.
+      timer = window.setTimeout(finish)
+    }
+    // A release can go elsewhere: to a native dialog that the save opened, or
+    // to another window. The press is over all the same once a key goes down,
+    // the pointer moves with no button held, or the window loses the focus. A
+    // key that was held before the press repeats during it, a modifier key can
+    // go down late in a Shift, Ctrl or Cmd click, and the blur of any element
+    // passes here too.
+    const onLost = (event: Event) => {
+      if (!isPressedRef.current) return
+      const isOver =
+        event.type === "keydown"
+          ? !(event as KeyboardEvent).repeat &&
+            !MODIFIER_KEYS.includes((event as KeyboardEvent).key)
+          : event.type === "blur"
+            ? event.target === event.currentTarget
+            : (event as MouseEvent).buttons === 0
+      if (isOver) finish()
+    }
+    // On a touch screen the mouse events, which move the focus, come after the
+    // pointer events. A native menu or drag takes the release away.
+    const starts = ["pointerdown", "mousedown"]
+    const ends = ["pointerup", "mouseup", "pointercancel", "contextmenu"]
+    const losses = ["keydown", "pointermove", "mousemove", "blur"]
+    starts.forEach((type) => window.addEventListener(type, onStart, true))
+    ends.forEach((type) => window.addEventListener(type, onEnd, true))
+    losses.forEach((type) => window.addEventListener(type, onLost, true))
+    return () => {
+      starts.forEach((type) => window.removeEventListener(type, onStart, true))
+      ends.forEach((type) => window.removeEventListener(type, onEnd, true))
+      losses.forEach((type) => window.removeEventListener(type, onLost, true))
+    }
+  }, [enabled])
+  return (action: () => void) => {
+    if (isPressedRef.current) waitingRef.current = action
+    else action()
+  }
+}
+
+/**
+ * Editor with local draft state (cell + table editing). It holds a draft only
+ * for what the user typed: without one it shows the cell's current value, so
+ * a table in table mode, whose editors stay mounted, follows its data.
+ */
 function LocalDraftEditor<TData extends RowData>({
   cell,
   table,
@@ -234,32 +315,86 @@ function LocalDraftEditor<TData extends RowData>({
   const cn = dt(table)
   const { row, column } = cell
   const meta = column.columnDef.meta
-  const [draft, setDraft] = React.useState<unknown>(() => cell.getValue())
-  const error = meta?.validate?.(draft)
+  const cellValue = cell.getValue()
+  const [draft, setDraft] = React.useState<CellDraft | null>(null)
+  // A saved draft stands in for the value until the data answers the save. New
+  // data can answer with the same value (a refused save), or put another
+  // record in this row (the next page, with index ids).
+  if (
+    draft?.savedOver &&
+    (draft.savedOver.original !== row.original ||
+      !Object.is(draft.savedOver.value, cellValue))
+  ) {
+    setDraft(null)
+  }
+  const value = draft ? draft.value : cellValue
+  const error = meta?.validate?.(value)
 
-  const commit = (next: unknown = draft) => {
+  const afterPress = useAfterPress(exitOnCommit)
+  // The press may have opened the editor of another cell by then.
+  const exit = () => {
+    const { editingCell } = getUiState(table)
+    if (editingCell?.rowId === row.id && editingCell.columnId === column.id) {
+      cn.setEditingCell(null)
+    }
+  }
+
+  const commit = (next: unknown = value) => {
     if (meta?.validate?.(next)) return
-    if (next !== cell.getValue()) {
+    // `Object.is` for NaN, `===` for a typed "-0" over 0.
+    if (next === cellValue || Object.is(next, cellValue)) {
+      setDraft(null)
+    } else {
+      setDraft({
+        value: next,
+        savedOver: { value: cellValue, original: row.original },
+      })
       cn.onEditingCellSave?.({ row, column, value: next, table })
     }
-    if (exitOnCommit) cn.setEditingCell(null)
+    if (exitOnCommit) afterPress(isSelect ? exitFromList : exit)
   }
 
+  // A list that closes gives the focus back to its trigger, in a timeout of its
+  // own. The editor goes after that, so the focus is in the cell for the grid
+  // to keep.
+  const exitFromList = () => window.setTimeout(() => window.setTimeout(exit))
+  const isSelect = meta?.editVariant === "select"
+
   const cancel = () => {
-    setDraft(cell.getValue())
-    if (exitOnCommit) cn.setEditingCell(null)
+    if (!exitOnCommit) return setDraft(null)
+    // The draft's error message goes with it, which also moves the rows.
+    afterPress(() => {
+      setDraft(null)
+      exit()
+    })
   }
+
+  // Leaving a text field saves it, but not a second time what Enter already
+  // saved while the data has not answered yet. Enter itself does send it
+  // again, to retry a save that failed.
+  const leaveText = () => {
+    if (!draft?.savedOver) commit()
+  }
+  // A select saves on pick, so leaving it saves nothing. In table mode it
+  // stays as it is.
+  const leaveSelect = exitOnCommit
+    ? () => {
+        setDraft(null)
+        afterPress(exitFromList)
+      }
+    : undefined
 
   return (
     <DataTableEditField
-      value={draft}
+      value={value}
       variant={meta?.editVariant}
       options={getEditSelectOptions(column, table, row)}
       error={error}
       ariaLabel={getColumnLabel(column)}
       autoFocus={exitOnCommit}
-      onChange={setDraft}
+      onChange={(next) => setDraft({ value: next })}
       onCommit={commit}
+      onLeave={isSelect ? leaveSelect : leaveText}
       onCancel={cancel}
       fieldProps={getSlotProps(
         table,

@@ -1,8 +1,9 @@
 // Verifies the built registry artifact from the consumer's perspective:
 // extracts /r/data-table.json into a fixture laid out exactly as `shadcn add`
 // would install it, then typechecks it with the consumer-standard `@/` aliases
-// mapped onto this repo's shadcn primitives. Catches import-rewrite bugs and
-// rewritten code that no longer compiles. Run after registry:build:
+// mapped onto this repo's shadcn primitives. Catches import-rewrite bugs,
+// rewritten code that no longer compiles, and dependencies that differ from
+// what the files import. Run after registry:build:
 //   node apps/web/scripts/verify-registry.mjs
 import { execSync } from "node:child_process"
 import {
@@ -15,6 +16,8 @@ import {
 import { dirname, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+
+import { findDependencyProblems } from "./registry-imports.mjs"
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..")
 const ITEM = JSON.parse(
@@ -57,6 +60,9 @@ for (const item of [ITEM, ...LOCALE_ITEMS]) {
       problems.push(`${item.name}: dependency without a version: ${dep}`)
     }
   }
+  for (const problem of findDependencyProblems(item)) {
+    problems.push(`${item.name}: ${problem}`)
+  }
 }
 const targets = ITEM.files.map((f) => f.target)
 if (new Set(targets).size !== targets.length) {
@@ -97,6 +103,12 @@ writeFileSync(
         strict: true,
         noEmit: true,
         skipLibCheck: true,
+        // The stricter flags of the Vite templates (create-vite's and shadcn's).
+        erasableSyntaxOnly: true,
+        verbatimModuleSyntax: true,
+        noUnusedLocals: true,
+        noUnusedParameters: true,
+        noFallthroughCasesInSwitch: true,
         jsx: "preserve",
         module: "ESNext",
         moduleResolution: "Bundler",

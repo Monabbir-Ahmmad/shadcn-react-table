@@ -69,13 +69,15 @@ function People() {
 }
 ```
 
-Here the built-in toolbars are turned off and the same controls appear in your own header and footer.
+Here the built-in toolbars are turned off and the same controls appear in your own header and footer. Each part follows the table state by itself, as it does inside `<DataTable />`.
+
+`<DataTable />` still draws its own selection banner and group zone when its toolbars are off, so one that you place shows twice. Turn the built-in one off with `positionToolbarAlertBanner: "none"` for `DataTableAlertBanner` and `positionToolbarDropZone: "none"` for `DataTableDropToGroupZone`. With `positionPagination: "top"` or `"both"` it also draws its own pagination above the table, so set `positionPagination: "none"` when you place `DataTablePagination`. A `DataTableDropToGroupZone` that you place takes a dragged column like the built-in one: the `<DataTable />` of the same table makes it a drop target, wherever you draw it. `DataTableBottomToolbar` is drawn whatever `enableBottomToolbar` says, so turn that off when you place it next to the table. With `renderBottomToolbar`, `<DataTable />` always draws that toolbar itself, so do not place the part as well. A top toolbar (the built-in one or `DataTableToolbar`) draws the advanced filter dialog itself, so place `DataTableFilterPanel` only where there is no top toolbar.
 
 <Example slug="composition" />
 
 ## Fully headless
 
-Render the rows with your own markup and keep only the parts you want from the table — here the search box and pagination. The instance drives both; wrap the part that reads state in `table.Subscribe` so it re-renders.
+Render the rows with your own markup and keep only the parts you want from the table — here the search box and pagination. The instance drives both, and the table's parts follow its state by themselves; wrap your own markup that reads state in `table.Subscribe` so it re-renders.
 
 <Example slug="headless" />
 
@@ -84,21 +86,23 @@ Render the rows with your own markup and keep only the parts you want from the t
 | Part | What it is |
 | --- | --- |
 | `DataTableToolbar` | The whole top toolbar |
-| `DataTableBottomToolbar` | The whole bottom toolbar |
+| `DataTableBottomToolbar` | The whole bottom toolbar (next to the table, set `enableBottomToolbar: false` so that `<DataTable />` leaves its own out) |
 | `DataTableGlobalFilter` | Search box with its mode menu |
 | `DataTablePagination` | Page size, range and page buttons |
 | `DataTableAlertBanner` | The selection banner |
-| `DataTableViewOptions` | Show / hide / reorder columns menu |
-| `DataTableDensityToggle` | Density menu |
+| `DataTableViewOptions` | Show / hide columns menu |
+| `DataTableDensityToggle` | Density button (each click goes to the next density) |
 | `DataTableFullscreenToggle` | Full screen button |
 | `DataTableFilterToggle` | Show / hide the filter row |
-| `DataTableAdvancedFilterToggle` | Opens the advanced filter panel |
+| `DataTableAdvancedFilterToggle` | Opens the advanced filter panel (set `enableAdvancedFilter: true`; where neither the built-in top toolbar nor `DataTableToolbar` is drawn, place `DataTableFilterPanel` too) |
 | `DataTableFilterPanel` | The advanced filter panel |
-| `DataTableDropToGroupZone` | Drop zone for grouping by drag |
+| `DataTableDropToGroupZone` | The "drop to group by" zone: drop a column header on it to group by that column; it shows the grouped columns, each with a remove button |
+| `DataTableFacetFilter` | A column filter as a toolbar button with a menu (takes `columnId`) |
+| `DataTableResetFilters` | Button that clears every column filter (shows only while one is set) |
 | `DataTableColumnActions` | A column's actions menu (takes `column`) |
-| `DataTableColumnFilter` | A column's filter field (takes `column`) |
+| `DataTableColumnFilter` | A column's filter field (takes the column's `header`, for example from `table.getLeafHeaders()`) |
 | `DataTableFilterModeMenu` | A column's filter-mode menu (takes `column`) |
-| `DataTableEditModal` | The edit / create dialog |
+| `DataTableEditModal` | The edit / create dialog (`<DataTable />` draws its own, so place it only without the table) |
 
 The header, body and footer stay inside `<DataTable />`, which manages their scrolling, virtualization and keyboard navigation. To change how they look, use [`slotProps`](/docs/guides/slot-props).
 

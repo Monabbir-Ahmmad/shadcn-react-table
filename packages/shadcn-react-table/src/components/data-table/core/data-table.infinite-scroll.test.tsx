@@ -79,10 +79,12 @@ const columns: DataTableColumnDef<Person>[] = [
 
 function Harness({
   data,
+  isFetchingNextPage = false,
   onLoadMore,
   onTable,
 }: {
   data: Person[]
+  isFetchingNextPage?: boolean
   onLoadMore: () => void
   onTable?: (table: DataTableInstance<Person>) => void
 }) {
@@ -92,7 +94,7 @@ function Harness({
     getRowId: (row) => row.id,
     enableInfiniteScroll: true,
     hasNextPage: true,
-    isFetchingNextPage: false,
+    isFetchingNextPage,
     onLoadMore,
   })
   onTable?.(table)
@@ -144,5 +146,28 @@ describe("DataTable — infinite scroll sentinel", () => {
     act(() => table.setGlobalFilter(""))
     scrollSentinelIntoView(container)
     expect(onLoadMore).toHaveBeenCalledTimes(1)
+  })
+
+  it("goes on after an empty chunk, and waits after a failed one", () => {
+    const onLoadMore = vi.fn()
+    const table = (data: Person[], isFetchingNextPage = false) => (
+      <Harness {...{ data, isFetchingNextPage, onLoadMore }} />
+    )
+    const { container, rerender } = render(table(firstPage))
+    scrollSentinelIntoView(container)
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+
+    // The chunk had no rows: the same rows, in a new array.
+    const second = [...firstPage]
+    rerender(table(firstPage, true))
+    rerender(table(second))
+    scrollSentinelIntoView(container)
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+
+    // The request failed: nothing touched the data.
+    rerender(table(second, true))
+    rerender(table(second))
+    scrollSentinelIntoView(container)
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
   })
 })

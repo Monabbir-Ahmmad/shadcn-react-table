@@ -1,29 +1,46 @@
 "use client"
 
 import * as React from "react"
-import type { RowData } from "@tanstack/react-table"
+import type { ColumnFiltersState, RowData } from "@tanstack/react-table"
 
 import {
   createDynamicFilterFn,
-  defaultModeForVariant,
   type CustomFilterFns,
   type FilterMode,
 } from "../fns/filter-fns"
-import { columnKey } from "../helpers/column-key"
-import { flattenLeafColumns } from "../helpers/flatten-leaf-columns"
+import { resolveFilterMode } from "../helpers/effective-filter-mode"
 import type { DataTableColumnDef, DataTableFilterFn } from "../core/table-types"
 
+const modeFilterFns = new WeakSet<object>()
+
+/** Whether a column's `filterFn` is the table's own, which goes by the filter
+ *  modes, not one that the consumer set on the column or in `defaultColumn`. */
+export const isModeFilterFn = (filterFn: unknown): boolean =>
+  typeof filterFn === "function" && modeFilterFns.has(filterFn)
+
 export interface ColumnFilterModes<TData extends RowData> {
-  /** Resolve the active mode for a column (active → default → "contains"). */
-  getColumnMode: (columnId: string) => FilterMode
+  /** The mode and variant each of the filters is applied with, as a key: the
+   *  rows are filtered again when it changes. Stable. */
+  getColumnFilterKey: (filters: ColumnFiltersState) => string
   /** Single dynamic filter fn assigned to every column via `defaultColumn`. */
   dynamicFilterFn: DataTableFilterFn<TData>
 }
 
+interface UseColumnFilterModesParams<TData extends RowData> {
+  /** The chosen modes (table state), read when filtering. */
+  getModes: () => Record<string, FilterMode>
+  /** The consumer's `filterFns`, read when filtering. */
+  getCustomFns: () => CustomFilterFns<TData>
+  /** The `meta` of a built column, read when filtering. */
+  getMeta: (
+    columnId: string
+  ) => DataTableColumnDef<TData, unknown>["meta"] | undefined
+}
+
 /**
  * The dynamic filter function behind per-column filter modes. The chosen modes
- * are table state (`columnFilterModes`, read through `getModes` at filter
- * time); defaults come from each column's `meta.filterMode` / `meta.filterVariant`.
+ * are table state (`columnFilterModes`); defaults come from each column's
+ * `meta.filterMode` / `meta.filterVariant`.
  * The filter fn keeps a stable identity (changing it would thrash the filtered
  * row model every render).
  *
@@ -32,68 +49,53 @@ export interface ColumnFilterModes<TData extends RowData> {
  * supplies `dynamicFilterFn`.
  */
 export function useColumnFilterModes<TData extends RowData>(
-  columns: ReadonlyArray<DataTableColumnDef<TData, unknown>>,
-  getModes: () => Record<string, FilterMode>,
-  /** The consumer's `filterFns`, read when filtering. */
-  getCustomFns: () => CustomFilterFns<TData>
+  params: UseColumnFilterModesParams<TData>
 ): ColumnFilterModes<TData> {
-  // Per-column default mode derived from `meta.filterMode` / `meta.filterVariant`.
-  const { defaultModes, variants } = React.useMemo(() => {
-    const defaultModes: Record<string, FilterMode> = {}
-    const variants: Record<string, string> = {}
-    for (const def of flattenLeafColumns(columns)) {
-      const key = columnKey(def as { id?: string; accessorKey?: unknown })
-      if (!key) continue
-      const meta = def.meta
-      const variant = meta?.filterVariant ?? "text"
-      defaultModes[key] = meta?.filterMode ?? defaultModeForVariant(variant)
-      variants[key] = variant
-    }
-    return { defaultModes, variants }
-  }, [columns])
-
-  // Refs let the dynamic filterFn read current modes without re-creating its
-  // identity (which would thrash the filtered row model on every render).
-  // The render-phase writes are load-bearing: TanStack filters during render,
-  // so the filterFn must see this render's modes (an effect write would
-  // filter with stale modes for a full frame).
-  const getModesRef = React.useRef(getModes)
+  // The render-phase write is load-bearing: TanStack filters during render, so
+  // the stable filterFn must see this render's getters (an effect write would
+  // filter with stale ones for a full frame).
+  const paramsRef = React.useRef(params)
   // eslint-disable-next-line react-hooks/refs
-  getModesRef.current = getModes
-  const defaultModesRef = React.useRef(defaultModes)
-  // eslint-disable-next-line react-hooks/refs
-  defaultModesRef.current = defaultModes
-  const variantsRef = React.useRef(variants)
-  // eslint-disable-next-line react-hooks/refs
-  variantsRef.current = variants
-  const getCustomFnsRef = React.useRef(getCustomFns)
-  // eslint-disable-next-line react-hooks/refs
-  getCustomFnsRef.current = getCustomFns
+  paramsRef.current = params
 
   const getColumnMode = React.useCallback(
-    (columnId: string): FilterMode =>
-      getModesRef.current()[columnId] ??
-      defaultModesRef.current[columnId] ??
-      "contains",
+    (columnId: string, filterValue: unknown): FilterMode =>
+      resolveFilterMode(
+        paramsRef.current.getModes()[columnId],
+        paramsRef.current.getMeta(columnId),
+        filterValue
+      ),
     []
   )
 
   // The getters read refs inside TanStack's filtering pass, not during this
   // hook's render.
   /* eslint-disable react-hooks/refs */
-  const dynamicFilterFn = React.useMemo(
-    () =>
-      createDynamicFilterFn<TData>(
-        getColumnMode,
-        () => getCustomFnsRef.current(),
-        (columnId) => variantsRef.current[columnId]
+  const dynamicFilterFn = React.useMemo(() => {
+    const filterFn = createDynamicFilterFn<TData>(
+      getColumnMode,
+      () => paramsRef.current.getCustomFns(),
+      (columnId) => paramsRef.current.getMeta(columnId)?.filterVariant
+    )
+    modeFilterFns.add(filterFn)
+    return filterFn
+  }, [getColumnMode])
+  /* eslint-enable react-hooks/refs */
+
+  const getColumnFilterKey = React.useCallback(
+    (filters: ColumnFiltersState) =>
+      JSON.stringify(
+        filters.map(({ id, value }) => [
+          id,
+          getColumnMode(id, value),
+          paramsRef.current.getMeta(id)?.filterVariant,
+        ])
       ),
     [getColumnMode]
   )
-  /* eslint-enable react-hooks/refs */
 
   return {
-    getColumnMode,
+    getColumnFilterKey,
     dynamicFilterFn,
   }
 }

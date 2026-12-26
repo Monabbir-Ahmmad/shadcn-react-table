@@ -173,4 +173,17 @@ export const dataTableLocalizationZhHans: DataTableLocalization = {
   dragInstructionsRow:
     "要拿起一行，请聚焦其中一个单元格并按空格键。拖动时，使用上下方向键移动该行。再次按空格键放下，或按 Escape 键取消。", // needs review
   dragOverRefused: (label, over) => `${label} 无法放置到 ${over}。`, // needs review
+  aggregationFns: {
+    sum: "求和", // needs review
+    mean: "平均值", // needs review
+    median: "中位数", // needs review
+    min: "最小值", // needs review
+    max: "最大值", // needs review
+    count: "计数", // needs review
+    unique: "唯一值", // needs review
+    uniqueCount: "唯一值计数", // needs review
+    extent: "范围", // needs review
+    first: "第一个", // needs review
+    last: "最后一个", // needs review
+  },
 }

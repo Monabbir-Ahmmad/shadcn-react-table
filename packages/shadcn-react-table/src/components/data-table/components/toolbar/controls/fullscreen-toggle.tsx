@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -11,9 +12,10 @@ import {
 
 import type { DataTableInstance } from "../../../core/types"
 import { dt } from "../../../core/internal"
+import { ownLayoutPart } from "../../region"
 
 /** Full-screen toggle (state-driven; the surface fixes itself to the viewport). */
-export function DataTableFullscreenToggle<TData extends RowData>({
+export function DataTableFullscreenToggleContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -39,3 +41,9 @@ export function DataTableFullscreenToggle<TData extends RowData>({
     </Tooltip>
   )
 }
+
+/** The full-screen toggle for your own layout. It follows the table state by
+ *  itself (see `ownLayoutPart`). */
+export const DataTableFullscreenToggle = ownLayoutPart(
+  DataTableFullscreenToggleContent
+)

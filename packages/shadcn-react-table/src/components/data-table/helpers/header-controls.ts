@@ -36,8 +36,9 @@ const SORT_INDICATOR_WIDTH = 20
 // knowable without the DOM, and over-reserving a few px is harmless.
 const LABEL_AND_PADDING_MIN = 56
 // Rough width of one header character at the table's text-sm scale (on the
-// wide side: over-reserving is harmless). Deterministic (no canvas) so the SSR and client size vars
-// agree — a canvas measurement would differ between them and warn on hydration.
+// wide side: over-reserving is harmless). Deterministic (no canvas) so the SSR
+// and client size vars agree — a canvas measurement would differ between them
+// and warn on hydration.
 const HEADER_CHAR_WIDTH = 8.5
 // Horizontal cell padding reserved around the header label.
 const HEADER_PADDING = 24
@@ -100,8 +101,8 @@ export function shouldShowColumnFilterButton<TData extends RowData, TValue>(
 /**
  * Width (px) to reserve beside the label for the header affordances that will
  * actually render for this column — the sort indicator plus any of the drag
- * grip, actions trigger, and filter button. Used as `extraWidth` when
- * autosizing and as the controls portion of {@link getHeaderControlsMinWidth}.
+ * grip, actions trigger, and filter button. Used as `headerExtraWidth` when
+ * autosizing; `getColumnDefControlsWidth` is the same for a def.
  */
 export function getHeaderControlsWidth<TData extends RowData, TValue>(
   column: DataTableColumn<TData, TValue>,
@@ -120,12 +121,11 @@ export function getHeaderControlsWidth<TData extends RowData, TValue>(
 //
 // The functions above read a *built* column (capabilities via getCan*). The
 // size/minSize floors, however, must be baked into the column defs *before*
-// `useReactTable` — a pure transform, so React Compiler keeps it and SSR/client
-// agree (mutating a built column in an effect/memo gets dead-code-eliminated on
-// the client and desyncs hydration). These mirror the predicates above but
-// derive capabilities from the def + flags. They err toward reserving (a column
-// counts as sortable/filterable unless explicitly disabled) so the reservation
-// is always ≥ what actually renders — controls can never end up clipped.
+// the table is built, so the server and the browser start from the same sizes.
+// These mirror the predicates above but derive capabilities from the def +
+// flags. They err toward reserving (a column counts as sortable/filterable
+// unless explicitly disabled) so the reservation is always ≥ what actually
+// renders — controls can never end up clipped.
 // ----------------------------------------------------------------------------
 
 type AnyColumnDef<TData extends RowData> = DataTableColumnDef<
@@ -192,7 +192,8 @@ export function getInlineExpandAllWidth(opts: HeaderControlsOptions): number {
   return opts.isExpanderInline ? EXPAND_ALL_WIDTH : 0
 }
 
-/** {@link getHeaderControlsMinWidth} computed from a column def (pre-build). */
+/** The smallest width (px) of a column: its header controls and a sliver of
+ *  the label. */
 export function getColumnDefMinWidth<TData extends RowData>(
   def: DataTableColumnDef<TData, unknown>,
   opts: HeaderControlsOptions
@@ -200,7 +201,8 @@ export function getColumnDefMinWidth<TData extends RowData>(
   return LABEL_AND_PADDING_MIN + getColumnDefControlsWidth(def, opts)
 }
 
-/** {@link getHeaderPreferredWidth} computed from a column def (pre-build). */
+/** The width (px) that fits a column's whole header: the label and its
+ *  controls. */
 export function getColumnDefPreferredWidth<TData extends RowData>(
   def: DataTableColumnDef<TData, unknown>,
   opts: HeaderControlsOptions

@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
@@ -6,8 +7,8 @@ import * as React from "react"
 import { dt } from "../core/internal"
 import type { DataTableInstance } from "../core/types"
 
-const sameSet = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((id) => b.includes(id))
+const sameSet = (a: readonly string[], b: ReadonlySet<string>) =>
+  a.length === b.size && a.every((id) => b.has(id))
 
 /**
  * Publishes the sticky header's and footer's heights on the scroll surface
@@ -53,7 +54,10 @@ export function useRowPinningDisplay<TData extends RowData>({
 }: {
   table: DataTableInstance<TData>
   surfaceRef: React.RefObject<HTMLElement | null>
+  /** Whether a sticky header shows. One that comes later is measured only
+   *  when this changes. */
   stickyHeader: boolean
+  /** Whether a sticky footer shows, likewise. */
   stickyFooter: boolean
 }) {
   React.useLayoutEffect(() => {
@@ -72,24 +76,37 @@ export function useRowPinningDisplay<TData extends RowData>({
   }, [table, surfaceRef, stickyHeader, stickyFooter])
 
   React.useEffect(() => {
+    // What the last run read. The store also calls for every other change
+    // (each keystroke of an inline edit), which moves no pinned row.
+    let last: readonly unknown[] = []
     const sync = () => {
       const mode = dt(table).rowPinningDisplayMode
       if (mode !== "select-top" && mode !== "select-bottom") return
       const { rowSelection, rowPinning } = table.getState()
-      const selected = Object.keys(rowSelection).filter(
-        (id) => rowSelection[id]
+      const read = [mode, rowSelection, rowPinning]
+      if (read.every((value, index) => value === last[index])) return
+      // Before the pinning is set below, which runs this again.
+      last = read
+      // Sets, as every row can be selected.
+      const selected = new Set(
+        Object.keys(rowSelection).filter((id) => rowSelection[id])
       )
       const side = mode === "select-top" ? "top" : "bottom"
-      const current = [...(rowPinning.top ?? []), ...(rowPinning.bottom ?? [])]
-      const next = [
-        ...current.filter((id) => selected.includes(id)),
-        ...selected.filter((id) => !current.includes(id)),
-      ]
+      const current = new Set([
+        ...(rowPinning.top ?? []),
+        ...(rowPinning.bottom ?? []),
+      ])
+      const next = new Set([
+        ...[...current].filter((id) => selected.has(id)),
+        ...[...selected].filter((id) => !current.has(id)),
+      ])
       const pinnedSide = rowPinning[side] ?? []
       const otherSide = rowPinning[side === "top" ? "bottom" : "top"] ?? []
       if (sameSet(pinnedSide, next) && otherSide.length === 0) return
       table.setRowPinning(
-        side === "top" ? { top: next, bottom: [] } : { top: [], bottom: next }
+        side === "top"
+          ? { top: [...next], bottom: [] }
+          : { top: [], bottom: [...next] }
       )
     }
     sync()

@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -12,10 +13,12 @@ import {
 
 import type { DataTableInstance } from "../../../core/types"
 import { dt } from "../../../core/internal"
+import { isActiveRule } from "../../../fns/advanced-filter"
+import { ownLayoutPart } from "../../region"
 
 /** Toolbar button that opens the advanced filter panel; badges the active-rule
- *  count when any rules are set. */
-export function DataTableAdvancedFilterToggle<TData extends RowData>({
+ *  count when any rules filter (an unfinished rule does not). */
+export function DataTableAdvancedFilterToggleContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -27,13 +30,13 @@ export function DataTableAdvancedFilterToggle<TData extends RowData>({
     showAdvancedFilterPanel,
     setShowAdvancedFilterPanel,
   } = dt(table)
-  const count = advancedFilter.rules.length
+  const count = advancedFilter.rules.filter(isActiveRule).length
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
-          // Open or holding rules: the button's secondary variant.
+          // Open or filtering: the button's secondary variant.
           variant={
             showAdvancedFilterPanel || count > 0 ? "secondary" : "outline"
           }
@@ -53,3 +56,9 @@ export function DataTableAdvancedFilterToggle<TData extends RowData>({
     </Tooltip>
   )
 }
+
+/** The advanced filter button for your own layout. It follows the table state
+ *  by itself (see `ownLayoutPart`). */
+export const DataTableAdvancedFilterToggle = ownLayoutPart(
+  DataTableAdvancedFilterToggleContent
+)

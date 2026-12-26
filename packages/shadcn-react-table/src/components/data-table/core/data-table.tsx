@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import { DndContext } from "@dnd-kit/core"
 import { type RowData } from "@tanstack/react-table"
@@ -30,13 +31,16 @@ import {
 import { DataTableEditModal } from "../components/editing/data-table-edit-modal"
 import { DataTableHeader } from "../components/head/data-table-header"
 import {
-  DataTableAlertBanner,
+  DataTableAlertBannerContent,
   DataTableHeadOverlayBanner,
 } from "../components/toolbar/data-table-alert-banner"
-import { DataTableBottomToolbar } from "../components/toolbar/data-table-bottom-toolbar"
-import { DataTableDropToGroupZone } from "../components/toolbar/data-table-grouping"
-import { DataTablePagination } from "../components/toolbar/data-table-pagination"
-import { DataTableToolbar } from "../components/toolbar/data-table-toolbar"
+import { DataTableBottomToolbarContent } from "../components/toolbar/data-table-bottom-toolbar"
+import {
+  DataTableDropToGroupZoneContent,
+  PlacedGroupZoneTargets,
+} from "../components/toolbar/data-table-grouping"
+import { DataTablePaginationContent } from "../components/toolbar/data-table-pagination"
+import { DataTableToolbarContent } from "../components/toolbar/data-table-toolbar"
 import { EDITING_STATE, region } from "../components/region"
 import {
   GridSyncContext,
@@ -58,9 +62,10 @@ import { useRowPinningDisplay } from "../hooks/use-row-pinning-display"
 import { getDataRowCount, getHeaderRowCount } from "../helpers/grid-rows"
 import { getColumnSizeVars, TABLE_GROW_VAR } from "../utils/column-styles"
 import { useColumnGrow } from "../hooks/use-column-grow"
+import { usePinnedOffsets } from "../hooks/use-pinned-offsets"
 import { type DataTableInstance } from "./types"
 import { dt } from "./internal"
-import { DataTableProvider } from "./table-context"
+import { DataTableProvider, useFollowTableOptions } from "./table-context"
 import { DENSITY_PADDING_VARS, EDGE_CELL_PADDING } from "./constants"
 import {
   isEditingOrCreating,
@@ -70,21 +75,44 @@ import {
 import { usePresence } from "../hooks/use-presence"
 
 /**
- * Body wrapper that freezes during an active column resize. With
- * `columnResizeMode: "onChange"` the table re-renders on every mousemove;
- * skipping the body's re-render keeps drags smooth, since column widths come
- * from the CSS size vars on `<table>` and update without React. Outside of a
- * resize the comparator returns false, so normal re-rendering is unchanged.
+ * The app's own top toolbar (`renderTopToolbar`). A part of its own, so that
+ * it is drawn in a region like the toolbar it replaces, and again for the
+ * same state.
  */
+function CustomTopToolbar<TData extends RowData>({
+  table,
+}: {
+  table: DataTableInstance<TData>
+}) {
+  return <>{dt(table).renderTopToolbar?.({ table })}</>
+}
+
+/**
+ * The table's caption (`renderCaption`). A part of its own, so that it is
+ * drawn in a region: again for the state that the toolbars follow, the row
+ * selection included, and not each time the table itself renders.
+ */
+function Caption<TData extends RowData>({
+  table,
+}: {
+  table: DataTableInstance<TData>
+}) {
+  const { renderCaption } = dt(table)
+  if (!renderCaption) return null
+  return <TableCaption>{renderCaption({ table })}</TableCaption>
+}
+
 // The parts around the body re-render on their own state, not on every change
 // to the table (see components/region.tsx). The edit modal shows the edit
 // draft, so it is not one of them.
-const ToolbarRegion = region(DataTableToolbar)
-const AlertBannerRegion = region(DataTableAlertBanner)
+const ToolbarRegion = region(DataTableToolbarContent)
+const CustomTopToolbarRegion = region(CustomTopToolbar)
+const CaptionRegion = region(Caption)
+const AlertBannerRegion = region(DataTableAlertBannerContent)
 const HeadOverlayBannerRegion = region(DataTableHeadOverlayBanner)
-const PaginationRegion = region(DataTablePagination)
-const BottomToolbarRegion = region(DataTableBottomToolbar)
-const DropToGroupZoneRegion = region(DataTableDropToGroupZone)
+const PaginationRegion = region(DataTablePaginationContent)
+const BottomToolbarRegion = region(DataTableBottomToolbarContent)
+const DropToGroupZoneRegion = region(DataTableDropToGroupZoneContent)
 const HeaderRegion = region(DataTableHeader, EDITING_STATE)
 const FooterRegion = region(DataTableFooter)
 
@@ -97,13 +125,33 @@ const ROW_STATE = new Set([
   "editingRowId",
 ])
 
+/**
+ * Body wrapper that freezes during an active column resize. With
+ * `columnResizeMode: "onChange"` the table re-renders on every mousemove;
+ * skipping the body's re-render keeps drags smooth, since column widths come
+ * from the CSS size vars on `<table>` and update without React. Outside of a
+ * resize the comparator returns false, so normal re-rendering is unchanged.
+ */
 const MemoizedDataTableBody = React.memo(
   DataTableBody,
   (_prev, next) =>
     next.table.getState().columnSizingInfo.isResizingColumn !== false
 ) as typeof DataTableBody
 
-interface DataTableProps<
+/**
+ * The card around the table, which shows that a row from another table is over
+ * it (see DataTableDndProvider); style it with `data-[drop-target]:…`. It
+ * reads that by itself, so the table inside does not render again for it.
+ */
+function DropTargetCard({
+  tableKey,
+  ...props
+}: React.ComponentProps<typeof Card> & { tableKey: string | null }) {
+  const isDropTarget = useIsDropTarget(tableKey)
+  return <Card data-drop-target={isDropTarget || undefined} {...props} />
+}
+
+export interface DataTableProps<
   TData extends RowData,
 > extends React.ComponentProps<"div"> {
   /** The instance returned by `useDataTable`. */
@@ -131,6 +179,7 @@ export function DataTable<TData extends RowData>({
   table,
   ...props
 }: DataTableProps<TData>) {
+  useFollowTableOptions()
   // The caller's handle is new on every render; the table works on the
   // long-lived instance behind it, so its subscriptions and memos hold.
   return <DataTableRoot table={toStableInstance(table)} {...props} />
@@ -263,7 +312,6 @@ function DataTableRoot<TData extends RowData>({
   const dndKey = React.useId()
   // The screen-reader instructions of rows dragged by themselves.
   const rowDragDescriptionId = React.useId()
-  const isDropTarget = useIsDropTarget(dndScope ? dndKey : null)
   const dndEntry = {
     table: table as unknown as DataTableInstance<never>,
     collisionDetection,
@@ -294,13 +342,11 @@ function DataTableRoot<TData extends RowData>({
     })
   }, [dndScope, dndKey])
   // Ask the provider for its touch hold while rows are dragged by
-  // themselves. The effect depends on the provider's callback, not on the
-  // scope object, which changes on each render of the provider.
-  const requestTouchHold = dndScope?.requestTouchHold
+  // themselves.
   const isRowDragMode = usesRowDragMode(table)
   React.useEffect(() => {
-    if (requestTouchHold && isRowDragMode) return requestTouchHold()
-  }, [requestTouchHold, isRowDragMode])
+    if (dndScope && isRowDragMode) return dndScope.requestTouchHold()
+  }, [dndScope, isRowDragMode])
   // The row being dragged, kept rendered by the row virtualizer while the
   // drag scrolls it out of the window (see DraggedRowTracker).
   const [draggedRowId, setDraggedRowId] = React.useState<string | null>(null)
@@ -315,7 +361,7 @@ function DataTableRoot<TData extends RowData>({
     virtualColumns,
     withColumnSpacers,
     withHeaderSpacers,
-  } = useTableVirtualizers(table, gridRef, draggedRowId)
+  } = useTableVirtualizers(table, gridRef, tableElRef, draggedRowId)
 
   // Keyboard navigation works on display indexes (top, center, bottom rows;
   // visible leaf columns), which it maps back to the virtualizers' indexes to
@@ -347,6 +393,9 @@ function DataTableRoot<TData extends RowData>({
 
   // Infinite scroll: observe a bottom sentinel against the scroll surface and
   // ask the consumer to append the next chunk when it nears the viewport.
+  const loadedRows = enableInfiniteScroll
+    ? table.getCoreRowModel().flatRows
+    : undefined
   const sentinelRef = useInfiniteScroll({
     enabled: enableInfiniteScroll,
     hasNextPage,
@@ -354,6 +403,11 @@ function DataTableRoot<TData extends RowData>({
     onLoadMore,
     threshold: infiniteScrollThreshold,
     scrollRef: gridRef,
+    // The loaded rows, not the shown ones: a chunk that a filter hides was
+    // still loaded.
+    rowCount: loadedRows?.length,
+    lastRow: loadedRows?.at(-1)?.original,
+    data: table.options.data,
   })
 
   const hasRows =
@@ -375,13 +429,17 @@ function DataTableRoot<TData extends RowData>({
   useRowPinningDisplay({
     table,
     surfaceRef: gridRef,
-    stickyHeader: enableStickyHeader,
-    stickyFooter: dt(table).enableStickyFooter,
+    // Only while they are there, so the hook starts over when they come.
+    stickyHeader: enableStickyHeader && enableTableHead,
+    stickyFooter: dt(table).enableStickyFooter && showFooter,
   })
 
-  const fullscreen = useFullscreenModal(paperElRef, isFullscreen, () =>
-    setIsFullscreen(false)
-  )
+  const fullscreen = useFullscreenModal({
+    paperRef: paperElRef,
+    isFullscreen,
+    exit: () => setIsFullscreen(false),
+    isRowDragging: () => rowDraggingRef.current,
+  })
 
   const columnSizing = table.getState().columnSizing
   const columnSizingInfo = table.getState().columnSizingInfo
@@ -395,6 +453,7 @@ function DataTableRoot<TData extends RowData>({
     [useSizeVars, table, columnSizing, columnSizingInfo, flatHeaders]
   )
   useColumnGrow(table, gridRef, layoutMode === "grid")
+  usePinnedOffsets(table, gridRef, tableElRef, !useSizeVars)
   const totalSize = table.getTotalSize()
   // Fixed layout makes per-column widths authoritative (auto layout would
   // stretch/redistribute them and ignore a resize). In grid mode the table is
@@ -470,6 +529,13 @@ function DataTableRoot<TData extends RowData>({
               // <Table> wrapper's own overflow so it doesn't become a second
               // (unbounded) scroll container that breaks sticky positioning.
               "relative overflow-auto bg-card text-card-foreground *:data-[slot=table-container]:overflow-visible",
+              // A column dragged past the end of the table must not widen what
+              // the surface scrolls to: the drag scrolls it while the pointer
+              // is near an edge, and would take the table's end, with the
+              // columns pinned there, away from under the pointer. The wrapper
+              // clips it, as wide as the table or the surface, whichever is
+              // wider, so all of the column that is in view stays drawn.
+              "*:data-[slot=table-container]:has-[>table>thead>tr>th[data-dragging]]:min-w-min *:data-[slot=table-container]:has-[>table>thead>tr>th[data-dragging]]:overflow-x-clip",
               // Lines between the surface and the toolbars around it. The
               // negative margin tucks a line under the card's edge (its
               // overflow clips it) when nothing sits on that side.
@@ -567,18 +633,21 @@ function DataTableRoot<TData extends RowData>({
             getSlotProps(table, "table", {})
           )}
         >
-          {renderCaption && (
-            <TableCaption>{renderCaption({ table })}</TableCaption>
-          )}
-          {/* Without a header row, a span in the first body row would lose
-              the column widths (see ColumnSizing). */}
-          {!enableTableHead && useSizeVars && getHasColumnSpans(table) && (
-            <ColumnSizing
-              table={table}
-              virtualColumns={virtualColumns}
-              totalWidth={columnVirtualizer.getTotalSize()}
-            />
-          )}
+          {renderCaption && <CaptionRegion table={table} config={dt(table)} />}
+          {/* The browser takes the widths from the first row. A cell there
+              that spans columns (a header group, or a span in the first body
+              row when there is no header) would lose them (see
+              ColumnSizing). */}
+          {useSizeVars &&
+            (enableTableHead
+              ? table.getHeaderGroups().length > 1
+              : getHasColumnSpans(table)) && (
+              <ColumnSizing
+                table={table}
+                virtualColumns={virtualColumns}
+                totalWidth={columnVirtualizer.getTotalSize()}
+              />
+            )}
           {enableTableHead && (
             <HeaderRegion
               table={table}
@@ -658,12 +727,15 @@ function DataTableRoot<TData extends RowData>({
           }
         />
       )}
+      {/* Last: the table's own drop targets register before them. */}
+      <PlacedGroupZoneTargets table={table} />
     </>
   )
 
   return (
     <DataTableProvider table={table}>
-      <Card
+      <DropTargetCard
+        tableKey={dndScope ? dndKey : null}
         {...mergeProps(
           // The ref is forwarded to the element, not read during render.
           // eslint-disable-next-line react-hooks/refs
@@ -682,13 +754,12 @@ function DataTableRoot<TData extends RowData>({
               // Edge to edge: no frame, whether the style draws it as a ring
               // or a border.
               isFullscreen &&
-                "fixed inset-0 z-50 rounded-none border-0 shadow-none ring-0"
+                "fixed inset-0 z-50 rounded-none border-0 shadow-none ring-0 outline-none"
             ),
+            // Takes the focus when full screen opens (not a Tab stop).
+            tabIndex: isFullscreen ? -1 : undefined,
             "data-density": density,
             "data-animations": animate ? "" : undefined,
-            // A row from another table is over this one (see
-            // DataTableDndProvider); style it with `data-[drop-target]:…`.
-            "data-drop-target": isDropTarget || undefined,
             // Full screen covers the page, so it is a modal dialog meanwhile.
             role: isFullscreen ? "dialog" : undefined,
             "aria-modal": isFullscreen || undefined,
@@ -704,18 +775,20 @@ function DataTableRoot<TData extends RowData>({
         <div role="status" aria-live="polite" className="sr-only">
           {isLoading ? localization.loading : ""}
         </div>
-        {renderTopToolbar
-          ? renderTopToolbar({ table })
-          : enableTopToolbar && (
-              <ToolbarRegion
-                table={table}
-                config={dt(table)}
-                // Forwarding the exposed ref objects as props (not reading
-                // .current during render).
-                toolbarRef={refs.topToolbarRef}
-                searchInputRef={refs.searchInputRef}
-              />
-            )}
+        {renderTopToolbar ? (
+          <CustomTopToolbarRegion table={table} config={dt(table)} />
+        ) : (
+          enableTopToolbar && (
+            <ToolbarRegion
+              table={table}
+              config={dt(table)}
+              // Forwarding the exposed ref objects as props (not reading
+              // .current during render).
+              toolbarRef={refs.topToolbarRef}
+              searchInputRef={refs.searchInputRef}
+            />
+          )
+        )}
         {positionToolbarAlertBanner === "top" && (
           <AlertBannerRegion table={table} config={dt(table)} />
         )}
@@ -749,10 +822,14 @@ function DataTableRoot<TData extends RowData>({
           <AlertBannerRegion table={table} config={dt(table)} />
         )}
 
-        <BottomToolbarRegion table={table} config={dt(table)} />
+        {/* A replaced bottom toolbar is drawn whatever `enableBottomToolbar`
+            says, as a replaced top one is. */}
+        {(renderBottomToolbar != null || enableBottomToolbar) && (
+          <BottomToolbarRegion table={table} config={dt(table)} />
+        )}
 
         <DataTableEditModal table={table} />
-      </Card>
+      </DropTargetCard>
     </DataTableProvider>
   )
 }

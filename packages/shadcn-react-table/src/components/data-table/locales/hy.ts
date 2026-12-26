@@ -174,4 +174,17 @@ export const dataTableLocalizationHy: DataTableLocalization = {
     "Տողը վերցնելու համար կենտրոնացեք նրա բջիջներից մեկի վրա և սեղմեք բացատը։ Քարշ տալիս օգտագործեք վերև և ներքև սլաքները՝ այն տեղափոխելու համար։ Բաց թողնելու համար կրկին սեղմեք բացատը, չեղարկելու համար՝ Escape։", // needs review
   dragOverRefused: (label, over) =>
     `${label}՝ հնարավոր չէ տեղադրել հետևյալի վրա՝ ${over}։`, // needs review
+  aggregationFns: {
+    sum: "Գումար", // needs review
+    mean: "Միջին", // needs review
+    median: "Մեդիան", // needs review
+    min: "Նվազագույն", // needs review
+    max: "Առավելագույն", // needs review
+    count: "Քանակ", // needs review
+    unique: "Եզակի", // needs review
+    uniqueCount: "Եզակիների քանակ", // needs review
+    extent: "Միջակայք", // needs review
+    first: "Առաջին", // needs review
+    last: "Վերջին", // needs review
+  },
 }

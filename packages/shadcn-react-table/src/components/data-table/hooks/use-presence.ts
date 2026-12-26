@@ -1,20 +1,30 @@
+"use no memo"
+
 import * as React from "react"
 
-import { readMotionTokens } from "../core/motion"
+import { canAnimate, readMotionTokens, useAnimationSet } from "../core/motion"
 
 /** How far a strip slides as it comes and goes, in px. */
 const SLIDE = 6
 
-/** Whether the Web Animations API is there (jsdom has none). */
-const canAnimate = () =>
-  typeof HTMLElement !== "undefined" &&
-  typeof HTMLElement.prototype.animate === "function"
+/** Whether an element takes up room between its siblings: not a hidden one
+ *  (the drag instructions for screen readers), nor one placed out of the
+ *  flow (a live region, a strip on its way out). Reads. */
+function isInFlow(el: HTMLElement) {
+  const { display, position } = getComputedStyle(el)
+  return (
+    display !== "none" &&
+    display !== "contents" &&
+    position !== "absolute" &&
+    position !== "fixed"
+  )
+}
 
-/** The element's in-flow siblings after it: what it pushes down. */
+/** The element's in-flow siblings after it: what it pushes down. Reads. */
 function followers(el: HTMLElement) {
   const out: HTMLElement[] = []
   for (let n = el.nextElementSibling; n; n = n.nextElementSibling) {
-    if (n instanceof HTMLElement) out.push(n)
+    if (n instanceof HTMLElement && isInFlow(n)) out.push(n)
   }
   return out
 }
@@ -81,22 +91,20 @@ export function usePresence<T extends HTMLElement = HTMLElement>(
 
   const ref = React.useRef<T | null>(null)
   const lastShow = React.useRef<boolean | null>(null)
-  const running = React.useRef(new Set<Animation>())
+  const { track, stop: stopMotion } = useAnimationSet()
   /** The strip's inline style before it was taken out of the flow. */
   const restore = React.useRef<{ el: HTMLElement; css: string } | null>(null)
 
-  const stop = () => {
-    for (const animation of running.current) animation.cancel()
-    running.current.clear()
-    if (restore.current) {
-      const { el, css } = restore.current
-      el.style.cssText = css
-      el.removeAttribute("inert")
-      restore.current = null
-    }
-  }
-
   React.useLayoutEffect(() => {
+    const stop = () => {
+      stopMotion()
+      if (restore.current) {
+        const { el, css } = restore.current
+        el.style.cssText = css
+        el.removeAttribute("inert")
+        restore.current = null
+      }
+    }
     const was = lastShow.current
     lastShow.current = show
     if (!animates) {
@@ -116,13 +124,6 @@ export function usePresence<T extends HTMLElement = HTMLElement>(
       return
     }
     const { duration, durationFast, ease } = readMotionTokens(el)
-    const live = running.current
-    const track = (animation: Animation) => {
-      live.add(animation)
-      const done = () => live.delete(animation)
-      animation.finished.then(done, done)
-      return animation
-    }
     // Reads first: the siblings below, and how far the strip pushes them.
     const below = overlay ? [] : followers(el)
     const push = pushOf(el, below[0])
@@ -188,15 +189,7 @@ export function usePresence<T extends HTMLElement = HTMLElement>(
       // Cancelled: it came back, or the table stopped animating.
       () => {}
     )
-  }, [show, animates, overlay])
-
-  React.useEffect(() => {
-    const live = running.current
-    return () => {
-      for (const animation of live) animation.cancel()
-      live.clear()
-    }
-  }, [])
+  }, [show, animates, overlay, track, stopMotion])
 
   return { present, leaving: present && !show, ref }
 }

@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import {
   SortableContext,
@@ -17,7 +18,7 @@ import {
   BODY_CELL_CLASS,
   CELL_PADDING_Y,
 } from "../../core/constants"
-import type { DataTableInstance } from "../../core/types"
+import type { DataTableConfig, DataTableInstance } from "../../core/types"
 import { getPinSide } from "../../helpers/column-pinning"
 import { getHasColumnSpans, getRowColSpans } from "../../helpers/column-spans"
 import { getFirstDataColumnId } from "../../helpers/first-data-column"
@@ -25,6 +26,7 @@ import { usesRowDragMode } from "../../helpers/uses-row-drag-mode"
 import { canDropRowOn } from "../../helpers/can-drop-row"
 import { getHeaderRowCount } from "../../helpers/grid-rows"
 import { resolveRowHeight } from "../../helpers/resolve-row-height"
+import type { DataTableState } from "../../helpers/table-state"
 import type {
   VirtualHeaderLayout,
   VirtualRowItem,
@@ -39,17 +41,26 @@ import {
   getWidthStyle,
 } from "../../utils/column-styles"
 import { DataTableCreateRow } from "../editing/data-table-create-row"
-import { DataTableBodyRow, RowDragDescriptionContext } from "./dnd"
+import {
+  DataTableBodyRow,
+  RowDragDescriptionContext,
+  useRowsWereSortable,
+} from "./dnd"
 import { MemoRow } from "./memo-row"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
 import { RowStateHubContext, useRowStateHub } from "./row-state-hub"
 import { getUiState } from "../../core/ui-state"
-import { getCellRenderState, renderBodyCell } from "./render-body-cell"
+import {
+  DefaultAggregatedCell,
+  useCellRenderState,
+  renderBodyCell,
+} from "./render-body-cell"
 import { SkeletonBar, SkeletonRows } from "./skeleton-rows"
 import { TreeCellContent } from "./tree-cell-content"
 import type {
   DataTableCell,
   DataTableColumn,
+  DataTableColumnDef,
   DataTableRow,
 } from "../../core/table-types"
 import { dt } from "../../core/internal"
@@ -80,41 +91,254 @@ interface CellSpan<TData extends RowData> {
 // rows really are.
 const keepRowsInPlace: SortingStrategy = () => null
 
-// Table-instance members scoped to single rows (handled by `rowDeps`), event
-// handlers (read through a ref), and the refs object (new every render).
-const ROW_SCOPED_KEYS = new Set([
+// The options (`dt(table)`) and the state that a change of does not redraw the
+// rows for. Everything else is an input of every row, so a new option redraws
+// them until it is listed here. Add one only when nothing inside a row reads
+// it while drawing: not the cells, the injected columns, the editors, the cell
+// and row menus, the detail panel or the drag parts. One that a row reads later,
+// in an event handler and through the live table, may be here too.
+const OPTIONS_ROWS_SKIP: ReadonlySet<string> = new Set<
+  keyof DataTableConfig<RowData>
+>([
+  // Of single rows: each row compares its own part (see `rowState`).
   "editingCell",
   "editingRowId",
   "rowDraft",
   "isCreating",
+  // Read when an event comes, so a new function (often written inline) is
+  // called without drawing the rows again.
   "onRowClick",
   "onRowDoubleClick",
   "onCellClick",
   "onCellDoubleClick",
-  // Read live while a row is dragged, so a new function does not draw the
-  // rows again.
   "canDropRow",
-  // Drop callbacks, read by the drag handlers outside the rows.
   "onRowOrderChange",
   "onRowDropRefused",
   "onRowDragEnd",
+  "onEditingRowSave",
+  "onEditingRowCancel",
+  // A new object on every render, of elements around the rows.
   "refs",
   // Rows take their padding from a CSS variable on the table root.
   "density",
   "setDensity",
+  // The create form and the edit dialog, which are not in a row.
+  "onCreatingRowSave",
+  "onCreatingRowCancel",
+  "renderEditRowDialogContent",
+  "renderCreateRowDialogContent",
+  "createDisplayMode",
+  "positionCreatingRow",
+  // Full screen.
+  "isFullscreen",
+  "setIsFullscreen",
+  // The toolbars, the search box, the filter fields and the header menus. The
+  // filter modes are not here: a cell reads them to mark its matches. The row
+  // numbers count the filter row (see `NumberedBodyRow`).
+  "showColumnFilters",
+  "setShowColumnFilters",
+  "showGlobalFilter",
+  "setShowGlobalFilter",
+  "showAdvancedFilterPanel",
+  "setShowAdvancedFilterPanel",
+  "columnFilterDisplayMode",
+  "columnFilterModeOptions",
+  "globalFilterModeOptions",
+  "enableColumnFilterModes",
+  "enableGlobalFilter",
+  "enableGlobalFilterModes",
+  "enableAdvancedFilter",
+  "enableTopToolbar",
+  "enableBottomToolbar",
+  "enableDensityToggle",
+  "enableFullscreenToggle",
+  "enableToolbarInternalActions",
+  "positionGlobalFilter",
+  "positionToolbarAlertBanner",
+  "positionToolbarDropZone",
+  "title",
+  "renderTopToolbar",
+  "renderTopToolbarCustomActions",
+  "renderToolbarInternalActions",
+  "renderBottomToolbar",
+  "renderBottomToolbarCustomActions",
+  "renderColumnActionsMenuItems",
+  "renderColumnFilterModeMenuItems",
+  "renderGlobalFilterModeMenuItems",
+  // The pager. The page itself is state, which rows do follow.
+  "enablePagination",
+  "positionPagination",
+  "paginationDisplayMode",
+  "pageSizeOptions",
+  // Loading. Rows compare whether skeletons cover them, and the row being
+  // edited compares `isSaving`, which turns its Save button off.
+  "isLoading",
+  "isSaving",
+  "showProgressBars",
+  "showSkeletons",
+  "showSkeletonsOverRows",
+  "showLoadingOverlay",
+  // Infinite scroll.
+  "enableInfiniteScroll",
+  "onLoadMore",
+  "hasNextPage",
+  "isFetchingNextPage",
+  "infiniteScrollThreshold",
+  // How the virtualizers work. Rows compare what comes out: the columns and
+  // the position they are drawn at.
+  "estimateRowHeight",
+  "virtualOverscan",
+  "rowVirtualizerOptions",
+  "columnVirtualizerOptions",
+  "rowVirtualizerInstanceRef",
+  "columnVirtualizerInstanceRef",
+  // Drawn by the body or the table instead of the rows.
+  "renderCaption",
+  "renderEmpty",
 ])
 
-// State scoped to single rows (selection) or not rendered by rows at all
-// (the in-progress resize, during which the body is frozen anyway).
-const ROW_SCOPED_STATE = new Set([
-  "density",
+// A cell of the consumer may read the state too, so a slice of TanStack's own
+// is only here when each row compares its part of it: `rowSelection` (see
+// `rowState`) and `expanded`, which redraws every row when a function of the
+// consumer can show it for other rows (see `canShowOtherRows`).
+const STATE_ROWS_SKIP: ReadonlySet<string> = new Set<keyof DataTableState>([
   "rowSelection",
+  "expanded",
+  // The resize in progress, during which the body does not draw at all.
   "columnSizingInfo",
   "editingCell",
   "editingRowId",
   "rowDraft",
   "isCreating",
+  "density",
+  "isFullscreen",
+  "showColumnFilters",
+  "showGlobalFilter",
+  "showAdvancedFilterPanel",
 ])
+
+const isFunction = (value: unknown) => typeof value === "function"
+
+/** Whether a column draws its cells with a function of the consumer. Any
+ *  function in its `meta` counts: one that rows never call only costs a few
+ *  extra draws. */
+function hasCellFunction<TData extends RowData>(
+  def: Partial<DataTableColumnDef<TData, unknown>> | undefined
+) {
+  const { slotProps, ...meta } = def?.meta ?? {}
+  return (
+    Object.values(meta).some(isFunction) ||
+    isFunction(slotProps?.bodyCell) ||
+    isFunction(slotProps?.editField)
+  )
+}
+
+/**
+ * Whether a function of the consumer runs while a row is drawn. It gets the
+ * table or a row, so it can show which other rows are expanded: how many
+ * children of a tree row are open, or a row dimmed while another one is open.
+ * The detail panel has its own rule (see `rowAnswers`).
+ */
+function canShowOtherRows<TData extends RowData>(
+  table: DataTableInstance<TData>
+): boolean {
+  const config = dt(table)
+  const { slotProps, defaultDisplayColumn, displayColumnDefOptions } = config
+  return (
+    config.columnsWithCustomCell.size > 0 ||
+    [
+      slotProps?.bodyRow,
+      slotProps?.bodyCell,
+      slotProps?.editField,
+      slotProps?.selectCheckbox,
+      slotProps?.skeleton,
+      config.renderRowActions,
+      config.renderRowActionMenuItems,
+      config.renderCellActionMenuItems,
+      config.enableCellActions,
+      config.enableClickToCopy,
+      config.getRowHeight,
+      config.getRowCanDrag,
+    ].some(isFunction) ||
+    // Overrides of the columns the table adds, whose own cells do not count.
+    [
+      defaultDisplayColumn,
+      ...Object.values(displayColumnDefOptions ?? {}),
+    ].some((def) => def?.cell != null || hasCellFunction(def)) ||
+    table.getAllLeafColumns().some(({ columnDef }) => {
+      const { aggregatedCell } = columnDef
+      return (
+        hasCellFunction(columnDef) ||
+        (aggregatedCell != null && aggregatedCell !== DefaultAggregatedCell)
+      )
+    })
+  )
+}
+
+/**
+ * Whether an event comes from inside the element in the page. React also sends
+ * up the events of a dialog or menu that a cell opens elsewhere in the page (a
+ * portal), and a click there is no click on the row. The path is the one of
+ * the moment of the click, so it holds when the click removed its target.
+ */
+const isFromInside = (event: React.MouseEvent) =>
+  event.nativeEvent.composedPath().includes(event.currentTarget)
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== "object" || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/**
+ * Whether two `meta` options hold the same values, so that one written inline
+ * redraws nothing: its entries and, one level down, the items of the arrays and
+ * plain objects among them. Any two functions count as the same: a cell calls
+ * them from an event handler through `table.options.meta`, which is live.
+ */
+function isSameMeta(a: unknown, b: unknown, levels = 2): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a === "function") return typeof b === "function"
+  if (levels === 0) return false
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return (
+      a.length === b.length &&
+      a.every((item, index) => isSameMeta(item, b[index], levels - 1))
+    )
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => key in b && isSameMeta(a[key], b[key], levels - 1))
+  )
+}
+
+/** How many header rows the grid counts before the body rows, or null when the
+ *  table is no grid. */
+const HeaderRowCountContext = React.createContext<number | null>(null)
+
+/**
+ * A body row with its number in the grid (`aria-rowindex`), which counts the
+ * header rows too. The row reads their count itself, so showing the filter row
+ * numbers the rows again without drawing their cells.
+ */
+function NumberedBodyRow<TData extends RowData>({
+  rowIndex,
+  ...props
+}: React.ComponentProps<typeof DataTableBodyRow<TData>> & {
+  rowIndex: number
+}) {
+  const headerRowCount = React.useContext(HeaderRowCountContext)
+  return (
+    <DataTableBodyRow
+      aria-rowindex={
+        headerRowCount == null ? undefined : headerRowCount + rowIndex + 1
+      }
+      {...props}
+    />
+  )
+}
 
 interface DataTableBodyProps<TData extends RowData> {
   table: DataTableInstance<TData>
@@ -126,12 +350,6 @@ interface DataTableBodyProps<TData extends RowData> {
   withHeaderSpacers: WithHeaderSpacers
 }
 
-/**
- * The table `<tbody>`: the optional inline create-row, then either skeleton
- * rows (initial load), the virtualized window, the normal (sortable) rows, or
- * the empty-state row. Owns per-row / per-cell rendering, tree indentation, and
- * expanded detail panels.
- */
 /** Whether a column filter, the search or the advanced filter is active
  *  (then an empty body means "no results", not "no records"). */
 function isFiltered<TData extends RowData>(table: DataTableInstance<TData>) {
@@ -143,6 +361,12 @@ function isFiltered<TData extends RowData>(table: DataTableInstance<TData>) {
   )
 }
 
+/**
+ * The table `<tbody>`: the optional inline create-row, then either skeleton
+ * rows (initial load), the virtualized window, the normal (sortable) rows, or
+ * the empty-state row. Owns per-row / per-cell rendering, tree indentation, and
+ * expanded detail panels.
+ */
 export function DataTableBody<TData extends RowData>({
   table,
   rowVirtualizer,
@@ -175,6 +399,8 @@ export function DataTableBody<TData extends RowData>({
     rowHeight,
     getRowHeight,
     enableRowSelection,
+    getCanEditRow,
+    isSaving,
   } = dt(table)
   const isGrid = enableKeyboardNavigation
   // Rows dragged by themselves are described on their cells, which hold the
@@ -186,6 +412,9 @@ export function DataTableBody<TData extends RowData>({
     return [rowSelection, rowDraft, editingCell, editingRowId]
   })
   const headerRowCount = getHeaderRowCount(table)
+  const { expanded } = table.getState()
+  // Changes to it re-render the body, so rows always see the current value.
+  const cellRenderState = useCellRenderState(table)
 
   // Event handlers read the latest options, so a row that skipped re-rendering
   // still calls the consumer's current (often inline) callback.
@@ -194,32 +423,70 @@ export function DataTableBody<TData extends RowData>({
     latest.current = dt(table)
   })
 
-  // What every row reads: table options and state, except the parts scoped to
-  // single rows (selection, editing) and the click handlers read through
-  // `latest`. A change here re-renders every row (see MemoRow).
+  const topRows = table.getTopRows()
+  const bottomRows = table.getBottomRows()
+  const centerRows = table.getCenterRows()
+  const hasRows = topRows.length + centerRows.length + bottomRows.length > 0
+  const hasPinnedRows = topRows.length + bottomRows.length > 0
+  // `showSkeletons: true` covers existing rows too (e.g. while refetching).
+  const rowsShowSkeletons = showSkeletons && showSkeletonsOverRows
+
+  // App values that cells read: the first object of those that hold the same
+  // values, compared once here and not by every row. Set during render, as
+  // React's "storing information from previous renders" pattern does.
+  const [meta, setMeta] = React.useState(table.options.meta)
+  if (!isSameMeta(meta, table.options.meta)) setMeta(table.options.meta)
+
+  // What every row reads: table options and state, except what rows never read
+  // or compare for themselves. A change here re-renders every row (see
+  // MemoRow).
   const tableDeps = [
     ...Object.entries(dt(table))
-      .filter(([key]) => !ROW_SCOPED_KEYS.has(key))
+      .filter(([key]) => !OPTIONS_ROWS_SKIP.has(key))
       .map(([, value]) => value),
     ...Object.entries(table.getState())
-      .filter(([key]) => !ROW_SCOPED_STATE.has(key))
+      .filter(([key]) => !STATE_ROWS_SKIP.has(key))
       .map(([, value]) => value),
     !!onRowClick,
     !!onRowDoubleClick,
     !!onCellClick,
     !!onCellDoubleClick,
+    rowsShowSkeletons,
+    // Each row compares whether it is expanded itself (see `rowAnswers`), and a
+    // row that moves gets a new index. With pinned rows a row can also move in
+    // the row model, where its number comes from, and keep its index.
+    (hasPinnedRows || canShowOtherRows(table)) && expanded,
+    // The columns whose cells mark the search text: options that rows skip
+    // decide it too.
+    [...cellRenderState.searchedColumnIds].join(),
     table.options.data,
     table.options.columns,
     // Options that change which cells are spanned.
     table.options.enableCellSpanning,
     table.options.groupedColumnMode,
     table.options.keepPinnedRows,
-    headerRowCount,
     virtualColumns.map((vc) => vc.index).join(),
+    meta,
   ]
-  /** What only this row reads. */
-  // The state rows subscribe to themselves (the body does not re-render for
-  // it): selection and inline editing. Read live, since it runs on store
+  const { editingCell: cellInEdit, editingRowId: rowInEdit } = table.getState()
+  // What the table answers for a row: it redraws when it opens or closes, and
+  // when it gains or loses its chevron, its checkbox or its editing. The
+  // consumer's functions behind the answers are often inline, so they are not
+  // table-wide inputs. `isExpanded` is read once and handed on to the row.
+  const rowAnswers = (row: DataTableRow<TData>, isExpanded: boolean) => [
+    isExpanded,
+    row.getCanExpand(),
+    row.getCanSelect(),
+    getCanEditRow(row),
+    // A save running turns off the Save button of the row being edited. The
+    // body does not draw when an edit starts, so this tells a row in no edit
+    // apart: one opened during a save is drawn again when the save is over.
+    rowInEdit === row.id || cellInEdit?.rowId === row.id ? isSaving : null,
+    // An open detail panel can show which other rows are expanded.
+    renderDetailPanel && isExpanded && expanded,
+  ]
+  // The state that only this row reads and rows subscribe to themselves (the
+  // body does not re-render for it): selection and inline editing. Read live, since it runs on store
   // changes; kept cheap, since it runs for every row on each change.
   const rowState = (row: DataTableRow<TData>) => {
     const { editingCell, editingRowId, rowDraft } = getUiState(table)
@@ -234,13 +501,7 @@ export function DataTableBody<TData extends RowData>({
   }
 
   const padding = CELL_PADDING_Y
-  // Changes to it re-render the body, so rows always see the current value.
-  const cellRenderState = getCellRenderState(table)
   const visibleColumnCount = table.getVisibleLeafColumns().length
-  const topRows = table.getTopRows()
-  const bottomRows = table.getBottomRows()
-  const centerRows = table.getCenterRows()
-  const hasRows = topRows.length + centerRows.length + bottomRows.length > 0
 
   // Tree data (getSubRows) indents the first real data column by row depth so
   // the hierarchy is visible (grouped rows self-indent via the group cell).
@@ -274,7 +535,7 @@ export function DataTableBody<TData extends RowData>({
   // row, rendered or not, so it is built when the rows change, not on each
   // scroll frame.
   const sortableIds = React.useMemo(
-    () => centerRows.map((row) => dndId(row.id)),
+    () => centerRows.map((row) => dndId("row", row.id)),
     [centerRows, dndId]
   )
 
@@ -293,20 +554,18 @@ export function DataTableBody<TData extends RowData>({
     const align = cell.column.columnDef.meta?.align ?? "left"
     const isAutoHeight = rowHeightValue === "auto"
     const isFixedHeight = typeof rowHeightValue === "number"
-    // `showSkeletons: true` covers existing rows too (e.g. while refetching).
-    const content =
-      showSkeletons && showSkeletonsOverRows ? (
-        <SkeletonBar table={table} column={cell.column} rowIndex={rowIndex} />
-      ) : (
-        renderBodyCell(
-          cell,
-          table,
-          enableFilterMatchHighlighting,
-          columnsWithCustomCell,
-          localization,
-          cellRenderState
-        )
+    const content = rowsShowSkeletons ? (
+      <SkeletonBar table={table} column={cell.column} rowIndex={rowIndex} />
+    ) : (
+      renderBodyCell(
+        cell,
+        table,
+        enableFilterMatchHighlighting,
+        columnsWithCustomCell,
+        localization,
+        cellRenderState
       )
+    )
     // The tree cell adds the indentation, the guides and the inline chevron.
     const isTreeCell =
       isTreeData && cell.column.id === firstDataColumnId && !cell.getIsGrouped()
@@ -365,17 +624,21 @@ export function DataTableBody<TData extends RowData>({
                 }
               : dragStyle(cell.column),
             onClick: onCellClick
-              ? (event: React.MouseEvent<HTMLTableCellElement>) =>
+              ? (event: React.MouseEvent<HTMLTableCellElement>) => {
+                  if (!isFromInside(event)) return
                   latest.current.onCellClick?.({ cell, row, table, event })
+                }
               : undefined,
             onDoubleClick: onCellDoubleClick
-              ? (event: React.MouseEvent<HTMLTableCellElement>) =>
+              ? (event: React.MouseEvent<HTMLTableCellElement>) => {
+                  if (!isFromInside(event)) return
                   latest.current.onCellDoubleClick?.({
                     cell,
                     row,
                     table,
                     event,
                   })
+                }
               : undefined,
             className: cn(
               "relative",
@@ -529,14 +792,18 @@ export function DataTableBody<TData extends RowData>({
         "data-row-id": row.id,
         // No tint fade (selection, hover) for people who prefer less motion.
         className: "motion-reduce:transition-none",
-        ...gridRowProps(row, rowIndex),
+        ...gridRowProps(row),
         onClick: onRowClick
-          ? (event: React.MouseEvent<HTMLTableRowElement>) =>
+          ? (event: React.MouseEvent<HTMLTableRowElement>) => {
+              if (!isFromInside(event)) return
               latest.current.onRowClick?.({ row, table, event })
+            }
           : undefined,
         onDoubleClick: onRowDoubleClick
-          ? (event: React.MouseEvent<HTMLTableRowElement>) =>
+          ? (event: React.MouseEvent<HTMLTableRowElement>) => {
+              if (!isFromInside(event)) return
               latest.current.onRowDoubleClick?.({ row, table, event })
+            }
           : undefined,
       } as React.ComponentProps<"tr"> & { "data-row-id": string },
       getSlotProps(table, "bodyRow", { row, rowIndex })
@@ -548,8 +815,11 @@ export function DataTableBody<TData extends RowData>({
     "data-row-kind": "detail",
   })
 
-  const detailRow = (row: DataTableRow<TData>) => (
-    <TableRow {...detailRowProps(row)}>
+  const detailRow = (
+    row: DataTableRow<TData>,
+    virtualProps?: React.ComponentProps<"tr">
+  ) => (
+    <TableRow {...detailRowProps(row)} {...virtualProps}>
       <TableCell {...detailCellProps(row)}>
         <div className="p-3">{renderDetailPanel?.({ row, table })}</div>
       </TableCell>
@@ -562,28 +832,31 @@ export function DataTableBody<TData extends RowData>({
   const bottomOffset = centerOffset + centerRows.length
 
   /** Grid semantics for a data row (keyboard navigation makes it a grid). */
-  const gridRowProps = (row: DataTableRow<TData>, rowIndex: number) =>
+  const gridRowProps = (row: DataTableRow<TData>) =>
     isGrid
       ? {
-          "aria-rowindex": headerRowCount + rowIndex + 1,
           "aria-selected": enableRowSelection ? row.getIsSelected() : undefined,
         }
       : {}
 
-  const renderRow = (row: DataTableRow<TData>, rowIndex: number) => (
-    <MemoRow
-      key={row.id}
-      stateKey={`${row.id}@${rowIndex}`}
-      // A row redraws when it gains or loses its chevron (`getRowCanExpand`
-      // is often an inline function, so it is not a table-wide input).
-      rowKey={[row, rowIndex, row.getCanExpand()]}
-      selectRowState={() => rowState(row)}
-      tableDeps={tableDeps}
-      render={() => renderRowContent(row, rowIndex)}
-    />
-  )
+  const renderRow = (row: DataTableRow<TData>, rowIndex: number) => {
+    const isExpanded = row.getIsExpanded()
+    return (
+      <MemoRow
+        key={row.id}
+        stateKey={`${row.id}@${rowIndex}`}
+        rowKey={[row, rowIndex, ...rowAnswers(row, isExpanded)]}
+        selectRowState={() => rowState(row)}
+        tableDeps={tableDeps}
+        render={() => renderRowContent(row, rowIndex, isExpanded)}
+      />
+    )
+  }
 
   const rowDnd = !!(enableRowOrdering || enableRowDragging)
+  // Kept for the table, so the rows shown while dragging is off are not
+  // mounted again when it comes back.
+  const rowsWereSortable = useRowsWereSortable(table)
   // Whether rows are dragged by themselves, with no handle column.
   const dragFromRow = usesRowDragMode(table)
   // In row mode the other rows stay in place during a drag.
@@ -601,31 +874,36 @@ export function DataTableBody<TData extends RowData>({
         canDropRowOn(table, draggedRowId, targetRowId)
     : undefined
 
-  const renderRowContent = (row: DataTableRow<TData>, rowIndex: number) => {
+  const renderRowContent = (
+    row: DataTableRow<TData>,
+    rowIndex: number,
+    isExpanded: boolean
+  ) => {
     const isGrouped = row.getIsGrouped()
-    const showDetail = !!renderDetailPanel && row.getIsExpanded() && !isGrouped
+    const showDetail = !!renderDetailPanel && isExpanded && !isGrouped
 
     return (
       <React.Fragment>
-        <DataTableBodyRow
+        <NumberedBodyRow
+          rowIndex={rowIndex}
           {...bodyRowProps(row, rowIndex)}
           row={row}
+          isExpanded={isExpanded}
           draggable={isRowDraggable(row)}
           canDrag={canDragRow(row)}
           dragFromRow={dragFromRow}
           canDropOn={canDropOn}
+          rowsWereSortable={rowsWereSortable}
         >
           {renderCells(row, rowIndex)}
-        </DataTableBodyRow>
+        </NumberedBodyRow>
         {showDetail && detailRow(row)}
       </React.Fragment>
     )
   }
 
   const showCreateRow =
-    dt(table).enableEditing &&
-    dt(table).isCreating &&
-    dt(table).createDisplayMode === "row"
+    dt(table).isCreating && dt(table).createDisplayMode === "row"
   // Where the create row goes: before everything, after everything, or
   // before the center row at a page index (a number past the end means the
   // bottom; virtualized bodies use the top).
@@ -667,162 +945,173 @@ export function DataTableBody<TData extends RowData>({
 
   return (
     <RowStateHubContext.Provider value={rowStateHub}>
-      {stickyPins && topRows.length > 0 && (
-        <TableBody
-          data-pinned-rows="top"
-          className={cn("sticky z-10", getRowPinningClass("top"))}
-          style={{ top: "var(--dt-head-h, 0px)" }}
-        >
-          {topRows.map((row, i) => renderRow(row, i))}
-        </TableBody>
-      )}
-      <TableBody {...getSlotProps(table, "body", {})}>
-        {createAtTop && <DataTableCreateRow table={table} />}
-        {showSkeletons && !hasRows ? (
-          <SkeletonRows
-            table={table}
-            // A page's worth, at most 10, so a big page doesn't flood the body.
-            rowCount={
-              enablePagination
-                ? Math.min(10, table.getState().pagination.pageSize)
-                : 8
-            }
-            padding={padding}
-            virtualColumns={!!enableColumnVirtualization}
-          />
-        ) : hasRows && enableRowVirtualization ? (
-          <>
-            {!stickyPins && topRows.map((row, i) => renderRow(row, i))}
-            {(() => {
-              const vRows = rowVirtualizer.getVirtualItems()
-              // A spacer stands in for each run of skipped rows: before the
-              // window, after it, and between the window and a dragged row
-              // kept rendered outside it (see useTableVirtualizers).
-              const spacer = (key: string, height: number) => (
-                <tr key={key} aria-hidden>
-                  <td
-                    colSpan={visibleColumnCount}
-                    style={{ height, padding: 0, border: 0 }}
-                  />
-                </tr>
-              )
-              const nodes: React.ReactNode[] = []
-              let end = 0
-              vRows.forEach((vRow, i) => {
-                if (vRow.start > end) {
-                  nodes.push(
-                    spacer(
-                      i === 0 ? "gap-start" : `gap-${vRow.index}`,
-                      vRow.start - end
+      <HeaderRowCountContext.Provider value={isGrid ? headerRowCount : null}>
+        {stickyPins && topRows.length > 0 && (
+          <TableBody
+            data-pinned-rows="top"
+            className={cn("sticky z-10", getRowPinningClass("top"))}
+            style={{ top: "var(--dt-head-h, 0px)" }}
+          >
+            {topRows.map((row, i) => renderRow(row, i))}
+          </TableBody>
+        )}
+        <TableBody {...getSlotProps(table, "body", {})}>
+          {createAtTop && <DataTableCreateRow table={table} />}
+          {showSkeletons && !hasRows ? (
+            <SkeletonRows
+              table={table}
+              // A page's worth, at most 10, so a big page doesn't flood the body.
+              rowCount={
+                enablePagination
+                  ? Math.min(10, table.getState().pagination.pageSize)
+                  : 8
+              }
+              padding={padding}
+              virtualColumns={!!enableColumnVirtualization}
+            />
+          ) : hasRows && enableRowVirtualization ? (
+            <>
+              {!stickyPins && topRows.map((row, i) => renderRow(row, i))}
+              {(() => {
+                const vRows = rowVirtualizer.getVirtualItems()
+                // A spacer stands in for each run of skipped rows: before the
+                // window, after it, and between the window and a dragged row
+                // kept rendered outside it (see useTableVirtualizers).
+                const spacer = (key: string, height: number) => (
+                  <tr key={key} aria-hidden>
+                    <td
+                      colSpan={visibleColumnCount}
+                      style={{ height, padding: 0, border: 0 }}
+                    />
+                  </tr>
+                )
+                const nodes: React.ReactNode[] = []
+                // The virtualizer counts from the top of the scrolled content,
+                // the spacers from where these rows start in it.
+                const { scrollMargin } = rowVirtualizer.options
+                let end = scrollMargin
+                vRows.forEach((vRow, i) => {
+                  if (vRow.start > end) {
+                    nodes.push(
+                      spacer(
+                        i === 0 ? "gap-start" : `gap-${vRow.index}`,
+                        vRow.start - end
+                      )
                     )
-                  )
-                }
-                end = vRow.end
-                const item = virtualItems[vRow.index]
-                if (!item) return
-                if (item.detail) {
-                  nodes.push(
-                    <TableRow
-                      key={`${item.row.id}-detail`}
-                      {...detailRowProps(item.row)}
-                      data-index={vRow.index}
-                      ref={rowVirtualizer.measureElement}
-                    >
-                      <TableCell {...detailCellProps(item.row)}>
-                        <div className="p-3">
-                          {renderDetailPanel?.({ row: item.row, table })}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                  return
-                }
-                const rowIndex = centerOffset + item.index
-                nodes.push(
-                  <MemoRow
-                    key={item.row.id}
-                    stateKey={`${item.row.id}@${rowIndex}`}
-                    rowKey={[
+                  }
+                  end = vRow.end
+                  const item = virtualItems[vRow.index]
+                  if (!item) return
+                  const rowIndex = centerOffset + item.index
+                  const isExpanded = item.row.getIsExpanded()
+                  const memoProps = {
+                    rowKey: [
                       item.row,
                       rowIndex,
                       vRow.index,
-                      item.row.getCanExpand(),
-                    ]}
-                    selectRowState={() => rowState(item.row)}
-                    tableDeps={tableDeps}
-                    render={() => (
-                      <DataTableBodyRow
-                        {...mergeProps(
-                          {
-                            "data-index": vRow.index,
-                            ref: rowVirtualizer.measureElement,
-                          } as React.ComponentProps<"tr">,
-                          bodyRowProps(item.row, rowIndex)
-                        )}
-                        row={item.row}
-                        draggable={isRowDraggable(item.row)}
-                        canDrag={canDragRow(item.row)}
-                        dragFromRow={dragFromRow}
-                        canDropOn={canDropOn}
-                      >
-                        {renderCells(item.row, rowIndex)}
-                      </DataTableBodyRow>
-                    )}
-                  />
+                      ...rowAnswers(item.row, isExpanded),
+                    ],
+                    selectRowState: () => rowState(item.row),
+                    tableDeps,
+                  }
+                  // Lets the virtualizer find and measure the element.
+                  const virtualProps = {
+                    "data-index": vRow.index,
+                    ref: rowVirtualizer.measureElement,
+                  } as React.ComponentProps<"tr">
+                  if (item.detail) {
+                    nodes.push(
+                      <MemoRow
+                        key={`${item.row.id}-detail`}
+                        stateKey={`${item.row.id}@${rowIndex}:detail`}
+                        {...memoProps}
+                        render={() => detailRow(item.row, virtualProps)}
+                      />
+                    )
+                    return
+                  }
+                  nodes.push(
+                    <MemoRow
+                      key={item.row.id}
+                      stateKey={`${item.row.id}@${rowIndex}`}
+                      {...memoProps}
+                      render={() => (
+                        <NumberedBodyRow
+                          rowIndex={rowIndex}
+                          {...mergeProps(
+                            virtualProps,
+                            bodyRowProps(item.row, rowIndex)
+                          )}
+                          row={item.row}
+                          isExpanded={isExpanded}
+                          draggable={isRowDraggable(item.row)}
+                          canDrag={canDragRow(item.row)}
+                          dragFromRow={dragFromRow}
+                          canDropOn={canDropOn}
+                          rowsWereSortable={rowsWereSortable}
+                        >
+                          {renderCells(item.row, rowIndex)}
+                        </NumberedBodyRow>
+                      )}
+                    />
+                  )
+                })
+                const total = scrollMargin + rowVirtualizer.getTotalSize()
+                if (vRows.length && total > end) {
+                  nodes.push(spacer("gap-end", total - end))
+                }
+                return (
+                  <SortableContext
+                    items={sortableIds}
+                    strategy={rowSortingStrategy}
+                  >
+                    {nodes}
+                  </SortableContext>
                 )
-              })
-              const total = rowVirtualizer.getTotalSize()
-              if (vRows.length && total > end) {
-                nodes.push(spacer("gap-end", total - end))
-              }
-              return (
-                <SortableContext
-                  items={sortableIds}
-                  strategy={rowSortingStrategy}
-                >
-                  {nodes}
-                </SortableContext>
-              )
-            })()}
-            {!stickyPins &&
-              bottomRows.map((row, i) => renderRow(row, bottomOffset + i))}
-          </>
-        ) : hasRows ? (
-          <>
-            {!stickyPins && topRows.map((row, i) => renderRow(row, i))}
-            <SortableContext items={sortableIds} strategy={rowSortingStrategy}>
-              {renderCenterRows()}
-            </SortableContext>
-            {!stickyPins &&
-              bottomRows.map((row, i) => renderRow(row, bottomOffset + i))}
-          </>
-        ) : (
-          <TableRow>
-            <TableCell
-              colSpan={visibleColumnCount}
-              className="h-32 text-center"
-            >
-              {renderEmpty?.({ table }) ?? (
-                <span className="text-muted-foreground">
-                  {isFiltered(table)
-                    ? localization.noResultsFound
-                    : localization.noRecordsToDisplay}
-                </span>
-              )}
-            </TableCell>
-          </TableRow>
-        )}
-        {createAtBottom && <DataTableCreateRow table={table} />}
-      </TableBody>
-      {stickyPins && bottomRows.length > 0 && (
-        <TableBody
-          data-pinned-rows="bottom"
-          className={cn("sticky z-10", getRowPinningClass("bottom"))}
-          style={{ bottom: "var(--dt-foot-h, 0px)" }}
-        >
-          {bottomRows.map((row, i) => renderRow(row, bottomOffset + i))}
+              })()}
+              {!stickyPins &&
+                bottomRows.map((row, i) => renderRow(row, bottomOffset + i))}
+            </>
+          ) : hasRows ? (
+            <>
+              {!stickyPins && topRows.map((row, i) => renderRow(row, i))}
+              <SortableContext
+                items={sortableIds}
+                strategy={rowSortingStrategy}
+              >
+                {renderCenterRows()}
+              </SortableContext>
+              {!stickyPins &&
+                bottomRows.map((row, i) => renderRow(row, bottomOffset + i))}
+            </>
+          ) : (
+            <TableRow>
+              <TableCell
+                colSpan={visibleColumnCount}
+                className="h-32 text-center"
+              >
+                {renderEmpty?.({ table }) ?? (
+                  <span className="text-muted-foreground">
+                    {isFiltered(table)
+                      ? localization.noResultsFound
+                      : localization.noRecordsToDisplay}
+                  </span>
+                )}
+              </TableCell>
+            </TableRow>
+          )}
+          {createAtBottom && <DataTableCreateRow table={table} />}
         </TableBody>
-      )}
+        {stickyPins && bottomRows.length > 0 && (
+          <TableBody
+            data-pinned-rows="bottom"
+            className={cn("sticky z-10", getRowPinningClass("bottom"))}
+            style={{ bottom: "var(--dt-foot-h, 0px)" }}
+          >
+            {bottomRows.map((row, i) => renderRow(row, bottomOffset + i))}
+          </TableBody>
+        )}
+      </HeaderRowCountContext.Provider>
     </RowStateHubContext.Provider>
   )
 }

@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import { flexRender, type RowData } from "@tanstack/react-table"
 import * as React from "react"
@@ -14,23 +15,70 @@ import { DataTableBodyCellContent } from "../editing/data-table-edit-cell"
 import { Highlight } from "./highlight"
 import type { DataTableCell } from "../../core/table-types"
 import { dt } from "../../core/internal"
-import {
-  DEFAULT_AGGREGATION_LABELS,
-  type DataTableLocalization,
-} from "../../core/localization"
+import type { DataTableLocalization } from "../../core/localization"
 
 /** Table state every cell reads, taken once per body render rather than per
  *  cell (reading the state costs a few microseconds, times every cell). */
 export interface CellRenderState {
   isGrouping: boolean
-  globalFilter: unknown
+  /** The search text to mark in cells, or null when none is marked. */
+  searchQuery: string | null
+  /** The columns the search covers. Empty when there is no `searchQuery`. */
+  searchedColumnIds: ReadonlySet<string>
 }
 
-export function getCellRenderState<TData extends RowData>(
+const NO_COLUMNS: ReadonlySet<string> = new Set()
+
+export function useCellRenderState<TData extends RowData>(
   table: DataTableInstance<TData>
 ): CellRenderState {
   const { grouping, globalFilter } = table.getState()
-  return { isGrouping: grouping.length > 0, globalFilter }
+  const searchQuery =
+    typeof globalFilter === "string" &&
+    globalFilter.length > 0 &&
+    dt(table).enableFilterMatchHighlighting &&
+    SUBSTRING_MODES.has(dt(table).globalFilterMode)
+      ? globalFilter
+      : null
+
+  // `getCanGlobalFilter` looks through the rows for a value, all of them when
+  // the column has none. So columns without data are not asked, and the answers
+  // are kept while the rows scroll.
+  const isSearching = searchQuery !== null
+  const rows = table.getCoreRowModel()
+  const columns = table.getVisibleLeafColumns()
+  const { enableFilters, enableGlobalFilter, getColumnCanGlobalFilter } =
+    table.options
+  const searchedColumnIds = React.useMemo(
+    () =>
+      isSearching
+        ? new Set(
+            columns
+              .filter(
+                (column) => column.accessorFn && column.getCanGlobalFilter()
+              )
+              .map((column) => column.id)
+          )
+        : NO_COLUMNS,
+    // The options and the rows are what `getCanGlobalFilter` reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      isSearching,
+      columns,
+      rows,
+      enableFilters,
+      enableGlobalFilter,
+      getColumnCanGlobalFilter,
+    ]
+  )
+
+  return {
+    // The `grouping` state outlives `enableGrouping` (switched off, or saved
+    // state restored without it), but then no row is grouped.
+    isGrouping: dt(table).enableGrouping && grouping.length > 0,
+    searchQuery,
+    searchedColumnIds,
+  }
 }
 
 /**
@@ -43,7 +91,7 @@ export function renderBodyCell<TData extends RowData>(
   enableHighlight: boolean,
   columnsWithCustomCell: ReadonlySet<string>,
   localization: DataTableInstance<TData>["dataTable"]["localization"],
-  shared: CellRenderState = getCellRenderState(table)
+  shared: CellRenderState
 ): React.ReactNode {
   const { row, column } = cell
   const icons = dt(table).icons
@@ -127,7 +175,7 @@ export function renderBodyCell<TData extends RowData>(
         table,
         enableHighlight,
         columnsWithCustomCell,
-        shared.globalFilter
+        shared
       )}
     />
   )
@@ -143,7 +191,7 @@ function renderCellContent<TData extends RowData>(
   table: DataTableInstance<TData>,
   enableHighlight: boolean,
   columnsWithCustomCell: ReadonlySet<string>,
-  globalFilter: unknown
+  shared: CellRenderState
 ): React.ReactNode {
   const { column } = cell
   const value = cell.getValue()
@@ -151,9 +199,7 @@ function renderCellContent<TData extends RowData>(
     enableHighlight &&
     column.columnDef.meta?.enableFilterMatchHighlighting !== false &&
     (typeof value === "string" || typeof value === "number")
-  const query = canHighlight
-    ? resolveHighlightQuery(cell, table, globalFilter)
-    : null
+  const query = canHighlight ? resolveHighlightQuery(cell, table, shared) : null
   const highlighted = query ? (
     <Highlight text={String(value)} query={query} />
   ) : null
@@ -167,11 +213,12 @@ function renderCellContent<TData extends RowData>(
   })
 }
 
-/** The active highlight query for a cell: its column filter, else global search. */
+/** The active highlight query for a cell: its column filter, else the global
+ *  search when it covers the column. */
 function resolveHighlightQuery<TData extends RowData>(
   cell: DataTableCell<TData, unknown>,
   table: DataTableInstance<TData>,
-  globalFilter: unknown
+  { searchQuery, searchedColumnIds }: CellRenderState
 ): string | null {
   const filterValue = cell.column.getFilterValue()
   if (
@@ -181,14 +228,9 @@ function resolveHighlightQuery<TData extends RowData>(
   ) {
     return filterValue
   }
-  if (
-    typeof globalFilter === "string" &&
-    globalFilter.length > 0 &&
-    SUBSTRING_MODES.has(dt(table).globalFilterMode)
-  ) {
-    return globalFilter
-  }
-  return null
+  return searchQuery && searchedColumnIds.has(cell.column.id)
+    ? searchQuery
+    : null
 }
 
 /**
@@ -227,10 +269,6 @@ function AggregationResults({
 }) {
   if (value == null || typeof value !== "object")
     return <>{String(value ?? "")}</>
-  const labels = {
-    ...DEFAULT_AGGREGATION_LABELS,
-    ...localization.aggregationFns,
-  }
   const format = (result: unknown): string =>
     typeof result === "number"
       ? result.toLocaleString(localization.language)
@@ -241,7 +279,9 @@ function AggregationResults({
     <span className="inline-flex flex-wrap gap-x-3">
       {Object.entries(value).map(([name, result]) => (
         <span key={name}>
-          <span className="text-muted-foreground">{labels[name] ?? name}</span>{" "}
+          <span className="text-muted-foreground">
+            {localization.aggregationFns?.[name] ?? name}
+          </span>{" "}
           <span className="font-medium tabular-nums">{format(result)}</span>
         </span>
       ))}

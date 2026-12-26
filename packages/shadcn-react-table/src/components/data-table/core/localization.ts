@@ -1,3 +1,5 @@
+import { mergeDefined } from "../helpers/undefined-values"
+
 /**
  * Localization string table for the data table. Every user-facing string
  * (labels, aria text, pagination range) flows through here so the table can be
@@ -25,8 +27,6 @@ export interface DataTableLocalization {
   sortAscending: string
   sortDescending: string
   clearSort: string
-  sortedAscending: string
-  sortedDescending: string
 
   // Column actions
   columnActions: string
@@ -44,17 +44,13 @@ export interface DataTableLocalization {
   // Grouping / expansion
   groupByColumn: (column: string) => string
   ungroupByColumn: (column: string) => string
-  groupedBy: string
   dropToGroupBy: string
-  expand: string
-  collapse: string
   expandAll: string
   collapseAll: string
   toggleRowExpanded: string
 
   // Column visibility
   columnVisibility: string
-  toggleColumnVisibility: string
 
   // Filtering
   filterByColumn: (column: string) => string
@@ -125,11 +121,8 @@ export interface DataTableLocalization {
   edit: string
   save: string
   cancel: string
-  delete: string
-  create: string
   createNewRow: string
   editRow: string
-  required: string
   copy: string
   copied: string
   cellActions: string
@@ -158,24 +151,47 @@ export interface DataTableLocalization {
    *  (`rowDragMode: "row"`), where Enter does not pick a row up. */
   dragInstructionsRow: string
   dragRowLabel: (position: number) => string
+
+  // Kept so that a translation written with them still compiles.
+  /** Not used by the table. @deprecated */
+  sortedAscending?: string
+  /** Not used by the table. @deprecated */
+  sortedDescending?: string
+  /** Not used by the table. @deprecated */
+  groupedBy?: string
+  /** Not used by the table. @deprecated */
+  expand?: string
+  /** Not used by the table. @deprecated */
+  collapse?: string
+  /** Not used by the table. @deprecated */
+  toggleColumnVisibility?: string
+  /** Not used by the table. @deprecated */
+  delete?: string
+  /** Not used by the table. @deprecated */
+  create?: string
+  /** Not used by the table. @deprecated */
+  required?: string
 }
 
-/** English labels for the built-in aggregation functions. */
-export const DEFAULT_AGGREGATION_LABELS: Record<string, string> = {
-  sum: "Sum",
-  mean: "Mean",
-  median: "Median",
-  min: "Min",
-  max: "Max",
-  count: "Count",
-  unique: "Unique",
-  uniqueCount: "Unique count",
-  extent: "Range",
-  first: "First",
-  last: "Last",
-}
+/** The labels a table works with. The defaults fill in every key, also the
+ *  deprecated ones that a translation can leave out. */
+export type ResolvedLocalization = DataTableLocalization &
+  Required<
+    Pick<
+      DataTableLocalization,
+      | "sortedAscending"
+      | "sortedDescending"
+      | "groupedBy"
+      | "expand"
+      | "collapse"
+      | "toggleColumnVisibility"
+      | "delete"
+      | "create"
+      | "required"
+    >
+  >
 
-export const defaultLocalization: DataTableLocalization = {
+export const defaultLocalization: ResolvedLocalization = {
   language: "en",
 
   selectAll: "Select all",
@@ -320,6 +336,19 @@ export const defaultLocalization: DataTableLocalization = {
 
   noRecordsToDisplay: "No records to display",
   noResultsFound: "No results found",
+  aggregationFns: {
+    sum: "Sum",
+    mean: "Mean",
+    median: "Median",
+    min: "Min",
+    max: "Max",
+    count: "Count",
+    unique: "Unique",
+    uniqueCount: "Unique count",
+    extent: "Range",
+    first: "First",
+    last: "Last",
+  },
   loading: "Loading…",
   loadingMore: "Loading more…",
 
@@ -333,4 +362,25 @@ export const defaultLocalization: DataTableLocalization = {
   dragInstructionsRow:
     "To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.",
   dragRowLabel: (position) => `Row ${position.toLocaleString("en")}`,
+}
+
+/**
+ * Merges localization layers over `base`, later ones winning. The label maps
+ * are merged by key, so labelling a custom filter function keeps the other
+ * labels.
+ */
+export function mergeLocalization<T extends Partial<DataTableLocalization>>(
+  base: T,
+  ...layers: (Partial<DataTableLocalization> | undefined)[]
+): T {
+  const mergeMap = (key: "filterModes" | "aggregationFns") =>
+    mergeDefined<Record<string, string>>(
+      base[key] ?? {},
+      ...layers.map((layer) => layer?.[key])
+    )
+  return {
+    ...mergeDefined<Partial<DataTableLocalization>>(base, ...layers),
+    filterModes: mergeMap("filterModes"),
+    aggregationFns: mergeMap("aggregationFns"),
+  } as T
 }

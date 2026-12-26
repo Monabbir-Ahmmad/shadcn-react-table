@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -13,6 +14,23 @@ export const SELECTION_COLUMN_ID = "cn-select"
 
 /** The row last clicked in each table: the anchor of a shift-click range. */
 const rangeAnchors = new WeakMap<object, string>()
+
+/**
+ * Sets `row` in `selection` with its sub-rows, as `row.toggleSelected` does: a
+ * collapsed parent or a group row stands for the rows under it.
+ */
+function setRowSelected<TData extends RowData>(
+  selection: Record<string, boolean>,
+  row: DataTableRow<TData>,
+  value: boolean
+) {
+  if (!value) delete selection[row.id]
+  else if (row.getCanSelect() && row.getCanMultiSelect()) {
+    selection[row.id] = true
+  }
+  if (!row.getCanSelectSubRows()) return
+  for (const subRow of row.subRows) setRowSelected(selection, subRow, value)
+}
 
 /**
  * Toggles `row`; with shift held (and batch selection on) sets every row from
@@ -30,7 +48,7 @@ function toggleRow<TData extends RowData>(
     shiftKey &&
     anchorId != null &&
     anchorId !== row.id &&
-    table.options.enableMultiRowSelection !== false &&
+    row.getCanMultiSelect() &&
     dt(table as never).enableBatchRowSelection
   if (!batch) {
     row.toggleSelected(value)
@@ -44,7 +62,7 @@ function toggleRow<TData extends RowData>(
   ]
   const from = rows.findIndex((r) => r.id === anchorId)
   const to = rows.findIndex((r) => r.id === row.id)
-  if (from === -1 || to === -1) {
+  if (from === -1 || to === -1 || !rows[from]!.getCanMultiSelect()) {
     row.toggleSelected(value)
     return
   }
@@ -52,9 +70,8 @@ function toggleRow<TData extends RowData>(
   table.setRowSelection((prev) => {
     const next = { ...prev }
     for (const r of range) {
-      if (!r.getCanSelect()) continue
-      if (value) next[r.id] = true
-      else delete next[r.id]
+      if (!r.getCanSelect() || !r.getCanMultiSelect()) continue
+      setRowSelected(next, r, value)
     }
     return next
   })

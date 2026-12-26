@@ -143,6 +143,33 @@ describe("search box motion", () => {
     expect(table.getState().globalFilter).toBeFalsy()
   })
 
+  it.each(["table.setGlobalFilter", "controlled state"])(
+    "slides the box out once for a search from %s",
+    (from) => {
+      let table!: DataTableInstance<Row>
+      const view = (globalFilter: string) => (
+        <Harness
+          onTable={(t) => (table = t)}
+          state={from === "controlled state" ? { globalFilter } : undefined}
+        />
+      )
+      const { rerender } = render(view(""))
+      if (from === "controlled state") rerender(view("Ada"))
+      else act(() => table.setGlobalFilter("Ada"))
+      const slides = fakes.filter(
+        (f) => f.el === searchBox() && "width" in f.keyframes
+      )
+      expect(slides).toHaveLength(1)
+      expect(slides[0]!.cancelled).toBe(false)
+    }
+  )
+
+  it("does not animate a box the table starts with", () => {
+    render(<Harness initialState={{ globalFilter: "Ada" }} />)
+    expect(searchBox()).not.toBeNull()
+    expect(fakes.some((f) => f.el === searchBox())).toBe(false)
+  })
+
   it("opens and closes at once with animations off", () => {
     render(<Harness enableAnimations={false} />)
     fireEvent.click(searchButton())

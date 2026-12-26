@@ -955,9 +955,13 @@ The UI for each filter is chosen by the column's `meta.filterVariant`:
 | `"datetime"` / `"datetime-range"` | Date-time box | Dates, compared to the minute |
 | `"time"` / `"time-range"` | Time box | `"HH:mm"` strings or Dates, compared by time of day |
 
+The slider picks a range. In a mode that compares with one number (Equals, Less than…), a `"range-slider"` column shows a number box. A thumb at the end of the slider sets no limit on that side: the filter value has `""` there. With your own filter function or `manualFiltering`, the value is always two numbers.
+
 The date, date-time and time variants share the same modes (equals, before, after, between, empty…); the `-range` variants start in "between".
 
-For `select`, `multi-select` and `autocomplete`, supply `meta.filterSelectOptions` as an array of `{ label, value }`. If you omit them, the options are derived from the column's faceted unique values.
+For `select`, `multi-select` and `autocomplete`, supply `meta.filterSelectOptions` as an array of `{ label, value }`. If you omit them, the options are derived from the column's faceted unique values. When a cell holds a list (tags, say), return its entries from the column's `getUniqueValues`: each one becomes an option, and a row matches when its list has a picked one.
+
+An `autocomplete` filter suggests up to 100 values at a time. When the column has more, typing brings up the ones that contain the text.
 
 ```tsx
 import { DataTable, useDataTable } from "@/components/ui/data-table"
@@ -1129,6 +1133,22 @@ const columns = [
 const table = useDataTable({ data, columns, getRowId: (row) => row.id })
 return <DataTable table={table} />
 ```
+
+Empty and Not empty need no value from the user, so the table stores the mode's name as the filter value. To start with one, set both:
+
+```tsx
+const table = useDataTable({
+  data,
+  columns,
+  getRowId: (row) => row.id,
+  initialState: {
+    columnFilterModes: { title: "empty" },
+    columnFilters: [{ id: "title", value: "empty" }],
+  },
+})
+```
+
+They end with that value. When the filter is cleared, or gets another value (from a toolbar filter or `setColumnFilters`), the column goes back to its starting mode.
 
 ## Toggling the mode menu
 
@@ -1461,7 +1481,11 @@ Each rule is a `{ columnId, operator, value }`. The available operators adapt to
 | `date` / `date-range`     | equals, not equals, `>`, `<`, between, is empty, is not empty                                  |
 | `checkbox`                | equals                                                                                         |
 
-Build your rules in the dialog, then click **Apply** to filter the table. Closing or cancelling the dialog discards unapplied edits.
+The date-time and time variants have the operators of the date variants. Like the column filters, dates compare by day, date-times to the minute and times by time of day.
+
+Build your rules in the dialog, then click **Apply** to filter the table. Closing or cancelling the dialog discards unapplied edits. A rule whose value is still missing filters nothing, and the badge leaves it out.
+
+In [tree data](/docs/guides/tree), rules test the child rows too and follow TanStack's `filterFromLeafRows` and `maxLeafRowFilterDepth`, as the column filters do.
 
 > **Additive to column filters:** The advanced filter is independent of the per-column filter row and global
 >   search: a row must pass <em>all</em> active filter systems to be shown. Clear
@@ -1623,7 +1647,7 @@ function ColumnDragExample() {
 ```
 
 ## Initial order
-Provide the starting order with `initialState.columnOrder`, an array of column ids.
+Provide the starting order with `initialState.columnOrder`, an array of column ids. Columns you leave out come after the ones you name.
 
 ```tsx
 const table = useDataTable({
@@ -1636,7 +1660,7 @@ const table = useDataTable({
 })
 ```
 
-> **Pair with pinning:** Pinned columns stay anchored while the rest reorder. Combine ordering with pinning to keep key columns in view.
+> **Pair with pinning:** Pinned columns stay anchored while the rest reorder. A column dropped on a pinned one stays where it was. Combine ordering with pinning to keep key columns in view.
 
 ## Related
 
@@ -1778,7 +1802,7 @@ const columns = [
 
 ## Auto-sizing
 
-Double-click a column's resize handle to size it to fit its widest value — header and data, across the full dataset (not just the rows currently on screen). This is on by default whenever `enableColumnResizing` is set, and respects each column's `minSize`/`maxSize` bounds.
+Double-click a column's resize handle to size it to fit its widest value — header and data. With pagination on, it measures the rows of the current page, not those of the other pages; without it, every row, also those that virtualization does not render. This is on by default whenever `enableColumnResizing` is set, and respects each column's `minSize`/`maxSize` bounds.
 
 Set `enableColumnAutosize: false` to turn it off; double-clicking the handle then resets the column to its default size instead.
 
@@ -2004,7 +2028,7 @@ return <DataTable table={table} />
 
 ## Selecting a range
 
-Click one row's checkbox, then shift-click another: every row between them takes the same state — selected, or cleared if the shift-clicked row was selected. Ranges follow the rows as displayed (sorted and filtered). Turn it off with `enableBatchRowSelection: false`.
+Click one row's checkbox, then shift-click another: every row between them takes the same state — selected, or cleared if the shift-clicked row was selected. Ranges follow the rows as displayed (sorted and filtered), and take the rows under a collapsed parent or group along, as a plain click does. Turn it off with `enableBatchRowSelection: false`.
 
 Example (`selection-actions`):
 
@@ -2062,6 +2086,8 @@ const table = useDataTable({
 ## Where the selection banner shows
 
 `positionToolbarAlertBanner` places the banner with the selected count and **Clear selection**: `"top"` (default, between the toolbar and the table), `"bottom"` (under the table), `"head-overlay"` or `"none"`.
+
+The banner counts every row in `rowSelection`, on any page. With `manualPagination` that includes the pages that are not loaded, and the total is your `rowCount`. When a filter hides some of the selected rows, the total is all rows. In a tree, a parent whose children are all selected shows as checked, but it counts only when it is selected itself.
 
 With `"head-overlay"` (as in Material React Table) the banner lies over the header row instead, with the select-all checkbox at its start, so selecting rows never pushes the table down. It stays over a sticky header while the table scrolls, spans the visible width when it scrolls sideways, and goes away when nothing is selected, leaving the header clickable again. If you Tab into a header control while it shows, it steps aside until focus leaves the header row. It needs the table head (`enableTableHead`).
 
@@ -2339,6 +2365,8 @@ function Trash() {
 
 A row dropped there calls `onRowDragEnd` with `over: { type: "zone", id: "trash" }`.
 
+Screen readers hear the zone's id ("Row 1 is over trash"). Pass a label as the second argument to name it in the user's language: `useDataTableDropZone("trash", "Trash")`. A table is named by the `aria-label` of its `<table>` (set with `slotProps.table`), its caption, or its `title` when that is a string, so give the tables one of them.
+
 Example (`row-dragging`):
 
 ```tsx
@@ -2535,7 +2563,7 @@ return <DataTable table={table} />
 
 `rowNumberMode` controls how the numbers are computed:
 
-- `"static"` (default) numbers the current view and is page-aware, so the first visible row on each page restarts the count appropriately.
+- `"static"` (default) numbers the current view and is page-aware, so the first visible row on each page restarts the count appropriately. A pinned row shown on another page keeps the number of its own place, and one that the filters leave out has no number.
 - `"original"` uses the source row index, so each row keeps the same number regardless of sorting or pagination.
 
 ```tsx
@@ -3761,6 +3789,10 @@ function EditDialogExample() {
 
 With `createDisplayMode: "row"`, the create row sits above the data. Set `positionCreatingRow: "bottom"` to put it below, or a row index (`positionCreatingRow: 3`) to insert it before that row on the current page.
 
+The inline forms (the create row, and `editDisplayMode: "row"`) use the table's own cells, so they neither show nor validate a hidden column. Use the dialog, which has a field for every editable column, to ask for one, or fill it in `createRowDefaults`.
+
+In a text or number field of either inline form, Enter saves the row and Escape cancels.
+
 Example (`create-row`):
 
 ```tsx
@@ -3798,7 +3830,7 @@ function CreateRowExample() {
 Configure editors on each column's `meta`:
 
 - `editVariant: "text" | "number" | "select"` — the input type.
-- `editSelectOptions` — options for the `"select"` variant, or `({ row, column, table }) => options` to vary them by row (`row` is undefined when creating).
+- `editSelectOptions` — an array of `{ label, value }` for the `"select"` variant, or `({ row, column, table }) => options` to vary them by row (`row` is undefined when creating).
 - `validate: (value) => string | undefined` — return a message to block the save.
 - `enableEditing: false` — lock a single column, or `(row) => boolean` to lock it on some rows.
 
@@ -3809,7 +3841,11 @@ const columns = [
     header: "Role",
     meta: {
       editVariant: "select",
-      editSelectOptions: ["admin", "member", "viewer"],
+      editSelectOptions: [
+        { label: "Admin", value: "admin" },
+        { label: "Member", value: "member" },
+        { label: "Viewer", value: "viewer" },
+      ],
     },
   },
   {
@@ -3914,8 +3950,8 @@ When `editVariant` isn't enough, supply your own editor with `meta.renderEditCel
 | `createDisplayMode` | `CreateDisplayMode` | `"modal"` | How the create form is surfaced, independent of `editDisplayMode`: `"modal"` (dialog, default), `"row"` (an inline editable row at the top of the table), or `"custom"` (you render it from `isCreating` + `rowDraft`). |
 | `createRowDefaults` | `Record<string, unknown>` |  | Default values for the create form, keyed by column id. |
 | `onEditingCellSave` | `(props: { row: DataTableRow<TData> column: DataTableColumn<TData, unknown> value: unknown table: DataTableInstance<TData> }) => void` |  | Called when a cell edit is committed (cell and table editing) with the new `value`. Persist it; the table does not change `data` itself. |
-| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. |
-| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it. |
+| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. It closes only the form this save came from, not one opened since. |
+| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it; it closes only the form this save came from. |
 
 Per-column, via `columnDef.meta`:
 
@@ -4697,6 +4733,8 @@ useDataTable({
 })
 ```
 
+In a component that you hand `table` to, like `MyToolbar`, show the table's state (the density, the page, how many rows are selected) inside [`table.Subscribe`](/docs/guides/state). With React Compiler, what the component reads from `table` in its own render keeps its first value, because `table` is still the same object when the state changes. You can also read the value in the option and pass it on: `<MyToolbar density={table.getState().density} />`.
+
 ## Pagination placement
 
 `positionPagination` controls where the pagination controls render. `"none"` keeps pagination active (the data is still paged) but hides the controls.
@@ -4816,6 +4854,77 @@ Your props are merged with the table's own, so you add to the built-in behavior 
 - Event handlers (`onClick`, `onKeyDown`, …) — both run, the table's first.
 - `ref` — both refs receive the element.
 - Anything else — yours replaces the table's.
+
+## Functions that read the table state
+
+A function for a part of the rows (`bodyRow`, `bodyCell`, `detailPanel`, `editField`, `selectCheckbox`, `skeleton`) runs when its row is drawn. Rows are drawn again when the data, the sorting, the filters, the page or the expanded rows change, so a function can read those from `table.getState()`.
+
+To stay fast, rows are **not** drawn again for state they don't show themselves: whether the table is full screen, its density, whether the filter row, the search box or the advanced filter dialog is open, whether a row is being created, and which **other** rows are selected or being edited. If your function shows such state, keep that state in your own component and write the function inline, so that it uses the value. When the value changes your component renders again, and the new function redraws the rows:
+
+```tsx
+const [isFullscreen, setIsFullscreen] = useState(false)
+
+const table = useDataTable({
+  data,
+  columns,
+  state: { isFullscreen },
+  onIsFullscreenChange: setIsFullscreen,
+  slotProps: {
+    // Written here, not kept in a constant.
+    bodyRow: () => ({ className: isFullscreen ? "text-base" : undefined }),
+  },
+})
+```
+
+Without React Compiler you can also leave the state in the table: name it in `stateSelector`, and read it with `table.getState()` in an inline function. With React Compiler that does not redraw the rows: it sees that the function uses no value of your component, and keeps the first one.
+
+Rows are not drawn again for loading, saving or the next page being fetched either. `isLoading`, `isSaving` and `isFetchingNextPage` are options that you pass, not table state, so `stateSelector` and `table.Subscribe` never see them. Your component already renders when you change one of them, so a function written inline follows it, if it uses your own value (`isSaving`, not `table.dataTable.isSaving`). With React Compiler, an inline function that takes the value from the `table` it is given (`({ table }) => …`), or hands that `table` to a component that does, is not made again when the value changes, as above, and the rows keep the old value. For such a function, and for one that is kept in a constant or `useMemo`, pass the value through the table's `meta` option (not a column's `meta`) and read it from `table.options.meta`. Rows are drawn again when a value in it changes, with React Compiler too:
+
+```tsx
+// Kept outside the component, so it is always the same function.
+const slotProps: DataTableSlots<Person> = {
+  bodyRow: ({ table }) => ({
+    className: (table.options.meta as { isSaving: boolean }).isSaving
+      ? "opacity-60"
+      : undefined,
+  }),
+}
+
+const table = useDataTable({
+  data,
+  columns,
+  isSaving,
+  meta: { isSaving },
+  slotProps,
+})
+```
+
+### In a cell, row actions or a detail panel
+
+The same holds for what you draw in a row with `cell`, `renderRowActions` or `renderDetailPanel`: it is not drawn again for the state and the options above. `renderRowActions` and `renderDetailPanel` are options like `slotProps`, so both ways above work for them too. A `cell` lives in `columns`, which must stay the same array, so it cannot be written inline: pass it `isLoading`, `isSaving` or `isFetchingNextPage` through `meta`. All three can draw table state inside `table.Subscribe`, which draws only its own part again and needs no `stateSelector`. The `table` that a `cell` is given is typed without `Subscribe`, so take the instance from `useDataTableInstance()` in a component of your own:
+
+```tsx
+function FullscreenHint() {
+  const table = useDataTableInstance<Person>()
+  return (
+    <table.Subscribe selector={(state) => state.isFullscreen}>
+      {(isFullscreen) => (isFullscreen ? <kbd>Esc</kbd> : null)}
+    </table.Subscribe>
+  )
+}
+
+const columns: DataTableColumnDef<Person>[] = [
+  {
+    accessorKey: "name",
+    header: "Name",
+    cell: ({ renderedCellValue }) => (
+      <>
+        {renderedCellValue} <FullscreenHint />
+      </>
+    ),
+  },
+]
+```
 
 ## Column-level parts
 
@@ -5032,7 +5141,9 @@ function People() {
 }
 ```
 
-Here the built-in toolbars are turned off and the same controls appear in your own header and footer.
+Here the built-in toolbars are turned off and the same controls appear in your own header and footer. Each part follows the table state by itself, as it does inside `<DataTable />`.
+
+`<DataTable />` still draws its own selection banner and group zone when its toolbars are off, so one that you place shows twice. Turn the built-in one off with `positionToolbarAlertBanner: "none"` for `DataTableAlertBanner` and `positionToolbarDropZone: "none"` for `DataTableDropToGroupZone`. With `positionPagination: "top"` or `"both"` it also draws its own pagination above the table, so set `positionPagination: "none"` when you place `DataTablePagination`. A `DataTableDropToGroupZone` that you place takes a dragged column like the built-in one: the `<DataTable />` of the same table makes it a drop target, wherever you draw it. `DataTableBottomToolbar` is drawn whatever `enableBottomToolbar` says, so turn that off when you place it next to the table. With `renderBottomToolbar`, `<DataTable />` always draws that toolbar itself, so do not place the part as well. A top toolbar (the built-in one or `DataTableToolbar`) draws the advanced filter dialog itself, so place `DataTableFilterPanel` only where there is no top toolbar.
 
 Example (`composition`):
 
@@ -5065,7 +5176,7 @@ function CompositionExample() {
 
 ## Fully headless
 
-Render the rows with your own markup and keep only the parts you want from the table — here the search box and pagination. The instance drives both; wrap the part that reads state in `table.Subscribe` so it re-renders.
+Render the rows with your own markup and keep only the parts you want from the table — here the search box and pagination. The instance drives both, and the table's parts follow its state by themselves; wrap your own markup that reads state in `table.Subscribe` so it re-renders.
 
 Example (`headless`):
 
@@ -5135,21 +5246,23 @@ function HeadlessExample() {
 | Part | What it is |
 | --- | --- |
 | `DataTableToolbar` | The whole top toolbar |
-| `DataTableBottomToolbar` | The whole bottom toolbar |
+| `DataTableBottomToolbar` | The whole bottom toolbar (next to the table, set `enableBottomToolbar: false` so that `<DataTable />` leaves its own out) |
 | `DataTableGlobalFilter` | Search box with its mode menu |
 | `DataTablePagination` | Page size, range and page buttons |
 | `DataTableAlertBanner` | The selection banner |
-| `DataTableViewOptions` | Show / hide / reorder columns menu |
-| `DataTableDensityToggle` | Density menu |
+| `DataTableViewOptions` | Show / hide columns menu |
+| `DataTableDensityToggle` | Density button (each click goes to the next density) |
 | `DataTableFullscreenToggle` | Full screen button |
 | `DataTableFilterToggle` | Show / hide the filter row |
-| `DataTableAdvancedFilterToggle` | Opens the advanced filter panel |
+| `DataTableAdvancedFilterToggle` | Opens the advanced filter panel (set `enableAdvancedFilter: true`; where neither the built-in top toolbar nor `DataTableToolbar` is drawn, place `DataTableFilterPanel` too) |
 | `DataTableFilterPanel` | The advanced filter panel |
-| `DataTableDropToGroupZone` | Drop zone for grouping by drag |
+| `DataTableDropToGroupZone` | The "drop to group by" zone: drop a column header on it to group by that column; it shows the grouped columns, each with a remove button |
+| `DataTableFacetFilter` | A column filter as a toolbar button with a menu (takes `columnId`) |
+| `DataTableResetFilters` | Button that clears every column filter (shows only while one is set) |
 | `DataTableColumnActions` | A column's actions menu (takes `column`) |
-| `DataTableColumnFilter` | A column's filter field (takes `column`) |
+| `DataTableColumnFilter` | A column's filter field (takes the column's `header`, for example from `table.getLeafHeaders()`) |
 | `DataTableFilterModeMenu` | A column's filter-mode menu (takes `column`) |
-| `DataTableEditModal` | The edit / create dialog |
+| `DataTableEditModal` | The edit / create dialog (`<DataTable />` draws its own, so place it only without the table) |
 
 The header, body and footer stay inside `<DataTable />`, which manages their scrolling, virtualization and keyboard navigation. To change how they look, use [`slotProps`](/docs/guides/slot-props).
 
@@ -5953,7 +6066,7 @@ function SkeletonsExample() {
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | `isLoading` | `boolean` | `false` | Show the loading affordances (progress bar; skeletons when empty; a dimming overlay over existing rows). Toggle each independently below. |
-| `isSaving` | `boolean` | `false` | Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons. |
+| `isSaving` | `boolean` | `false` | Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons, and turns Save off in the row and create forms. |
 | `showProgressBars` | `boolean` |  | Show the top progress bar. Default: `isLoading \|\| isSaving`. |
 | `showSkeletons` | `boolean` |  | Show skeleton rows while the body is empty. Default: `isLoading`. Passing `true` also covers rows already shown with skeletons (e.g. while refetching), instead of dimming them. |
 | `showLoadingOverlay` | `boolean` |  | Dim existing rows with an overlay while loading. Default: `isLoading`. |
@@ -6212,7 +6325,7 @@ const table = useDataTable({
 })
 ```
 
-With manual filtering, the search box waits for a pause in typing before it sets `globalFilter`, so each keystroke doesn't send a request.
+With manual filtering, the search box and the text and number column filters wait for a pause in typing before they set `globalFilter` / `columnFilters`, so each keystroke doesn't send a request.
 
 ## 4. Save edits through a mutation
 
@@ -6234,7 +6347,7 @@ useDataTable({
 })
 ```
 
-`isSaving` shows the progress bar while the request runs; `exit()` closes the editor only once the save succeeds.
+`isSaving` shows the progress bar and turns Save off while the request runs; `exit()` closes the editor only once the save succeeds. If the user has cancelled and opened another form by then, that one stays open.
 
 ## Checklist
 
@@ -6274,9 +6387,9 @@ useDataTable({
 
 - `paginationDisplayMode: "default"` — the row range ("1–10 of 48") with first / previous / next / last buttons.
 - `paginationDisplayMode: "pages"` — numbered page buttons.
-- `paginationDisplayMode: "custom"` — no built-in controls; render your own in `renderBottomToolbarCustomActions`, or place the exported `DataTablePagination` anywhere (see [Composition](/docs/guides/composition)).
+- `paginationDisplayMode: "custom"` — no built-in controls; render your own, for example in `renderBottomToolbarCustomActions`, with the table's page methods (`table.nextPage()`, `table.previousPage()`, `table.setPageIndex(index)`). Turn a button off when `table.getCanNextPage()` or `table.getCanPreviousPage()` is false: with server pagination `table.nextPage()` goes past the last page. The exported `DataTablePagination` draws nothing in this mode.
 
-`positionPagination` puts the controls at the `"bottom"` (default), `"top"`, `"both"` or `"none"`.
+`positionPagination` puts the controls at the `"bottom"` (default), `"top"`, `"both"` or `"none"`. To place them yourself, set `positionPagination: "none"` and render the exported `DataTablePagination` where you want it inside `DataTableProvider` (see [Composition](/docs/guides/composition)); it draws the `"default"` or `"pages"` style.
 
 Example (`pagination-pages`):
 
@@ -6305,10 +6418,13 @@ function PaginationPagesExample() {
 
 Set `manualPagination: true`, pass the total `rowCount`, and control `state.pagination` with `onPaginationChange`; the table renders the page you give it. See [Server-side data](/docs/guides/server-side).
 
+When the server does not say how many rows there are (cursor pagination), pass `pageCount: -1` instead of `rowCount`: the next button stays on, "Go to last page" is off, and the range counts the rows reached so far.
+
 ## Behavior worth knowing
 
 - Changing a filter or the search goes back to the first page.
 - When rows go away (a delete, a refetch) and the current page no longer exists, the table moves to the last page that does — except while `isLoading`, so a refetch doesn't jump pages.
+- A page size that is not in `pageSizeOptions` is added to the menu while it is the current one.
 - The range text and page numbers follow the table's language (`localization.language`).
 
 ## Relevant options
@@ -6380,7 +6496,7 @@ When infinite scroll is on, the pager is hidden and pagination is forced to a si
 
 ## Controlled fetch state
 
-You own the data and the loading flags; the table only decides *when* to ask for more. Append the next chunk to `data` in your `onLoadMore` handler.
+You own the data and the loading flags; the table only decides _when_ to ask for more. Append the next chunk to `data` in your `onLoadMore` handler.
 
 ```tsx
 import { DataTable, useDataTable } from "@/components/ui/data-table"
@@ -6416,6 +6532,14 @@ function Table() {
 > **Pairs with TanStack Query:** The contract maps one-to-one onto TanStack Query's `useInfiniteQuery`: pass
 >   `fetchNextPage` as `onLoadMore`, and forward `hasNextPage` /
 >   `isFetchingNextPage` straight through.
+
+## When a load fails
+
+A load that ends and leaves `data` as it was, the same array, counts as failed. It is not repeated while the user stays at the bottom: the table calls `onLoadMore` again once the user scrolls away from the bottom and back, or when `data` or `hasNextPage` change. If the first rows do not fill the surface there is nothing to scroll, so offer a retry button that starts the load yourself.
+
+A chunk may also come back empty while more rows remain, for example when the server filters a page after reading it. Set `data` to a new array then too (as `[...prev, ...next]` does), and the table asks for the next chunk by itself, up to 10 times in a row without new rows.
+
+Keep `data` stable between renders (state, or `React.useMemo` around `pages.flat()`). An array built inline is new on every render, so a failed load looks like an empty one and is repeated up to those 10 times.
 
 ## Prefetch distance
 
@@ -6458,7 +6582,7 @@ const table = useDataTable({
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enableInfiniteScroll` | `boolean` | `false` | Load more rows as the user scrolls near the bottom (infinite append). When on, the pager is hidden and pagination is forced to a single growing page, so all appended rows render. Fully controlled: the table calls `onLoadMore` only when the bottom sentinel nears the viewport AND `hasNextPage` AND `!isFetchingNextPage`. Pairs directly with TanStack Query's `useInfiniteQuery` (`fetchNextPage`/`hasNextPage`/`isFetchingNextPage`). Default false. |
-| `onLoadMore` | `() => void` |  | Called to request the next chunk, once each time the bottom comes near. Append the result to `data`. |
+| `onLoadMore` | `() => void` |  | Called to request the next chunk, once each time the bottom comes near. Append the result to `data`, in a new array also when the chunk was empty: the next one follows, up to 10 times in a row without new rows. After a load that left the same array (it failed), it is called again when the user scrolls away and back. |
 | `hasNextPage` | `boolean` | `false` | Whether more rows remain to be loaded. Default false. |
 | `isFetchingNextPage` | `boolean` | `false` | Whether a load is currently in flight (blocks re-triggering). Default false. |
 | `infiniteScrollThreshold` | `number` | `200` | Distance in px from the bottom at which to prefetch. Default 200. |
@@ -6533,6 +6657,8 @@ const table = useDataTable({
 })
 ```
 
+A custom `rangeExtractor` picks the rendered rows or columns. The table adds what it must keep rendered: a row being dragged, and pinned columns.
+
 To drive the virtualizer imperatively (for example, to scroll to a row), pass a ref via `rowVirtualizerInstanceRef` / `columnVirtualizerInstanceRef`:
 
 ```tsx
@@ -6552,10 +6678,12 @@ const table = useDataTable({
 rowVirtualizerRef.current?.scrollToIndex(100)
 ```
 
+The row lands fully in view, clear of the header, a sticky footer and pinned rows: the table sets the virtualizer's `scrollMargin`, `scrollPaddingStart` and `scrollPaddingEnd` from their heights. Set any of them in `rowVirtualizerOptions` to use your own value.
+
 > **Dragging rows:** Rows can be dragged with virtualization on (`enableRowOrdering`,
 >   `enableRowDragging`): the table scrolls as you drag toward its edge, and the
->   dragged row stays rendered. See
->   [Row ordering](/docs/guides/row-ordering#with-virtualization).
+>   dragged row stays rendered. See [Row
+>   ordering](/docs/guides/row-ordering#with-virtualization).
 
 ## Column virtualization
 
@@ -6605,8 +6733,8 @@ return <DataTable table={table} />
 | `enableColumnVirtualization` | `boolean` | `false` | Virtualize columns for very wide tables. Applies fixed column widths; works with column pinning (pinned columns stay rendered), column ordering and grouped headers. |
 | `estimateRowHeight` | `number` | `52` | Estimated row height (px) for the virtualizer. Default 52. |
 | `virtualOverscan` | `number` | `8` | Extra rows rendered above/below the viewport. Default 8. |
-| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. Accepts an object or a `({ table }) => options` function. |
-| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. Accepts an object or a `({ table }) => options` function. |
+| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. `scrollMargin` and the `scrollPadding*` options default to the heights of the header, footer and pinned rows around the rows. Accepts an object or a `({ table }) => options` function. |
+| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. A `rangeExtractor` picks the rendered columns; pinned columns are added to its result. Accepts an object or a `({ table }) => options` function. |
 | `rowVirtualizerInstanceRef` | `React.RefObject<DataTableRowVirtualizer \| null>` |  | Ref populated with the row `Virtualizer` instance for imperative control (e.g. `scrollToIndex`). Only set when `enableRowVirtualization`. |
 | `columnVirtualizerInstanceRef` | `React.RefObject<DataTableColumnVirtualizer \| null>` |  | Ref populated with the column `Virtualizer` instance. Only set when `enableColumnVirtualization`. |
 
@@ -7021,7 +7149,7 @@ function ControlledStateExample() {
 
 ## Reading state in your component
 
-`<DataTable>` subscribes to the state it shows. The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
+`<DataTable>` subscribes to the state it shows, and so does each of its parts that you place in [your own layout](/docs/guides/composition#your-own-layout). The component that calls `useDataTable` does **not** re-render when the table's state changes, so code there that reads the state during render would show an old value. Tell `useDataTable` what your render reads with `stateSelector`; the component then re-renders when that part changes (compared shallowly):
 
 ```tsx
 const table = useDataTable({
@@ -7043,7 +7171,9 @@ To re-render only a small part of your component, use `table.Subscribe` instead:
 </table.Subscribe>
 ```
 
-Event handlers, effects and the table's own render props (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) always see the current state; only reads during your component's render need this.
+Event handlers and effects always see the current state; only reads during a render need this. The toolbar's render props (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) and `renderCaption` are drawn again when the state changes, but not when only the cell or row being edited or the row draft changes (`editingCell`, `editingRowId`, `rowDraft`): show those inside `table.Subscribe`.
+
+What you draw inside a row (`cell`, `renderRowActions`, `renderDetailPanel`, and `slotProps` functions for rows and cells) follows the data, sorting, filters, page and expanded rows, but not state that rows don't show, such as `isFullscreen` or an open search box. See [Functions that read the table state](/docs/guides/slot-props#functions-that-read-the-table-state).
 
 ## Reading and setting from the instance
 
@@ -7131,7 +7261,7 @@ The component that calls `useDataTable` doesn't re-render when the table's state
 </table.Subscribe>
 ```
 
-Event handlers, effects and the table's own render options can call `table.getState()` directly.
+Event handlers and effects can call `table.getState()` directly. So can the toolbar's render options (`renderTopToolbarCustomActions`, `renderBottomToolbarCustomActions`, …) and `renderCaption`, except for the cell or row being edited and the row draft (`editingCell`, `editingRowId`, `rowDraft`): they are not drawn again when only those change, so show them inside `table.Subscribe`. What you draw inside a row does not follow all state: see [Functions that read the table state](/docs/guides/slot-props#functions-that-read-the-table-state).
 
 ## Don't rely on `table` keeping its identity
 
@@ -7167,17 +7297,17 @@ The table is built to be used without a mouse and with a screen reader. Its part
 
 With `enableKeyboardNavigation` (on by default) the table is an ARIA grid: one Tab stop for the whole body, `aria-rowcount` / `aria-colcount` for the full data (also when rows or columns are virtualized), and `aria-rowindex` / `aria-colindex` on every row and cell. Turn it off and the table is a plain `<table>`.
 
-| Keys | What they do |
-| --- | --- |
-| Arrow keys | Move between cells (left and right are mirrored in right-to-left tables) |
-| Right / Left arrow (on the tree cell of an inline tree) | Open a closed row, or close an open one, when the key can do so; otherwise they move the focus (mirrored in right-to-left tables) |
-| Home / End | First / last cell in the row |
-| Ctrl + Home / Ctrl + End | First / last cell in the table |
-| Page Up / Page Down | Up / down a screenful of rows |
-| Enter or F2 | Activate the cell: open its editor, toggle its checkbox, follow its link. Moves into the cell instead when it holds a menu button, a drag handle or several controls |
-| Tab / Shift + Tab (inside a cell) | Next / previous control of the cell |
-| Ctrl + C (Cmd + C) | Copy the focused cell's text |
-| Escape | Cancel an edit; go back from a control to its cell; leave full screen |
+| Keys                                                    | What they do                                                                                                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arrow keys                                              | Move between cells (left and right are mirrored in right-to-left tables)                                                                                             |
+| Right / Left arrow (on the tree cell of an inline tree) | Open a closed row, or close an open one, when the key can do so; otherwise they move the focus (mirrored in right-to-left tables)                                    |
+| Home / End                                              | First / last cell in the row                                                                                                                                         |
+| Ctrl + Home / Ctrl + End                                | First / last cell in the table                                                                                                                                       |
+| Page Up / Page Down                                     | Up / down a screenful of rows                                                                                                                                        |
+| Enter or F2                                             | Activate the cell: open its editor, toggle its checkbox, follow its link. Moves into the cell instead when it holds a menu button, a drag handle or several controls |
+| Tab / Shift + Tab (inside a cell)                       | Next / previous control of the cell                                                                                                                                  |
+| Ctrl + C (Cmd + C)                                      | Copy the focused cell's text                                                                                                                                         |
+| Escape                                                  | Cancel an edit; go back from a control to its cell; leave full screen                                                                                                |
 
 Rows and columns that aren't rendered (virtualization) are scrolled into view as you reach them. Focus comes back to the same cell after an edit is saved or cancelled, and to the nearest cell when its row is deleted.
 
@@ -7195,7 +7325,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 ## State changes
 
 - Selecting rows updates a polite status banner; loading is announced the same way.
-- Full screen is a modal dialog: focus stays inside, the page doesn't scroll behind it, and Escape leaves it with focus still in the table.
+- Full screen is a modal dialog: focus stays inside, the page doesn't scroll behind it, and Escape leaves it. Opened from outside the table (`table.setIsFullscreen(true)` in your own button), it takes the focus and gives it back when it closes; opened from the table, focus stays in the table. A table that starts in full screen leaves the focus of the loading page alone.
 - Selection uses checkboxes, with a mixed state on select-all for "some selected". With single selection, checking a row unchecks the one before it.
 
 ## Motion and language
@@ -7232,7 +7362,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `localization` | `Partial<DataTableLocalization>` |  | Text for every label, message and screen-reader string. Partial: missing keys fall back to English (or to `DataTableConfigProvider`). Install a locale item for a full language. |
 | `icons` | `Partial<DataTableIcons>` |  | Override any subset of the table's icons. |
 | `isLoading` | `boolean` | `false` | Show the loading affordances (progress bar; skeletons when empty; a dimming overlay over existing rows). Toggle each independently below. |
-| `isSaving` | `boolean` | `false` | Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons. |
+| `isSaving` | `boolean` | `false` | Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons, and turns Save off in the row and create forms. |
 | `showProgressBars` | `boolean` |  | Show the top progress bar. Default: `isLoading \|\| isSaving`. |
 | `showSkeletons` | `boolean` |  | Show skeleton rows while the body is empty. Default: `isLoading`. Passing `true` also covers rows already shown with skeletons (e.g. while refetching), instead of dimming them. |
 | `showLoadingOverlay` | `boolean` |  | Dim existing rows with an overlay while loading. Default: `isLoading`. |
@@ -7270,7 +7400,7 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `enableColumnPinning` | `boolean` | `false` | Column pinning (left/right) via the column-actions menu + sticky columns. |
 | `enableColumnResizing` | `boolean` | `false` | Column resizing via an edge drag handle. |
 | `layoutMode` | `LayoutMode` | `"semantic"` | How the table sizes its columns. `"semantic"` (default) uses the browser's table layout. `"grid"` keeps every column at its size and shares the spare width between the growing columns by weight (see the column's `meta.grow`; the table's own columns never grow), so the table fills its container. `"grid-no-grow"` keeps every column at its size and the table as wide as its columns. |
-| `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
+| `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value in the rows of the current page (in all of them without pagination). Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
 | `enableRowOrdering` | `boolean \| ((row: DataTableRow<TData>) => boolean)` | `false` | Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
 | `rowDragMode` | `"handle" \| "row"` | `"handle"` | What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row's controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged. |
 | `enableRowPinning` | `boolean` | `false` | Row pinning (top) via a pin toggle in the row-number column. |
@@ -7296,14 +7426,14 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `enableClickToCopy` | `ClickToCopyOption<TData>` | `false` | Copy cells on click (`true`), from the cell menu (`"context-menu"`), or decide per cell with a function. Per-column override via meta. |
 | `enableCellActions` | `boolean \| ((cell: DataTableCell<TData, unknown>) => boolean)` | `false` | A right-click menu on each cell with built-in Copy (when click-to-copy is on) and Edit (when the cell is editable) items, or a function deciding per cell. `renderCellActionMenuItems` customizes it. Default false. |
 | `onEditingCellSave` | `(props: { row: DataTableRow<TData> column: DataTableColumn<TData, unknown> value: unknown table: DataTableInstance<TData> }) => void` |  | Called when a cell edit is committed (cell and table editing) with the new `value`. Persist it; the table does not change `data` itself. |
-| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. |
-| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it. |
+| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. It closes only the form this save came from, not one opened since. |
+| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it; it closes only the form this save came from. |
 | `onEditingRowCancel` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => void` |  | Called when the user cancels a row edit (Cancel, closing the dialog). |
 | `onCreatingRowCancel` | `(props: { table: DataTableInstance<TData> }) => void` |  | Called when the user cancels the create form. |
 | `renderEditRowDialogContent` | `( props: EditDialogContentProps<TData> & { row: DataTableRow<TData> } ) => React.ReactNode` |  | Replace the edit dialog's content. You get the built-in fields as `internalEditComponents`, plus `save()` / `cancel()`. |
 | `renderCreateRowDialogContent` | `( props: EditDialogContentProps<TData> ) => React.ReactNode` |  | Replace the create dialog's content (same props, without `row`). |
 | `positionCreatingRow` | `"top" \| "bottom" \| number` | `"top"` | Where the inline create row (`createDisplayMode: "row"`) appears: `"top"` (default), `"bottom"`, or a row index on the current page to insert it before (with row virtualization an index means `"top"`). |
-| `renderRowActions` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => React.ReactNode` |  | Content of the row-actions column, replacing the default edit and menu buttons. |
+| `renderRowActions` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => React.ReactNode` |  | Your own content in the row-actions column, shown next to the built-in edit button and menu. |
 | `renderCellActionMenuItems` | `(props: { cell: DataTableCell<TData, unknown> row: DataTableRow<TData> table: DataTableInstance<TData> /** The built-in items (Copy, Edit) the menu shows for this cell. */ internalMenuItems: React.ReactNode closeMenu: () => void }) => React.ReactNode` |  | The contents of the right-click menu on each cell (turns the menu on). Include `internalMenuItems` to keep the built-in Copy / Edit items. |
 | `renderRowActionMenuItems` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> /** The built-in items (Edit, when the row can be edited). */ internalMenuItems: React.ReactNode closeMenu: () => void }) => React.ReactNode` |  | Render a kebab menu in the row-actions column. Returns the menu items (e.g. `<DropdownMenuItem>`); injects the actions column automatically. While editing is on, the Edit action moves into this menu: include `internalMenuItems` to keep it. |
 | `renderColumnActionsMenuItems` | `(props: { column: DataTableColumn<TData, unknown> table: DataTableInstance<TData> /** The built-in items (sort, filter, hide, group, pin). */ internalMenuItems: React.ReactNode closeMenu: () => void }) => React.ReactNode` |  | The contents of every column-actions menu. Return your items (e.g. `<DropdownMenuItem>`) with `internalMenuItems` where the built-in ones should go, or leave it out to replace them. |
@@ -7319,14 +7449,14 @@ A cell that spans columns (a column's `spanColumns`, TanStack's cell spanning) i
 | `virtualOverscan` | `number` | `8` | Extra rows rendered above/below the viewport. Default 8. |
 | `rowHeight` | `number` |  | Flat height (px) applied to every row. Overridden per-row by `getRowHeight`. Also seeds the virtualizer estimate. |
 | `getRowHeight` | `(row: DataTableRow<TData>) => number \| "auto" \| null` |  | Per-row height. Return a px number to pin the row, `"auto"` to let it wrap and grow to fit its content (even with column resizing on), or `null` to fall back to `rowHeight` / the density default. Applies to data rows. |
-| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. Accepts an object or a `({ table }) => options` function. |
-| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. Accepts an object or a `({ table }) => options` function. |
+| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. `scrollMargin` and the `scrollPadding*` options default to the heights of the header, footer and pinned rows around the rows. Accepts an object or a `({ table }) => options` function. |
+| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. A `rangeExtractor` picks the rendered columns; pinned columns are added to its result. Accepts an object or a `({ table }) => options` function. |
 | `rowVirtualizerInstanceRef` | `React.RefObject<DataTableRowVirtualizer \| null>` |  | Ref populated with the row `Virtualizer` instance for imperative control (e.g. `scrollToIndex`). Only set when `enableRowVirtualization`. |
 | `columnVirtualizerInstanceRef` | `React.RefObject<DataTableColumnVirtualizer \| null>` |  | Ref populated with the column `Virtualizer` instance. Only set when `enableColumnVirtualization`. |
 | `enableStickyHeader` | `boolean` | `true` | Pin the header rows to the top of the scrollable surface. Also gives the surface a default viewport-bound max-height (`clamp(350px, 100dvh - 200px, 9999px)`) so tall content scrolls internally; override the bound with `slotProps.surface`. Default true. |
 | `enablePagination` | `boolean` | `true` | Splits rows into pages with pagination controls. Default `true`; turn it off for virtualization or infinite scroll. |
 | `enableInfiniteScroll` | `boolean` | `false` | Load more rows as the user scrolls near the bottom (infinite append). When on, the pager is hidden and pagination is forced to a single growing page, so all appended rows render. Fully controlled: the table calls `onLoadMore` only when the bottom sentinel nears the viewport AND `hasNextPage` AND `!isFetchingNextPage`. Pairs directly with TanStack Query's `useInfiniteQuery` (`fetchNextPage`/`hasNextPage`/`isFetchingNextPage`). Default false. |
-| `onLoadMore` | `() => void` |  | Called to request the next chunk, once each time the bottom comes near. Append the result to `data`. |
+| `onLoadMore` | `() => void` |  | Called to request the next chunk, once each time the bottom comes near. Append the result to `data`, in a new array also when the chunk was empty: the next one follows, up to 10 times in a row without new rows. After a load that left the same array (it failed), it is called again when the user scrolls away and back. |
 | `hasNextPage` | `boolean` | `false` | Whether more rows remain to be loaded. Default false. |
 | `isFetchingNextPage` | `boolean` | `false` | Whether a load is currently in flight (blocks re-triggering). Default false. |
 | `infiniteScrollThreshold` | `number` | `200` | Distance in px from the bottom at which to prefetch. Default 200. |
@@ -7457,7 +7587,7 @@ table.dataTable.refs.searchInputRef.current?.focus()
 | `setGlobalFilterMode` | `(mode: GlobalFilterMode) => void` |  | Updates `globalFilterMode`. |
 | `setAdvancedFilter` | `React.Dispatch<React.SetStateAction<AdvancedFilterGroup>>` |  | Updates `advancedFilter`. |
 | `setShowAdvancedFilterPanel` | `React.Dispatch<React.SetStateAction<boolean>>` |  | Updates `showAdvancedFilterPanel`. |
-| `autoSizeColumn` | `(columnId: string) => void` |  | Resize a single column to fit its widest visible value (header + data). |
+| `autoSizeColumn` | `(columnId: string) => void` |  | Resize a single column to fit its widest value (header + data) in the rows of the current page, or in all of them without pagination. |
 | `autoSizeAllColumns` | `() => void` |  | Auto-size every resizable visible column. |
 | `setEditingCell` | `React.Dispatch<React.SetStateAction<EditingCell \| null>>` |  | Updates `editingCell`. |
 | `setRowDraftValue` | `(columnId: string, value: unknown) => void` |  | Updates `rowDraftValue`. |
@@ -7469,68 +7599,72 @@ table.dataTable.refs.searchInputRef.current?.focus()
 
 | Member | Type | Default | Description |
 | --- | --- | --- | --- |
-| `localization` | `DataTableLocalization` |  | Text for every label, message and screen-reader string. Partial: missing keys fall back to English (or to `DataTableConfigProvider`). Install a locale item for a full language. |
+| `localization` | `ResolvedLocalization` |  | Text for every label, message and screen-reader string. Partial: missing keys fall back to English (or to `DataTableConfigProvider`). Install a locale item for a full language. |
 | `icons` | `DataTableIcons` |  | Override any subset of the table's icons. |
-| `filterFns` | `Record<string, DataTableFilterFn<TData>>` |  | The consumer's own filter functions, by name. |
 | `columnFilterModeOptions` | `FilterMode[] \| undefined` |  | Table-wide filter-mode menu modes, if restricted. |
-| `globalFilterModeOptions` | `GlobalFilterMode[]` |  | The global search mode menu's modes. |
-| `enableGlobalFilter` | `boolean` |  | Show the expandable global search in the toolbar. Default true. |
-| `enableGlobalFilterModes` | `boolean` |  | Show the global search mode menu (fuzzy/contains/…). Default true. |
-| `enableAdvancedFilter` | `boolean` |  | Compound AND/OR filter panel (independent of, and additive to, the per-column filters and global search). |
-| `isLoading` | `boolean` |  | Show the loading affordances (progress bar; skeletons when empty; a dimming overlay over existing rows). Toggle each independently below. |
-| `isSaving` | `boolean` |  | Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons. |
 | `showProgressBars` | `boolean` |  | Show the top progress bar. Default: `isLoading \|\| isSaving`. |
 | `showSkeletons` | `boolean` |  | Show skeleton rows while the body is empty. Default: `isLoading`. Passing `true` also covers rows already shown with skeletons (e.g. while refetching), instead of dimming them. |
 | `showSkeletonsOverRows` | `boolean` |  | Whether skeletons also cover rows already shown (`showSkeletons: true` was passed explicitly). |
 | `showLoadingOverlay` | `boolean` |  | Dim existing rows with an overlay while loading. Default: `isLoading`. |
+| `enableColumnFilters` | `boolean` |  | Whether per-column filters are on. |
+| `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value in the rows of the current page (in all of them without pagination). Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
+| `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
+| `getRowCanDrag` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be dragged, when `enableRowOrdering` is a function. |
+| `enableExpanding` | `boolean` |  | Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping or when `renderDetailPanel`/`getSubRows` is provided. |
+| `enableEditing` | `boolean` |  | Whether editing is on (a per-row `enableEditing` function counts). |
+| `getCanEditRow` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be edited: the `enableEditing` function's answer, or `enableEditing` itself. |
+| `cancelEditing` | `() => void` |  | Cancel as the user does: calls `onEditingRowCancel` / `onCreatingRowCancel`, then `cancelEdit`. |
+| `displayColumnDefOptions` | `\| Partial< Record<DisplayColumnId, Partial<DataTableColumnDef<TData, unknown>>> > \| undefined` |  | Overrides for the columns the table adds itself, by id. A new object re-renders the rows, so memoize it when you pass functions. |
+| `defaultDisplayColumn` | `Partial<DataTableColumnDef<TData, unknown>> \| undefined` |  | Overrides for every column the table adds itself. |
+| `slotProps` | `DataTableSlots<TData> \| undefined` |  | Props for the table's parts; see the `slotProps` option. |
+| `enableRowSelection` | `boolean` |  | Whether rows can be selected. |
+| `refs` | `DataTableRefs` |  | DOM refs to the table's structural elements (populated after mount). |
+| `isLoading` | `boolean` |  | Show the loading affordances (progress bar; skeletons when empty; a dimming overlay over existing rows). Toggle each independently below. |
+| `isSaving` | `boolean` |  | Show the progress bar for an in-flight save/mutation. Defaults the progress bar on without replacing rows with skeletons, and turns Save off in the row and create forms. |
 | `enableFacetedValues` | `boolean` |  | Compute faceted unique values / min-max (auto select options + range bounds). Default true; disable to skip the faceted row models. |
 | `enableColumnActions` | `boolean` |  | Shows the column-actions menu in each header (sort, filter, pin, hide, group…). Default `true`. |
-| `enableColumnFilters` | `boolean` |  | Whether per-column filters are on. |
 | `enableColumnFilterModes` | `boolean` |  | Show the filter-mode menu adornment on filter fields. Default true. |
 | `enableFilterMatchHighlighting` | `boolean` |  | Highlight matched substrings in cells. Default true. |
+| `enableGlobalFilter` | `boolean` |  | Show the expandable global search in the toolbar. Default true. |
+| `enableGlobalFilterModes` | `boolean` |  | Show the global search mode menu (fuzzy/contains/…). Default true. |
+| `filterFns` | `Record<string, DataTableFilterFn<TData>>` |  | Your own filter functions, by name (TanStack's filter function signature). Name one on a column's `filterFn`, as a column's `meta.filterMode`, or in `columnFilterModeOptions` / `globalFilterModeOptions` to offer it in the mode menus (labelled by `localization.filterModes[name]`, else the name). The names are read when the table is created; the functions stay current. |
+| `globalFilterModeOptions` | `GlobalFilterMode[]` |  | Restrict (and order) the global search mode menu: built-in modes and custom `filterFns` names. |
+| `enableBatchRowSelection` | `boolean` |  | Shift-click a row's checkbox to select (or clear) every row since the last one clicked. Default true. |
+| `pageSizeOptions` | `number[]` |  | Choices in the rows-per-page select. Default `[5, 10, 25, 50, 100]`. |
+| `enableAdvancedFilter` | `boolean` |  | Enable the advanced filter panel: compound rules joined by AND/OR, applied on top of the per-column filters. A toolbar button opens the panel and shows the active-rule count. Default false. |
 | `enableColumnOrdering` | `boolean` |  | Drag-and-drop column reordering (adds a grip to each header). |
 | `enableColumnPinning` | `boolean` |  | Column pinning (left/right) via the column-actions menu + sticky columns. |
 | `enableColumnResizing` | `boolean` |  | Column resizing via an edge drag handle. |
-| `layoutMode` | `LayoutMode` |  | How the table sizes its columns (see {@link LayoutMode}). |
-| `enableColumnAutosize` | `boolean` |  | Double-clicking a column's resize handle auto-sizes it to fit its widest value. Defaults to `enableColumnResizing`. When off, double-click resets the column to its default size instead. |
-| `enableRowOrdering` | `boolean` |  | Drag-and-drop row reordering (adds a drag-handle column, or none with `rowDragMode: "row"`). A function decides per row, like TanStack's `enableRowSelection`: a row it refuses has no handle and cannot be dragged, but it stays a drop target. It also decides which rows `enableRowDragging` can drag out. Pass a stable function: a new one draws every row again. |
-| `rowDragMode` | `"handle" \| "row"` |  | What starts a row drag: a handle column, or a press on the row. |
-| `getRowCanDrag` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be dragged, when `enableRowOrdering` is a function. |
-| `enableTreeGuides` | `boolean` |  | Whether tree rows draw a guide line per depth level. |
-| `canDropRow` | `( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean` |  | Whether a dragged row may be dropped on a target row, in row mode. |
+| `layoutMode` | `LayoutMode` |  | How the table sizes its columns. `"semantic"` (default) uses the browser's table layout. `"grid"` keeps every column at its size and shares the spare width between the growing columns by weight (see the column's `meta.grow`; the table's own columns never grow), so the table fills its container. `"grid-no-grow"` keeps every column at its size and the table as wide as its columns. |
+| `rowDragMode` | `"handle" \| "row"` |  | What starts a row drag (`enableRowOrdering`, `enableRowDragging`): the injected handle column ("handle", default) or the row itself ("row": no handle column). In "row" mode a row is dropped onto another one (see `onRowOrderChange`), the other rows stay in place and a preview follows the pointer. It starts with the mouse (outside the row's controls and `data-no-row-drag` content), a press and hold on a touch screen, or Space on a cell (keyboard navigation on). Do not change it while a row is being dragged. |
 | `enableRowPinning` | `boolean` |  | Row pinning (top) via a pin toggle in the row-number column. |
 | `enableRowNumbers` | `boolean` |  | Adds a leading row-number column. |
 | `rowNumberMode` | `"static" \| "original"` |  | "static" tracks the current view (page-aware); "original" uses source index. |
-| `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. |
-| `onRowDropRefused` | `(activeRowId: string, overRowId: string) => void` |  | Called when a row is dropped on a row of its own table that `canDropRow` or `enableRowOrdering` refuses. |
-| `enableGrouping` | `boolean` |  | Row grouping (group-by menu + drop-to-group zone + aggregated group rows). |
-| `enableExpanding` | `boolean` |  | Row expansion (tree sub-rows and/or detail panels). Auto-on with grouping or when `renderDetailPanel`/`getSubRows` is provided. |
-| `enableStickyFooter` | `boolean` |  | Pin the footer (aggregation/footer cells) to the bottom of the surface. Default false. |
-| `rowPinningDisplayMode` | `RowPinningDisplayMode` |  | Where pinned rows show and how rows get pinned. |
-| `enableRowDragging` | `boolean` |  | Whether rows have a drag handle for moving them out of the table. |
+| `enableRowDragging` | `boolean` |  | Adds a drag handle to each row (none with `rowDragMode: "row"`) for moving rows out of the table — to another table or a drop zone in the same `DataTableDndProvider` — without reordering inside it (combine with `enableRowOrdering` for both). Default false. |
 | `onRowDragEnd` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> over: RowDropTarget }) => void` |  | Called when a row is dropped on another table or a drop zone in the same `DataTableDndProvider`. Move the row in your data. |
-| `enableTableHead` | `boolean` |  | Whether the header rows render. |
-| `enableTableFooter` | `boolean` |  | Whether the footer rows render (when columns define footers). |
-| `enableExpandAll` | `boolean` |  | Whether the expand column's header toggles every row. |
+| `onRowOrderChange` | `(activeRowId: string, overRowId: string) => void` |  | Called on a row drag-and-drop reorder; the consumer reorders its data. With `rowDragMode: "row"`, the row was dropped onto `overRowId` (to put it under that row, for instance), not moved to its place. |
+| `canDropRow` | `( row: DataTableRow<TData>, target: DataTableRow<TData> ) => boolean` |  | With `rowDragMode: "row"`, whether `row` may be dropped on `target`. Both rows are as they are in your data, whatever the sorting and the filters. The row under the pointer is highlighted only when it may take the drop. A refused drop does not call `onRowOrderChange`; it calls `onRowDropRefused`, to tell the user why nothing moved. A screen reader hears that the row cannot be dropped there, then that the drag was cancelled. It does not apply to a drop on another table or on a drop zone, and it is not asked without `enableRowOrdering`, which then refuses every drop on a row of the same table. It runs while a row is dragged (at least when the row under the pointer changes, to draw its highlight), for the screen reader and when the row is dropped. Its answer must not change during a drag: the highlight is not drawn again until the pointer moves onto another row. Keep it quick, without side effects, and never throw. |
+| `onRowDropRefused` | `(activeRowId: string, overRowId: string) => void` |  | Called when a row is dropped on another row of its own table that it may not go on: `canDropRow` refuses it, or `enableRowOrdering` is off. The drop moves nothing and does not call `onRowOrderChange`. Both are row ids, as for `onRowOrderChange`. Not called for a drop on the row itself, on another table or on a drop zone. |
+| `enableGrouping` | `boolean` |  | Row grouping (group-by menu + drop-to-group zone + aggregated group rows). |
+| `enableStickyFooter` | `boolean` |  | Pin the footer (aggregation/footer cells) to the bottom of the surface. Default false. |
+| `rowPinningDisplayMode` | `RowPinningDisplayMode` |  | Where pinned rows show and how rows get pinned (see {@link RowPinningDisplayMode}). Default `"top-and-bottom"`. |
+| `enableTableHead` | `boolean` |  | Render the header rows. Default true; `false` shows the body only. |
+| `enableTableFooter` | `boolean` |  | Render the footer rows when columns define a `footer`. Default true. |
+| `enableExpandAll` | `boolean` |  | Show the expand-all toggle in the expand column's header. Default true. |
 | `renderDetailPanel` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => React.ReactNode` |  | Render an expanding detail panel for each row. |
-| `enableEditing` | `boolean` |  | Whether editing is on (a per-row `enableEditing` function counts). |
-| `displayColumnDefOptions` | `\| Partial< Record<DisplayColumnId, Partial<DataTableColumnDef<TData, unknown>>> > \| undefined` |  | Overrides for the columns the table adds itself, by id. A new object re-renders the rows, so memoize it when you pass functions. |
-| `defaultDisplayColumn` | `Partial<DataTableColumnDef<TData, unknown>> \| undefined` |  | Overrides for every column the table adds itself. |
-| `getCanEditRow` | `(row: DataTableRow<TData>) => boolean` |  | Whether a row can be edited: the `enableEditing` function's answer, or `enableEditing` itself. |
 | `editDisplayMode` | `EditDisplayMode` |  | How edits are surfaced. Default "cell". |
 | `createDisplayMode` | `CreateDisplayMode` |  | How the create form is surfaced, independent of `editDisplayMode`: `"modal"` (dialog, default), `"row"` (an inline editable row at the top of the table), or `"custom"` (you render it from `isCreating` + `rowDraft`). |
-| `cancelEditing` | `() => void` |  | Cancel as the user does: calls `onEditingRowCancel` / `onCreatingRowCancel`, then `cancelEdit`. |
+| `enableClickToCopy` | `ClickToCopyOption<TData>` |  | Copy cells on click (`true`), from the cell menu (`"context-menu"`), or decide per cell with a function. Per-column override via meta. |
+| `enableCellActions` | `boolean \| ((cell: DataTableCell<TData, unknown>) => boolean)` |  | A right-click menu on each cell with built-in Copy (when click-to-copy is on) and Edit (when the cell is editable) items, or a function deciding per cell. `renderCellActionMenuItems` customizes it. Default false. |
+| `onEditingCellSave` | `(props: { row: DataTableRow<TData> column: DataTableColumn<TData, unknown> value: unknown table: DataTableInstance<TData> }) => void` |  | Called when a cell edit is committed (cell and table editing) with the new `value`. Persist it; the table does not change `data` itself. |
+| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. It closes only the form this save came from, not one opened since. |
+| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it; it closes only the form this save came from. |
 | `onEditingRowCancel` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => void` |  | Called when the user cancels a row edit (Cancel, closing the dialog). |
 | `onCreatingRowCancel` | `(props: { table: DataTableInstance<TData> }) => void` |  | Called when the user cancels the create form. |
 | `renderEditRowDialogContent` | `( props: EditDialogContentProps<TData> & { row: DataTableRow<TData> } ) => React.ReactNode` |  | Replace the edit dialog's content. You get the built-in fields as `internalEditComponents`, plus `save()` / `cancel()`. |
 | `renderCreateRowDialogContent` | `( props: EditDialogContentProps<TData> ) => React.ReactNode` |  | Replace the create dialog's content (same props, without `row`). |
 | `positionCreatingRow` | `"top" \| "bottom" \| number` |  | Where the inline create row (`createDisplayMode: "row"`) appears: `"top"` (default), `"bottom"`, or a row index on the current page to insert it before (with row virtualization an index means `"top"`). |
-| `enableClickToCopy` | `ClickToCopyOption<TData>` |  | Copy cells on click (`true`), from the cell menu (`"context-menu"`), or decide per cell with a function. Per-column override via meta. |
-| `enableCellActions` | `boolean \| ((cell: DataTableCell<TData, unknown>) => boolean)` |  | A right-click menu on each cell with built-in Copy (when click-to-copy is on) and Edit (when the cell is editable) items, or a function deciding per cell. `renderCellActionMenuItems` customizes it. Default false. |
-| `onEditingCellSave` | `(props: { row: DataTableRow<TData> column: DataTableColumn<TData, unknown> value: unknown table: DataTableInstance<TData> }) => void` |  | Called when a cell edit is committed (cell and table editing) with the new `value`. Persist it; the table does not change `data` itself. |
-| `onEditingRowSave` | `(props: { row: DataTableRow<TData> values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when a row edit is saved (row and modal editing) with the edited `values`. Call `exit()` to leave editing, e.g. after the save succeeds. |
-| `onCreatingRowSave` | `(props: { values: Record<string, unknown> table: DataTableInstance<TData> exit: () => void }) => void` |  | Called when the new-row editor is saved with the row's `values`. Call `exit()` to close it. |
-| `renderRowActions` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => React.ReactNode` |  | Content of the row-actions column, replacing the default edit and menu buttons. |
+| `renderRowActions` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> }) => React.ReactNode` |  | Your own content in the row-actions column, shown next to the built-in edit button and menu. |
 | `renderCellActionMenuItems` | `(props: { cell: DataTableCell<TData, unknown> row: DataTableRow<TData> table: DataTableInstance<TData> /** The built-in items (Copy, Edit) the menu shows for this cell. */ internalMenuItems: React.ReactNode closeMenu: () => void }) => React.ReactNode` |  | The contents of the right-click menu on each cell (turns the menu on). Include `internalMenuItems` to keep the built-in Copy / Edit items. |
 | `renderRowActionMenuItems` | `(props: { row: DataTableRow<TData> table: DataTableInstance<TData> /** The built-in items (Edit, when the row can be edited). */ internalMenuItems: React.ReactNode closeMenu: () => void }) => React.ReactNode` |  | Render a kebab menu in the row-actions column. Returns the menu items (e.g. `<DropdownMenuItem>`); injects the actions column automatically. While editing is on, the Edit action moves into this menu: include `internalMenuItems` to keep it. |
 | `renderColumnActionsMenuItems` | `(props: { column: DataTableColumn<TData, unknown> table: DataTableInstance<TData> /** The built-in items (sort, filter, hide, group, pin). */ internalMenuItems: React.ReactNode closeMenu: () => void }) => React.ReactNode` |  | The contents of every column-actions menu. Return your items (e.g. `<DropdownMenuItem>`) with `internalMenuItems` where the built-in ones should go, or leave it out to replace them. |
@@ -7540,36 +7674,32 @@ table.dataTable.refs.searchInputRef.current?.focus()
 | `onRowDoubleClick` | `(props: RowEvent<TData>) => void` |  | Called when a row is double-clicked. Double-clicks on controls inside the row (edit, expand, pin…) are ignored. |
 | `onCellClick` | `(props: CellEvent<TData>) => void` |  | Fired when a body cell is clicked / double-clicked. |
 | `onCellDoubleClick` | `(props: CellEvent<TData>) => void` |  | Called when a cell is double-clicked. Double-clicks on controls inside the cell are ignored. |
-| `refs` | `DataTableRefs` |  | DOM refs to the table's structural elements (populated after mount). |
 | `enableRowVirtualization` | `boolean` |  | Virtualize body rows for large datasets (recommended past ~100 rows). The table surface becomes the scroll container — give it a bounded height via `className`/`style` (defaults to `max-h-[600px]`). Rows can still be dragged: the dragged row stays rendered while the drag scrolls. |
 | `enableColumnVirtualization` | `boolean` |  | Virtualize columns for very wide tables. Applies fixed column widths; works with column pinning (pinned columns stay rendered), column ordering and grouped headers. |
 | `estimateRowHeight` | `number` |  | Estimated row height (px) for the virtualizer. Default 52. |
 | `virtualOverscan` | `number` |  | Extra rows rendered above/below the viewport. Default 8. |
-| `rowHeight` | `number` |  | Flat height (px) applied to every row. |
-| `getRowHeight` | `(row: DataTableRow<TData>) => number \| "auto" \| null` |  | Per-row height: a px number, `"auto"` (wrap + grow), or `null` for default. |
-| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. Accepts an object or a `({ table }) => options` function. |
-| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. Accepts an object or a `({ table }) => options` function. |
+| `rowHeight` | `number` |  | Flat height (px) applied to every row. Overridden per-row by `getRowHeight`. Also seeds the virtualizer estimate. |
+| `getRowHeight` | `(row: DataTableRow<TData>) => number \| "auto" \| null` |  | Per-row height. Return a px number to pin the row, `"auto"` to let it wrap and grow to fit its content (even with column resizing on), or `null` to fall back to `rowHeight` / the density default. Applies to data rows. |
+| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. `scrollMargin` and the `scrollPadding*` options default to the heights of the header, footer and pinned rows around the rows. Accepts an object or a `({ table }) => options` function. |
+| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. A `rangeExtractor` picks the rendered columns; pinned columns are added to its result. Accepts an object or a `({ table }) => options` function. |
 | `rowVirtualizerInstanceRef` | `React.RefObject<DataTableRowVirtualizer \| null>` |  | Ref populated with the row `Virtualizer` instance for imperative control (e.g. `scrollToIndex`). Only set when `enableRowVirtualization`. |
 | `columnVirtualizerInstanceRef` | `React.RefObject<DataTableColumnVirtualizer \| null>` |  | Ref populated with the column `Virtualizer` instance. Only set when `enableColumnVirtualization`. |
 | `enableStickyHeader` | `boolean` |  | Pin the header rows to the top of the scrollable surface. Also gives the surface a default viewport-bound max-height (`clamp(350px, 100dvh - 200px, 9999px)`) so tall content scrolls internally; override the bound with `slotProps.surface`. Default true. |
 | `enablePagination` | `boolean` |  | Splits rows into pages with pagination controls. Default `true`; turn it off for virtualization or infinite scroll. |
-| `enableInfiniteScroll` | `boolean` |  | Load more rows as the user scrolls near the bottom (auto-hides the pager). |
-| `onLoadMore` | `() => void` |  | Called when the sentinel nears the viewport and more rows can be loaded. |
-| `hasNextPage` | `boolean` |  | Consumer flag: more rows exist to load. |
-| `isFetchingNextPage` | `boolean` |  | Consumer flag: a load is currently in flight. |
-| `infiniteScrollThreshold` | `number` |  | Distance (px) from the bottom at which to prefetch. |
+| `enableInfiniteScroll` | `boolean` |  | Load more rows as the user scrolls near the bottom (infinite append). When on, the pager is hidden and pagination is forced to a single growing page, so all appended rows render. Fully controlled: the table calls `onLoadMore` only when the bottom sentinel nears the viewport AND `hasNextPage` AND `!isFetchingNextPage`. Pairs directly with TanStack Query's `useInfiniteQuery` (`fetchNextPage`/`hasNextPage`/`isFetchingNextPage`). Default false. |
+| `onLoadMore` | `() => void` |  | Called to request the next chunk, once each time the bottom comes near. Append the result to `data`, in a new array also when the chunk was empty: the next one follows, up to 10 times in a row without new rows. After a load that left the same array (it failed), it is called again when the user scrolls away and back. |
+| `hasNextPage` | `boolean` |  | Whether more rows remain to be loaded. Default false. |
+| `isFetchingNextPage` | `boolean` |  | Whether a load is currently in flight (blocks re-triggering). Default false. |
+| `infiniteScrollThreshold` | `number` |  | Distance in px from the bottom at which to prefetch. Default 200. |
 | `positionPagination` | `"top" \| "bottom" \| "both" \| "none"` |  | Where the pagination controls render. Default "bottom". "none" keeps pagination active but hides the controls. |
 | `paginationDisplayMode` | `PaginationDisplayMode` |  | Pagination control style: `"default"` (range label + first/prev/next/last buttons), `"pages"` (numbered page buttons), or `"custom"` (render your own via `renderBottomToolbarCustomActions`). Default "default". |
-| `pageSizeOptions` | `number[]` |  | Choices in the rows-per-page select. |
-| `slotProps` | `DataTableSlots<TData> \| undefined` |  | Props for the table's parts; see the `slotProps` option. |
 | `columnFilterDisplayMode` | `ColumnFilterDisplayMode` |  | Where column filter inputs live: `"subheader"` (a filter row under the header, default), `"popover"` (per-column popovers opened from the column header), or `"custom"` (you render them). |
 | `positionGlobalFilter` | `"left" \| "right" \| "none"` |  | Which toolbar region the global search renders in. Default "right" (the internal-actions cluster). "left" places it next to the title/actions; "none" hides it (same as `enableGlobalFilter: false`). |
 | `positionToolbarAlertBanner` | `"top" \| "bottom" \| "head-overlay" \| "none"` |  | Where the row-selection alert banner renders: above the table (`"top"`, default), below it (`"bottom"`), over the header row (`"head-overlay"`, with the select-all checkbox, so selecting rows does not move the table; needs the table head), or nowhere (`"none"`). |
 | `positionToolbarDropZone` | `"top" \| "bottom" \| "both" \| "none"` |  | Where the group-by drop zone renders (grouping only). Default "top". |
-| `enableRowSelection` | `boolean` |  | Whether rows can be selected. |
+| `enableTreeGuides` | `boolean` |  | Tree data: draw a vertical guide line per depth level, full row height. With `positionExpandColumn: "inline"` each level is as wide as the chevron slot and its gap; without it, a narrower level. |
 | `selectAllMode` | `"page" \| "all"` |  | Select-all scope for the header checkbox: the current page ("page", default) or every row ("all"). |
 | `enableSelectAll` | `boolean` |  | Show the select-all checkbox in the selection column header. Default true. |
-| `enableBatchRowSelection` | `boolean` |  | Shift-click a row's checkbox to select or clear the range since the last click. |
 | `enableTopToolbar` | `boolean` |  | Shows the toolbar above the table (title, search, filters, view options). Default `true`. |
 | `enableBottomToolbar` | `boolean` |  | Shows the toolbar below the table (pagination, custom actions). Default `true`. |
 | `enableDensityToggle` | `boolean` |  | Show the density toggle in the toolbar. Default true. |
@@ -7624,8 +7754,6 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `sortAscending` | `string` | `Sort ascending` |  |
 | `sortDescending` | `string` | `Sort descending` |  |
 | `clearSort` | `string` | `Clear sort` |  |
-| `sortedAscending` | `string` | `Sorted ascending` |  |
-| `sortedDescending` | `string` | `Sorted descending` |  |
 | `columnActions` | `string` | `Column actions` |  |
 | `hideColumn` | `string` | `Hide column` |  |
 | `showAllColumns` | `string` | `Show all columns` |  |
@@ -7639,15 +7767,11 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `resizeColumn` | `string` | `Resize column` |  |
 | `groupByColumn` | `(column: string) => string` | `(column) => `Group by ${column}`` |  |
 | `ungroupByColumn` | `(column: string) => string` | `(column) => `Ungroup by ${column}`` |  |
-| `groupedBy` | `string` | `Grouped by` |  |
 | `dropToGroupBy` | `string` | `Drag a column here to group by it` |  |
-| `expand` | `string` | `Expand` |  |
-| `collapse` | `string` | `Collapse` |  |
 | `expandAll` | `string` | `Expand all` |  |
 | `collapseAll` | `string` | `Collapse all` |  |
 | `toggleRowExpanded` | `string` | `Toggle row expanded` |  |
 | `columnVisibility` | `string` | `Column visibility` |  |
-| `toggleColumnVisibility` | `string` | `Toggle column visibility` |  |
 | `filterByColumn` | `(column: string) => string` | `(column) => `Filter by ${column}`` |  |
 | `clearFilter` | `string` | `Clear filter` |  |
 | `filterMode` | `string` | `Filter mode` |  |
@@ -7698,17 +7822,14 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `edit` | `string` | `Edit` |  |
 | `save` | `string` | `Save` |  |
 | `cancel` | `string` | `Cancel` |  |
-| `delete` | `string` | `Delete` |  |
-| `create` | `string` | `Create` |  |
 | `createNewRow` | `string` | `Create new row` |  |
 | `editRow` | `string` | `Edit row` |  |
-| `required` | `string` | `Required` |  |
 | `copy` | `string` | `Copy` |  |
 | `copied` | `string` | `Copied` |  |
 | `cellActions` | `string` | `Cell actions` |  |
 | `noRecordsToDisplay` | `string` | `No records to display` |  |
 | `noResultsFound` | `string` | `No results found` | Shown instead of `noRecordsToDisplay` when filters or the search hide every row. |
-| `aggregationFns` | `Record<string, string>` |  | Labels for aggregation function names, shown when a column lists several (`aggregationFn: ["sum", "mean"]`). Merged with the English defaults by key; unknown names show as written. |
+| `aggregationFns` | `Record<string, string>` | `{     sum: "Sum",     mean: "Mean",     median: "Median",     min: "Min",     max: "Max",     count: "Count",     unique: "Unique",     uniqueCount: "Unique count",     extent: "Range",     first: "First",     last: "Last",   }` | Labels for aggregation function names, shown when a column lists several (`aggregationFn: ["sum", "mean"]`). Merged with the English defaults by key; unknown names show as written. |
 | `loading` | `string` | `Loading…` |  |
 | `loadingMore` | `string` | `Loading more…` |  |
 | `dragStart` | `(label: string) => string` | `(label) => `Picked up ${label}.`` |  |
@@ -7719,6 +7840,15 @@ See the [Localization guide](/docs/guides/localization) for a full example. The 
 | `dragInstructions` | `string` | `To pick up an item, press space or enter. While dragging, use the arrow keys to move it. Press space or enter again to drop it, or press escape to cancel.` |  |
 | `dragInstructionsRow` | `string` | `To pick up a row, focus one of its cells and press space. While dragging, use the up and down arrow keys to move it. Press space again to drop it, or press escape to cancel.` | The instructions of a table whose rows are dragged by themselves (`rowDragMode: "row"`), where Enter does not pick a row up. |
 | `dragRowLabel` | `(position: number) => string` | `(position) => `Row ${position.toLocaleString("en")}`` |  |
+| `sortedAscending` | `string` | `Sorted ascending` | Not used by the table. |
+| `sortedDescending` | `string` | `Sorted descending` | Not used by the table. |
+| `groupedBy` | `string` | `Grouped by` | Not used by the table. |
+| `expand` | `string` | `Expand` | Not used by the table. |
+| `collapse` | `string` | `Collapse` | Not used by the table. |
+| `toggleColumnVisibility` | `string` | `Toggle column visibility` | Not used by the table. |
+| `delete` | `string` | `Delete` | Not used by the table. |
+| `create` | `string` | `Create` | Not used by the table. |
+| `required` | `string` | `Required` | Not used by the table. |
 
 ---
 

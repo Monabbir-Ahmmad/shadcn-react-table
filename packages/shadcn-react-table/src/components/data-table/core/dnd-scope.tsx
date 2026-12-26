@@ -1,10 +1,10 @@
 "use client"
+"use no memo"
 
 import {
   DndContext,
   DragOverlay,
   closestCenter,
-  pointerWithin,
   useDroppable,
   type Announcements,
   type CollisionDetection,
@@ -17,7 +17,10 @@ import * as React from "react"
 
 import { toCallerTable } from "../helpers/stable-instance"
 import { useTableSensors } from "../hooks/use-table-sensors"
-import { pointerWithinShownRows } from "../helpers/pointer-within-shown-rows"
+import {
+  pointerWithinShownRows,
+  pointerWithinTableBounds,
+} from "../helpers/pointer-within-shown-rows"
 import { usesRowDragMode } from "../helpers/uses-row-drag-mode"
 import { NON_DATA_COLUMN_IDS } from "./constants"
 import { dt } from "./internal"
@@ -38,11 +41,16 @@ interface DndScope {
   /** A table whose rows are dragged by themselves (`rowDragMode: "row"`)
    *  asks for the touch hold while it is shown. */
   requestTouchHold: () => () => void
-  /** The table key or drop zone a row from another table is over. */
-  overTarget: string | null
+  /** The table registered under this key, to name what a row is dropped on. */
+  getTable: (key: string) => DataTableInstance<never> | undefined
 }
 
 const DndScopeContext = React.createContext<DndScope | null>(null)
+
+/** The table key or drop zone a row from another table is over. Apart from
+ *  the scope, which every table reads whole: moving a row from one table to
+ *  the next then redraws only the parts that show it. */
+const OverTargetContext = React.createContext<string | null>(null)
 
 /** This table's key inside a provider (null outside one): ids of its
  *  draggables and droppables are prefixed with it, so tables can share ids. */
@@ -50,16 +58,20 @@ export const DndKeyContext = React.createContext<string | null>(null)
 
 const SEPARATOR = "::"
 
-/** A drag id unique across the tables of a provider (unchanged outside one). */
+/** A drag id unique across the tables of a provider and the kinds of things
+ *  in a table: a row can have the id of a column, and the drag context keeps
+ *  one item per id. The drag data holds the plain ids. */
 export function useDndId() {
   const key = React.useContext(DndKeyContext)
   return React.useCallback(
-    (id: string) => (key == null ? id : `${key}${SEPARATOR}${id}`),
+    (type: string, id: string) =>
+      [key, type, id].filter((part) => part != null).join(SEPARATOR),
     [key]
   )
 }
 
-/** The enclosing provider, for a table registering itself. */
+/** The enclosing provider, for a table registering itself. The same object for
+ *  as long as the provider is mounted. */
 export function useDndScope() {
   return React.useContext(DndScopeContext)
 }
@@ -81,12 +93,13 @@ const ZONE_PREFIX = `zone${SEPARATOR}`
  * A drop target for rows dragged out of tables in the same
  * {@link DataTableDndProvider}. Attach `setNodeRef` to the element; `isOver`
  * is true while a row is over it. The source table's `onRowDragEnd` receives
- * `{ type: "zone", id }` when a row is dropped there.
+ * `{ type: "zone", id }` when a row is dropped there. Screen readers name the
+ * zone by `label`, or by its id.
  */
-export function useDataTableDropZone(id: string) {
+export function useDataTableDropZone(id: string, label: string = id) {
   const { setNodeRef, isOver, active } = useDroppable({
     id: `${ZONE_PREFIX}${id}`,
-    data: { type: "zone", zoneId: id },
+    data: { type: "zone", zoneId: id, label },
   })
   return {
     setNodeRef,
@@ -136,6 +149,11 @@ export function DataTableDndProvider({
     }
   }, [])
 
+  const getTable = React.useCallback(
+    (key: string) => entries.current.get(key)?.table,
+    []
+  )
+
   // The number of shown tables that drag their rows by themselves. The touch
   // hold is on while there is at least one.
   const [touchHolds, setTouchHolds] = React.useState(0)
@@ -144,6 +162,11 @@ export function DataTableDndProvider({
     return () => setTouchHolds((count) => count - 1)
   }, [])
   const sensors = useTableSensors(touchHolds > 0)
+
+  const scope = React.useMemo<DndScope>(
+    () => ({ register, requestTouchHold, getTable }),
+    [register, requestTouchHold, getTable]
+  )
 
   const entryOf = (item: { data: { current?: unknown } } | null) => {
     const key = dataOf(item).tableKey
@@ -172,11 +195,13 @@ export function DataTableDndProvider({
         data.type === "row" || data.type === "zone" || data.type === "table"
       )
     })
-    // In row mode, a row hidden under the sticky header or the pinned rows
-    // is not a drop target. Handle mode does not check this: its rows slide
-    // while they are sorted.
+    // A row scrolled out of its table is not a drop target. In row mode,
+    // neither is one hidden under the sticky header or the pinned rows. Handle
+    // mode does not check that: its rows slide while they are sorted.
     const isRowMode = !!entry && usesRowDragMode(entry.table)
-    const hits = (isRowMode ? pointerWithinShownRows : pointerWithin)({
+    const hits = (
+      isRowMode ? pointerWithinShownRows : pointerWithinTableBounds
+    )({
       ...args,
       droppableContainers: rowTargets,
     })
@@ -189,13 +214,26 @@ export function DataTableDndProvider({
           rank(dataOf(byId.get(a.id)).type) - rank(dataOf(byId.get(b.id)).type)
       )
     }
-    // In row mode, a drop with the pointer lands only on the row under the
-    // pointer, not on the closest row. The keyboard has no pointer, so it
-    // still moves from one row to the next.
-    if (isRowMode && args.pointerCoordinates) return []
+    // The keyboard has no pointer: it moves to the closest row or zone.
+    if (!args.pointerCoordinates) {
+      return closestCenter({
+        ...args,
+        droppableContainers: rowTargets.filter(
+          (c) => dataOf(c).type !== "table"
+        ),
+      })
+    }
+    // A pointer over no target drops the row nowhere, so letting go beside a
+    // zone or another table is safe. Only a handle that reorders its own
+    // table still snaps to the closest of its rows; in row mode a drop lands
+    // on the row under the pointer alone.
+    if (isRowMode || !entry || !dt(entry.table).enableRowOrdering) return []
     return closestCenter({
       ...args,
-      droppableContainers: rowTargets.filter((c) => dataOf(c).type !== "table"),
+      droppableContainers: rowTargets.filter((c) => {
+        const data = dataOf(c)
+        return data.type === "row" && data.tableKey === source.tableKey
+      }),
     })
   }
 
@@ -269,25 +307,25 @@ export function DataTableDndProvider({
   }
 
   return (
-    <DndScopeContext.Provider
-      value={{ register, requestTouchHold, overTarget }}
-    >
-      <DndContext
-        sensors={sensors}
-        collisionDetection={collisionDetection}
-        accessibility={{ announcements, screenReaderInstructions }}
-        onDragStart={onDragStart}
-        onDragOver={onDragOver}
-        onDragEnd={onDragEnd}
-        onDragCancel={() => {
-          setOverTarget(null)
-          setPreview(null)
-        }}
-      >
-        {children}
-        {/* A table that drags its own rows shows the same overlay. */}
-        <RowDragOverlay label={preview} />
-      </DndContext>
+    <DndScopeContext.Provider value={scope}>
+      <OverTargetContext.Provider value={overTarget}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collisionDetection}
+          accessibility={{ announcements, screenReaderInstructions }}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => {
+            setOverTarget(null)
+            setPreview(null)
+          }}
+        >
+          {children}
+          {/* A table that drags its own rows shows the same overlay. */}
+          <RowDragOverlay label={preview} />
+        </DndContext>
+      </OverTargetContext.Provider>
     </DndScopeContext.Provider>
   )
 }
@@ -311,8 +349,8 @@ export function RowDragOverlay({ label }: { label: string | null }) {
 
 /** Whether a row from another table is over the table with this key. */
 export function useIsDropTarget(key: string | null) {
-  const scope = React.useContext(DndScopeContext)
-  return !!key && scope?.overTarget === key
+  const overTarget = React.useContext(OverTargetContext)
+  return !!key && overTarget === key
 }
 
 /** The table's own droppable (inside a provider): a row from another table

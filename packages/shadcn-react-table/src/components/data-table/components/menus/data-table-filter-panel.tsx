@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
@@ -36,14 +37,21 @@ import { getColumnLabel } from "../../helpers/column-label"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
 import { SELECT_LIST_PROPS } from "../../helpers/select-list-props"
+import { ownLayoutPart } from "../region"
+import { ReturnFocus } from "../return-focus"
 
 // Stands in for the All/Any picker when splitting the localized sentence.
 const LOGIC_SLOT = "\u0000"
 
-// Monotonic ids for new rules. Panel is client-only, so a module counter is
-// stable enough (and avoids crypto/uuid deps).
+// Ids for new rules, counted per page load. Rules saved by an earlier page load
+// may already have the next ones, so those are skipped.
 let ruleSeq = 0
-const nextRuleId = () => `cn-adv-rule-${++ruleSeq}`
+function nextRuleId(rules: AdvancedFilterRule[]): string {
+  let id: string
+  do id = `cn-adv-rule-${++ruleSeq}`
+  while (rules.some((rule) => rule.id === id))
+  return id
+}
 
 function columnVariant<TData extends RowData>(
   column: DataTableColumn<TData, unknown> | undefined
@@ -71,7 +79,7 @@ type Localization<TData extends RowData> =
  * cancelling discards them. The body is mounted only while open, so the draft
  * is freshly seeded from the active filter each time the dialog opens.
  */
-export function DataTableFilterPanel<TData extends RowData>({
+export function DataTableFilterPanelContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -82,12 +90,21 @@ export function DataTableFilterPanel<TData extends RowData>({
       open={showAdvancedFilterPanel}
       onOpenChange={setShowAdvancedFilterPanel}
     >
-      {showAdvancedFilterPanel && <FilterPanelContent table={table} />}
+      {showAdvancedFilterPanel && (
+        <>
+          <ReturnFocus />
+          <FilterPanelBody table={table} />
+        </>
+      )}
     </Dialog>
   )
 }
 
-function FilterPanelContent<TData extends RowData>({
+/** The advanced filter dialog for your own layout. It follows the table state
+ *  by itself (see `ownLayoutPart`). */
+export const DataTableFilterPanel = ownLayoutPart(DataTableFilterPanelContent)
+
+function FilterPanelBody<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -117,11 +134,12 @@ function FilterPanelContent<TData extends RowData>({
     if (!column) return
     const operator =
       getOperatorsForVariant(columnVariant(column))[0] ?? "contains"
+    const id = nextRuleId(rules)
     setDraft((group) => ({
       ...group,
       rules: [
         ...group.rules,
-        { id: nextRuleId(), columnId: column.id, operator, value: undefined },
+        { id, columnId: column.id, operator, value: undefined },
       ],
     }))
   }
@@ -267,7 +285,10 @@ function FilterPanelContent<TData extends RowData>({
                         changeOperator(rule, v as AdvancedFilterOperator)
                       }
                     >
-                      <SelectTrigger className="w-40 shrink-0">
+                      <SelectTrigger
+                        className="w-40 shrink-0"
+                        aria-label={localization.advancedFiltersOperator}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent {...SELECT_LIST_PROPS}>

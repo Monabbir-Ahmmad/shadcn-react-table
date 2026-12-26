@@ -40,7 +40,19 @@ describe("measureColumnWidth", () => {
     ).toBe(400)
   })
 
-  it("keeps the minimum width", () => {
-    expect(measureColumnWidth(["a"], "", { ...options, minWidth: 80 })).toBe(80)
+  it("makes room for the header's controls beside the header only", () => {
+    const withControls = { ...options, headerExtraWidth: 80, headerPadding: 24 }
+    expect(measureColumnWidth(["a".repeat(30)], "id", withControls)).toBe(
+      30 * 8 + 16
+    )
+    expect(measureColumnWidth(["abc"], "id", withControls)).toBe(
+      2 * 8 + 24 + 80
+    )
+  })
+
+  it("adds the values' own extra space to each value", () => {
+    expect(
+      measureColumnWidth(["abcdef"], "id", { ...options, valueExtraWidth: 30 })
+    ).toBe(6 * 8 + 16 + 30)
   })
 })

@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -11,9 +12,10 @@ import {
 
 import type { DataTableInstance } from "../../../core/types"
 import { dt } from "../../../core/internal"
+import { ownLayoutPart } from "../../region"
 
 /** Funnel toggle that shows/hides the filter row. */
-export function DataTableFilterToggle<TData extends RowData>({
+export function DataTableFilterToggleContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -41,3 +43,7 @@ export function DataTableFilterToggle<TData extends RowData>({
     </Tooltip>
   )
 }
+
+/** The filter-row toggle for your own layout. It follows the table state by
+ *  itself (see `ownLayoutPart`). */
+export const DataTableFilterToggle = ownLayoutPart(DataTableFilterToggleContent)

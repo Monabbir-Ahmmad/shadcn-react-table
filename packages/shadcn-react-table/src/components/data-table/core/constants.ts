@@ -15,9 +15,6 @@ export const DENSITY_ORDER: Density[] = ["comfortable", "compact", "spacious"]
  *  density, so changing it re-renders no row. */
 export const CELL_PADDING_Y = "py-(--dt-cell-py)"
 
-/** Sets `--dt-cell-py` and `--dt-toolbar-p` (the toolbars' padding and the
- *  drop-to-group zone's margin) on the table root from its `data-density`
- *  (comfortable, compact, spacious). */
 /** Pads the first and last cell of every header, body and footer row by the
  *  toolbars' padding (`--dt-toolbar-p`), so the edge columns line up with the
  *  toolbars instead of sitting a primitive cell's 8px from the border. Only
@@ -27,6 +24,9 @@ export const CELL_PADDING_Y = "py-(--dt-cell-py)"
 export const EDGE_CELL_PADDING =
   "[&>*>tr>:first-child:not([data-slot=data-table-detail-cell])]:ps-(--dt-toolbar-p) [&>*>tr>:last-child:not([data-slot=data-table-detail-cell])]:pe-(--dt-toolbar-p)"
 
+/** Sets `--dt-cell-py` and `--dt-toolbar-p` (the toolbars' padding and the
+ *  drop-to-group zone's margin) on the table root from its `data-density`
+ *  (comfortable, compact, spacious). */
 export const DENSITY_PADDING_VARS =
   "[--dt-cell-py:calc(var(--spacing)*2.5)] [--dt-toolbar-p:calc(var(--spacing)*4)] data-[density=compact]:[--dt-cell-py:calc(var(--spacing)*1)] data-[density=compact]:[--dt-toolbar-p:calc(var(--spacing)*3)] data-[density=spacious]:[--dt-cell-py:calc(var(--spacing)*4)] data-[density=spacious]:[--dt-toolbar-p:calc(var(--spacing)*5)]"
 

@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { DataTable } from "../../core/data-table"
-import type { DataTableInstance } from "../../core/types"
+import type { DataTableInstance, UseDataTableOptions } from "../../core/types"
 import { useDataTable } from "../../core/use-data-table"
-import { pageRange } from "./data-table-pagination"
+import { pageRange } from "../../helpers/row-counts"
 
 // Vitest globals are off, so Testing Library does not auto-unmount.
 afterEach(() => {
@@ -32,11 +32,17 @@ function screenWidth(phone: boolean) {
   )
 }
 
-function Table({ onTable }: { onTable: (t: DataTableInstance<Row>) => void }) {
+function Table({
+  onTable,
+  ...options
+}: Partial<UseDataTableOptions<Row>> & {
+  onTable: (t: DataTableInstance<Row>) => void
+}) {
   const table = useDataTable<Row>({
     data,
     columns: [{ accessorKey: "n", header: "N" }],
     getRowId: (row) => row.id,
+    ...options,
   })
   onTable(table)
   return <DataTable table={table} />
@@ -62,6 +68,87 @@ describe("rows per page", () => {
     screenWidth(false)
     render(<Table onTable={() => {}} />)
     expect(sizePicker().tagName).toBe("BUTTON")
+  })
+})
+
+describe("a page size that is not an option", () => {
+  const initialState = { pagination: { pageIndex: 0, pageSize: 20 } }
+
+  it("is offered, and picked, on a phone", () => {
+    screenWidth(true)
+    render(<Table onTable={() => {}} initialState={initialState} />)
+    const picker = sizePicker() as HTMLSelectElement
+    expect(picker.value).toBe("20")
+    expect([...picker.options].map((option) => option.value)).toEqual([
+      "5",
+      "10",
+      "20",
+      "25",
+      "50",
+      "100",
+    ])
+  })
+
+  it("keeps the options in the order given", () => {
+    screenWidth(true)
+    render(
+      <Table
+        onTable={() => {}}
+        initialState={initialState}
+        pageSizeOptions={[10, 15]}
+      />
+    )
+    const picker = sizePicker() as HTMLSelectElement
+    expect([...picker.options].map((option) => option.value)).toEqual([
+      "10",
+      "15",
+      "20",
+    ])
+  })
+})
+
+describe("server pages of an unknown number", () => {
+  const options = {
+    data: data.slice(0, 10),
+    manualPagination: true,
+    pageCount: -1,
+    initialState: { pagination: { pageIndex: 3, pageSize: 10 } },
+  }
+
+  it("has no last page to go to", () => {
+    screenWidth(false)
+    let table!: DataTableInstance<Row>
+    render(<Table onTable={(t) => (table = t)} {...options} />)
+    const last = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Go to last page",
+    })
+    expect(last.disabled).toBe(true)
+    fireEvent.click(last)
+    expect(table.getState().pagination.pageIndex).toBe(3)
+    expect(screen.getByText("31–40 of 40")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }))
+    expect(table.getState().pagination.pageIndex).toBe(4)
+  })
+
+  it("lists the pages reached so far", () => {
+    screenWidth(false)
+    render(
+      <Table onTable={() => {}} {...options} paginationDisplayMode="pages" />
+    )
+    for (const page of [1, 2, 3, 4]) {
+      expect(
+        screen.getByRole("button", { name: `Go to page ${page}` })
+      ).toBeTruthy()
+    }
+    expect(screen.queryByRole("button", { name: "Go to page 5" })).toBeNull()
+  })
+
+  it("still goes to a last page that is known", () => {
+    screenWidth(false)
+    let table!: DataTableInstance<Row>
+    render(<Table onTable={(t) => (table = t)} {...options} pageCount={6} />)
+    fireEvent.click(screen.getByRole("button", { name: "Go to last page" }))
+    expect(table.getState().pagination.pageIndex).toBe(5)
   })
 })
 

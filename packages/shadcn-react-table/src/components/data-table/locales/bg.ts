@@ -174,4 +174,17 @@ export const dataTableLocalizationBg: DataTableLocalization = {
     "За да вземете ред, фокусирайте една от клетките му и натиснете интервал. Докато го влачите, използвайте стрелките нагоре и надолу, за да го местите. Натиснете интервал отново, за да го пуснете, или Escape, за да отмените.", // needs review
   dragOverRefused: (label, over) =>
     `${label} не може да се пусне върху ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Сума", // needs review
+    mean: "Средно", // needs review
+    median: "Медиана", // needs review
+    min: "Мин.", // needs review
+    max: "Макс.", // needs review
+    count: "Брой", // needs review
+    unique: "Уникални", // needs review
+    uniqueCount: "Брой уникални", // needs review
+    extent: "Диапазон", // needs review
+    first: "Първа", // needs review
+    last: "Последна", // needs review
+  },
 }

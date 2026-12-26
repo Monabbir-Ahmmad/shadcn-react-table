@@ -131,6 +131,7 @@ describe("cell actions menu", () => {
       enableEditing: true,
     })
     openCellMenu("Lily")
+    expect(screen.getByRole("menu", { name: "Cell actions" })).toBeTruthy()
     expect(itemTexts()).toEqual(["Copy", "Edit"])
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }))
     expect(table().getState().editingCell).toEqual({
@@ -142,7 +143,7 @@ describe("cell actions menu", () => {
   it('moves copying into the cell menu with enableClickToCopy: "context-menu"', () => {
     mount({ enableClickToCopy: "context-menu" })
     // No click-to-copy button on the cell.
-    expect(screen.queryAllByRole("button", { name: "Copy" })).toHaveLength(0)
+    expect(screen.queryAllByRole("button", { name: /copy$/i })).toHaveLength(0)
     openCellMenu("Mason")
     expect(itemTexts()).toEqual(["Copy"])
   })
@@ -151,7 +152,7 @@ describe("cell actions menu", () => {
     mount({
       enableClickToCopy: (cell) => cell.column.id === "city",
     })
-    expect(screen.getAllByRole("button", { name: "Copy" })).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: /copy$/i })).toHaveLength(2)
   })
 
   it("hands the built-in items and closeMenu to renderCellActionMenuItems", () => {

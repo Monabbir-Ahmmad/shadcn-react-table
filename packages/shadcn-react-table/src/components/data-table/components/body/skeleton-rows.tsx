@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 import type * as React from "react"
@@ -85,6 +86,7 @@ export function SkeletonRows<TData extends RowData>({
             columns.map((column) => (
               <TableCell
                 key={column.id}
+                data-column-id={column.id}
                 data-pinned={getPinSide(column) || undefined}
                 style={{
                   ...getWidthStyle(column, table),

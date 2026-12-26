@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
@@ -15,10 +16,7 @@ import type { DataTableInstance } from "../core/types"
 import type { DataTableColumnDef, DataTableRow } from "../core/table-types"
 import { stopPropagation } from "../helpers/stop-propagation"
 import { dt } from "../core/internal"
-import {
-  hasRowDraftErrors,
-  saveEditedRow,
-} from "../components/editing/row-draft"
+import { getSaveButtonProps } from "../components/editing/row-draft"
 
 export const ROW_ACTIONS_COLUMN_ID = "cn-row-actions"
 
@@ -87,14 +85,20 @@ function RowActionsCell<TData extends RowData>({
         className={`flex items-center gap-1 ${justify}`}
         onClick={stopPropagation}
         onDoubleClick={stopPropagation}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return
+          // As in the row's fields. Not also an Escape for the table around it
+          // (full screen).
+          event.preventDefault()
+          event.stopPropagation()
+          cancelEditing()
+        }}
       >
         <Button
           variant="ghost"
           size="icon-xs"
           aria-label={localization.save}
-          // As in the edit dialog: no saving while a field is invalid.
-          disabled={hasRowDraftErrors(table, row)}
-          onClick={() => saveEditedRow(table, row)}
+          {...getSaveButtonProps(table, row)}
         >
           <icons.save />
         </Button>

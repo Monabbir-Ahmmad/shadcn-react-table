@@ -173,4 +173,17 @@ export const dataTableLocalizationVi: DataTableLocalization = {
   dragInstructionsRow:
     "Để nhấc một hàng, hãy đặt tiêu điểm vào một ô của hàng và nhấn phím cách. Khi kéo, dùng phím mũi tên lên và xuống để di chuyển. Nhấn phím cách lần nữa để thả, hoặc nhấn Escape để hủy.", // needs review
   dragOverRefused: (label, over) => `Không thể thả ${label} vào ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Tổng", // needs review
+    mean: "Trung bình", // needs review
+    median: "Trung vị", // needs review
+    min: "Nhỏ nhất", // needs review
+    max: "Lớn nhất", // needs review
+    count: "Số lượng", // needs review
+    unique: "Giá trị duy nhất", // needs review
+    uniqueCount: "Số giá trị duy nhất", // needs review
+    extent: "Khoảng", // needs review
+    first: "Đầu tiên", // needs review
+    last: "Cuối cùng", // needs review
+  },
 }

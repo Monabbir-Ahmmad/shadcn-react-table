@@ -386,6 +386,47 @@ describe("row animations", () => {
     })
   })
 
+  // An app may build its controlled state again on every render.
+  describe.each([
+    ["expanded", () => ({ expanded: { r1: true } })],
+    ["rowPinning", () => ({ rowPinning: { top: ["r1"], bottom: [] } })],
+  ])("with a new %s state object of the same value", (_, state) => {
+    it("measures no row when the table renders again", async () => {
+      const data = rows(8)
+      const { rerender } = render(<Harness data={data} state={state()} />)
+      await nextFrame()
+      const reads = vi.spyOn(Element.prototype, "getBoundingClientRect")
+      rerender(<Harness data={data} state={state()} />)
+      const rowReads = reads.mock.contexts.filter((el) =>
+        (el as Element).matches("tr")
+      )
+      reads.mockRestore()
+      expect(rowReads).toHaveLength(0)
+    })
+
+    it("lets the leaving rows fade out when the table renders again", async () => {
+      const data = rows(8)
+      const { rerender } = render(<Harness data={data} state={state()} />)
+      await nextFrame()
+      const kept = data.slice(0, 5)
+      rerender(<Harness data={kept} state={state()} />)
+      const copies = [...layer()!.children]
+      expect(copies).toHaveLength(3)
+      rerender(<Harness data={kept} state={state()} />)
+      expect([...layer()!.children]).toEqual(copies)
+    })
+  })
+
+  it("glides rows when the expanded state gets a new value", async () => {
+    const data = rows(8)
+    const panel = { data, renderDetailPanel: detailPanel }
+    const { rerender } = render(<Harness {...panel} state={{ expanded: {} }} />)
+    await nextFrame()
+    rerender(<Harness {...panel} state={{ expanded: { r1: true } }} />)
+    // The panel comes in, and the six rows below it glide down.
+    expect(running()).toBeGreaterThanOrEqual(6)
+  })
+
   it("draws a leave copy where the row was, in a scrolled surface", async () => {
     const data = rows(60)
     const slotProps = { surface: { style: { maxHeight: 240 } } }
@@ -790,6 +831,9 @@ describe("row animations", () => {
         (td) => td.getAnimations().length > 0
       )
     ).toBe(false)
+    fireEvent.click(expandButton("r1"))
+    expect(findRow("r1:detail")).toBeUndefined()
+    expect(running()).toBe(0)
   })
 
   it("expands without motion under reduced motion", async () => {
@@ -1419,8 +1463,7 @@ describe("toolbar motion", () => {
     expect(near(start!, was)).toBe(true)
     expect(end).toBe(0)
     await settle()
-    await nextFrame()
-    expect(searchBox()).toBeNull()
+    await waitFor(() => expect(searchBox()).toBeNull())
   })
 
   it("turns a half-open search box around from where it is", async () => {
@@ -1437,8 +1480,7 @@ describe("toolbar motion", () => {
     expect(near(widths(slide!)[0]!, half)).toBe(true)
     resume()
     await settle()
-    await nextFrame()
-    expect(searchBox()).toBeNull()
+    await waitFor(() => expect(searchBox()).toBeNull())
   })
 
   it("pushes the toolbar items aside as the search box opens", async () => {
@@ -1508,8 +1550,7 @@ describe("toolbar motion", () => {
     expect(near(top(), shown)).toBe(true)
     resume()
     await settle()
-    await nextFrame()
-    expect(banner()).toBeNull()
+    await waitFor(() => expect(banner()).toBeNull())
     expect(top()).toBe(before)
   })
 
@@ -1525,8 +1566,7 @@ describe("toolbar motion", () => {
     rerender(<Harness />)
     expect(zone()).toBe(el)
     await settle()
-    await nextFrame()
-    expect(zone()).toBeNull()
+    await waitFor(() => expect(zone()).toBeNull())
     expect(surface().getBoundingClientRect().top).toBe(before)
   })
 

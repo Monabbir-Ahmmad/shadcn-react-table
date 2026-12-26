@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import * as React from "react"
 import type { RowData } from "@tanstack/react-table"
@@ -17,7 +18,19 @@ import type {
   DataTableInstance,
 } from "../../../core/types"
 import type { DataTableColumn } from "../../../core/table-types"
-import { DataTableFilterModeMenu } from "../../menus/data-table-filter-mode-menu"
+import { getModeFn, type FilterMode } from "../../../fns/filter-fns"
+import { asNumber } from "../../../fns/filter-modes"
+import { getColumnLabel } from "../../../helpers/column-label"
+import {
+  getEffectiveMode,
+  setFieldFilterValue,
+} from "../../../helpers/effective-filter-mode"
+import { isModeFilterFn } from "../../../hooks/use-column-filter-modes"
+import {
+  MANUAL_FILTER_DELAY,
+  useFilterDraft,
+} from "../../../hooks/use-filter-draft"
+import { DataTableFilterModeMenuContent } from "../../menus/data-table-filter-mode-menu"
 
 export interface FilterFieldProps<TData extends RowData, TValue> {
   column: DataTableColumn<TData, TValue>
@@ -150,7 +163,7 @@ export function FilterInputGroup<TData extends RowData, TValue>({
   return (
     <InputGroup ref={groupRef} className={className}>
       {modeMenu && (
-        <DataTableFilterModeMenu column={column} table={table} addon />
+        <DataTableFilterModeMenuContent column={column} table={table} addon />
       )}
       {children}
       {onClear && (
@@ -176,14 +189,16 @@ export function FilterInputGroup<TData extends RowData, TValue>({
 }
 
 /** A field showing the mode's name for valueless modes (empty / not empty),
- *  with the mode menu inside so the mode can be changed back. */
+ *  with the mode menu inside (unless it sits beside the field) so the mode can
+ *  be changed back. */
 export function ValuelessLabel<TData extends RowData, TValue>({
   column,
   table,
   label,
-}: FilterFieldProps<TData, TValue> & { label: string }) {
+  modeMenu,
+}: FilterFieldProps<TData, TValue> & { label: string; modeMenu?: boolean }) {
   return (
-    <FilterInputGroup column={column} table={table}>
+    <FilterInputGroup column={column} table={table} modeMenu={modeMenu}>
       <InputGroupText className="min-w-0">
         <span className="truncate">{label}</span>
       </InputGroupText>
@@ -191,58 +206,157 @@ export function ValuelessLabel<TData extends RowData, TValue>({
   )
 }
 
-/** Options for select-style variants: explicit `meta.filterSelectOptions` or faceted values. */
+/**
+ * Whether a function of the consumer filters the column's rows (a custom mode,
+ * or a `filterFn` on the column or in `defaultColumn`). A range variant gives it a range, whatever
+ * the mode.
+ */
+export function usesCustomFilterFn<TData extends RowData, TValue>(
+  column: DataTableColumn<TData, TValue>,
+  mode: FilterMode
+): boolean {
+  return !getModeFn(mode) || !isModeFilterFn(column.columnDef.filterFn)
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true })
+
+/** Numbers by value first, then text, where "Item 2" goes before "Item 10". */
+function compareOptions(a: string, b: string): number {
+  const numberA = asNumber(a)
+  const numberB = asNumber(b)
+  if (numberA !== null && numberB !== null) return numberA - numberB
+  if (numberA !== null) return -1
+  if (numberB !== null) return 1
+  return collator.compare(a, b)
+}
+
+/**
+ * Options for select-style variants: explicit `meta.filterSelectOptions` or
+ * faceted values. A `picked` value the list has lost (another filter left no
+ * such row) stays in it, so it can be seen and unpicked.
+ */
 export function useSelectOptions<TData extends RowData, TValue>(
-  column: DataTableColumn<TData, TValue>
+  column: DataTableColumn<TData, TValue>,
+  picked?: unknown
 ): { options: DataTableFilterOption[]; counts: Map<string, number> } {
   const facets = column.getFacetedUniqueValues()
   return React.useMemo(() => {
     const counts = new Map<string, number>()
     for (const [value, count] of facets) {
       if (value == null) continue
-      counts.set(String(value), count)
+      // 1 and "1" are one option.
+      const key = String(value)
+      counts.set(key, (counts.get(key) ?? 0) + count)
     }
+    const kept = (Array.isArray(picked) ? picked : [picked])
+      .filter((value) => value != null && value !== "")
+      .map(String)
     const explicit = column.columnDef.meta?.filterSelectOptions
     if (explicit && explicit.length > 0) {
-      return { options: explicit, counts }
+      const lost = kept.filter((v) => !explicit.some((o) => o.value === v))
+      const options = lost.length
+        ? [...explicit, ...lost.map((value) => ({ label: value, value }))]
+        : explicit
+      return { options, counts }
     }
-    const options = Array.from(counts.keys())
-      .sort((a, b) => a.localeCompare(b))
+    const options = Array.from(new Set([...counts.keys(), ...kept]))
+      // Picking a blank one would only clear the filter.
+      .filter((value) => value !== "")
+      .sort(compareOptions)
       .map((value) => ({ label: value, value }))
     return { options, counts }
-  }, [facets, column.columnDef.meta?.filterSelectOptions])
+  }, [facets, column.columnDef.meta?.filterSelectOptions, picked])
 }
 
-/** A text input in a `FilterInputGroup`, with a clear button while it has a
- *  value. */
+/**
+ * The text of a column's filter field (see `useFilterDraft`): committed as it
+ * is typed, or after a pause under `manualFiltering`.
+ */
+export function useColumnFilterDraft<
+  TData extends RowData,
+  TValue,
+  T extends Parameters<typeof useFilterDraft>[0]["value"],
+>({
+  column,
+  table,
+  fromFilterValue,
+  toFilterValue,
+  mode,
+}: FilterFieldProps<TData, TValue> & {
+  /** The text for a filter value; undefined is no filter. */
+  fromFilterValue: (filterValue: unknown) => T
+  /** The filter value for the text; undefined for no filter. */
+  toFilterValue: (value: T) => unknown
+  /** The column's filter mode: changing it drops the draft. */
+  mode: FilterMode
+}) {
+  return useFilterDraft<T>({
+    table,
+    value: fromFilterValue(column.getFilterValue()),
+    read: ({ columnFilters }) =>
+      fromFilterValue(columnFilters.find(({ id }) => id === column.id)?.value),
+    write: (state, next) => {
+      const value = toFilterValue(next)
+      const others = state.columnFilters.filter(({ id }) => id !== column.id)
+      return {
+        ...state,
+        columnFilters:
+          value === undefined ? others : [...others, { id: column.id, value }],
+      }
+    },
+    commit: (next) => {
+      // A mode chosen as the field unmounts has not dropped the draft yet.
+      if (getEffectiveMode(column, table) !== mode) return
+      setFieldFilterValue(column, table, toFilterValue(next))
+    },
+    delay: table.options.manualFiltering ? MANUAL_FILTER_DELAY : undefined,
+    resetKey: mode,
+  })
+}
+
+/** A text input bound to the column's filter, with a clear button while it has
+ *  a value. */
 export function ClearableInput<TData extends RowData, TValue>({
   column,
   table,
-  value,
-  onChange,
-  placeholder,
-  ariaLabel,
+  mode,
+  type,
+  modeMenu,
   list,
 }: FilterFieldProps<TData, TValue> & {
-  value: string
-  onChange: (next: string) => void
-  placeholder: string
-  ariaLabel: string
+  mode: FilterMode
+  /** `"number"` for a number input. */
+  type?: "number"
+  modeMenu?: boolean
   /** Id of a `<datalist>` of suggestions. */
   list?: string
 }) {
+  const { localization } = dt(table)
+  const { draft, change, commitNow, flush } = useColumnFilterDraft({
+    column,
+    table,
+    mode,
+    fromFilterValue: (value) => (value ?? "") as string | number,
+    toFilterValue: (next) => next || undefined,
+  })
   return (
     <FilterInputGroup
       column={column}
       table={table}
-      onClear={value ? () => onChange("") : undefined}
+      modeMenu={modeMenu}
+      onClear={draft !== "" ? () => commitNow("") : undefined}
     >
       <InputGroupInput
+        type={type}
+        inputMode={type && "decimal"}
         list={list}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label={ariaLabel}
+        value={draft}
+        onChange={(e) => change(e.target.value)}
+        // Leaving the field (for a button that resets the filters, say) ends
+        // the wait, so nothing is committed after what comes next.
+        onBlur={flush}
+        placeholder={localization.filterPlaceholder(getColumnLabel(column))}
+        aria-label={localization.filterByColumn(getColumnLabel(column))}
         className={GROUP_CONTROL_CLASS}
       />
     </FilterInputGroup>

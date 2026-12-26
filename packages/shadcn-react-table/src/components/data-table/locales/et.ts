@@ -174,4 +174,17 @@ export const dataTableLocalizationEt: DataTableLocalization = {
     "Rea üles võtmiseks fokuseerige üks selle lahtritest ja vajutage tühikuklahvi. Lohistamise ajal liigutage seda üles- ja allanooleklahviga. Allapanemiseks vajutage uuesti tühikut, tühistamiseks klahvi Escape.", // needs review
   dragOverRefused: (label, over) =>
     `${label} ei saa objekti ${over} peale maha lasta.`, // needs review
+  aggregationFns: {
+    sum: "Summa", // needs review
+    mean: "Keskmine", // needs review
+    median: "Mediaan", // needs review
+    min: "Miinimum", // needs review
+    max: "Maksimum", // needs review
+    count: "Arv", // needs review
+    unique: "Kordumatud", // needs review
+    uniqueCount: "Kordumatute arv", // needs review
+    extent: "Vahemik", // needs review
+    first: "Esimene", // needs review
+    last: "Viimane", // needs review
+  },
 }

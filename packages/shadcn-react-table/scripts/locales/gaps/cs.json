@@ -25,6 +25,7 @@
   "true": "Pravda",
   "false": "Nepravda",
   "filterModes": {
+    "betweenInclusive": "Mezi (včetně)",
     "before": "Před",
     "after": "Po",
     "betweenDates": "Mezi"
@@ -58,6 +59,19 @@
   "editRow": "Upravit řádek",
   "required": "Povinné",
   "cellActions": "Akce buňky",
+  "aggregationFns": {
+    "sum": "Součet",
+    "mean": "Průměr",
+    "median": "Medián",
+    "min": "Min.",
+    "max": "Max.",
+    "count": "Počet",
+    "unique": "Jedinečné",
+    "uniqueCount": "Počet jedinečných",
+    "extent": "Rozsah",
+    "first": "První",
+    "last": "Poslední"
+  },
   "loading": "Načítání…",
   "loadingMore": "Načítání dalších…",
   "dragStart": "Zvednuta položka {label}.",

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import type { RowData } from "@tanstack/react-table"
+import type { ColumnFiltersState, RowData } from "@tanstack/react-table"
 
 import { createAdvancedFilteredRowModel } from "../fns/advanced-filter"
 import type { GlobalFilterMode } from "../fns/filter-fns"
@@ -15,6 +15,10 @@ interface UseAdvancedFilterParams {
   getGroup: () => AdvancedFilterGroup
   /** The current global search mode (table state): a change re-filters. */
   getGlobalFilterMode: () => GlobalFilterMode
+  /** How the column filters are applied (their modes): a change re-filters. */
+  getColumnFilterKey: (filters: ColumnFiltersState) => string
+  /** Runs one filtering pass: the getters read one state throughout. */
+  runFilterPass: <T>(filterRows: () => T) => T
 }
 
 /**
@@ -27,6 +31,8 @@ export function useAdvancedFilter<TData extends RowData>({
   enableAdvancedFilter,
   getGroup,
   getGlobalFilterMode,
+  getColumnFilterKey,
+  runFilterPass,
 }: UseAdvancedFilterParams): DataTableRowModelFactory<TData> {
   const configRef = React.useRef({
     enableAdvancedFilter,
@@ -48,7 +54,12 @@ export function useAdvancedFilter<TData extends RowData>({
   const readMode = () => configRef.current.getGlobalFilterMode()
   // eslint-disable-next-line react-hooks/refs
   const [model] = React.useState(() =>
-    createAdvancedFilteredRowModel<TData>(readGroup, readMode)
+    createAdvancedFilteredRowModel<TData>(
+      readGroup,
+      readMode,
+      runFilterPass,
+      getColumnFilterKey
+    )
   )
   return model
 }

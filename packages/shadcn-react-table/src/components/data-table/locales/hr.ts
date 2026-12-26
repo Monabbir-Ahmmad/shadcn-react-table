@@ -174,4 +174,17 @@ export const dataTableLocalizationHr: DataTableLocalization = {
     "Za podizanje retka fokusirajte jednu od njegovih ćelija i pritisnite razmaknicu. Tijekom povlačenja pomičite ga strelicama gore i dolje. Ponovno pritisnite razmaknicu za ispuštanje ili Escape za otkazivanje.", // needs review
   dragOverRefused: (label, over) =>
     `${label} se ne može ispustiti na: ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Zbroj", // needs review
+    mean: "Prosjek", // needs review
+    median: "Medijan", // needs review
+    min: "Min.", // needs review
+    max: "Maks.", // needs review
+    count: "Broj", // needs review
+    unique: "Jedinstvene", // needs review
+    uniqueCount: "Broj jedinstvenih", // needs review
+    extent: "Raspon", // needs review
+    first: "Prva", // needs review
+    last: "Zadnja", // needs review
+  },
 }

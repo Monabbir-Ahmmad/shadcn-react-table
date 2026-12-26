@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -29,8 +30,12 @@ export function MultiSelectFilterField<TData extends RowData, TValue>({
   table,
 }: FilterFieldProps<TData, TValue>) {
   const { localization } = dt(table)
-  const { options, counts } = useSelectOptions(column)
-  const selected = (column.getFilterValue() as string[]) ?? []
+  const picked = column.getFilterValue()
+  const { options, counts } = useSelectOptions(column, picked)
+  const selected = Array.isArray(picked) ? picked.map(String) : []
+  const labels = selected.map(
+    (value) => options.find((option) => option.value === value)?.label ?? value
+  )
 
   const toggle = (value: string) => {
     const next = selected.includes(value)
@@ -50,7 +55,7 @@ export function MultiSelectFilterField<TData extends RowData, TValue>({
           {selected.length > 0 ? (
             <span className="flex min-w-0 items-center gap-1">
               <Badge variant="secondary">{selected.length}</Badge>
-              <span className="truncate">{selected.join(", ")}</span>
+              <span className="truncate">{labels.join(", ")}</span>
             </span>
           ) : (
             <span className="truncate text-muted-foreground">
@@ -71,6 +76,8 @@ export function MultiSelectFilterField<TData extends RowData, TValue>({
                   <CommandItem
                     key={option.value}
                     value={option.value}
+                    // The list's search looks for the label too.
+                    keywords={[option.label]}
                     onSelect={() => toggle(option.value)}
                   >
                     <Checkbox

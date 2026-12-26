@@ -173,4 +173,17 @@ export const dataTableLocalizationTr: DataTableLocalization = {
   dragInstructionsRow:
     "Bir satırı almak için hücrelerinden birine odaklanın ve boşluk tuşuna basın. Sürüklerken yukarı ve aşağı ok tuşlarıyla taşıyın. Bırakmak için boşluk tuşuna tekrar basın, iptal etmek için Escape tuşuna basın.", // needs review
   dragOverRefused: (label, over) => `${label}, ${over} üzerine bırakılamaz.`, // needs review
+  aggregationFns: {
+    sum: "Toplam", // needs review
+    mean: "Ortalama", // needs review
+    median: "Ortanca", // needs review
+    min: "Min", // needs review
+    max: "Maks", // needs review
+    count: "Sayı", // needs review
+    unique: "Benzersiz", // needs review
+    uniqueCount: "Benzersiz sayısı", // needs review
+    extent: "Aralık", // needs review
+    first: "İlk", // needs review
+    last: "Son", // needs review
+  },
 }

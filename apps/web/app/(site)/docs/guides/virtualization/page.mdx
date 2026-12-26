@@ -45,6 +45,8 @@ const table = useDataTable({
 })
 ```
 
+A custom `rangeExtractor` picks the rendered rows or columns. The table adds what it must keep rendered: a row being dragged, and pinned columns.
+
 To drive the virtualizer imperatively (for example, to scroll to a row), pass a ref via `rowVirtualizerInstanceRef` / `columnVirtualizerInstanceRef`:
 
 ```tsx
@@ -64,11 +66,13 @@ const table = useDataTable({
 rowVirtualizerRef.current?.scrollToIndex(100)
 ```
 
+The row lands fully in view, clear of the header, a sticky footer and pinned rows: the table sets the virtualizer's `scrollMargin`, `scrollPaddingStart` and `scrollPaddingEnd` from their heights. Set any of them in `rowVirtualizerOptions` to use your own value.
+
 <Callout variant="tip" title="Dragging rows">
   Rows can be dragged with virtualization on (`enableRowOrdering`,
   `enableRowDragging`): the table scrolls as you drag toward its edge, and the
-  dragged row stays rendered. See
-  [Row ordering](/docs/guides/row-ordering#with-virtualization).
+  dragged row stays rendered. See [Row
+  ordering](/docs/guides/row-ordering#with-virtualization).
 </Callout>
 
 ## Column virtualization
@@ -98,7 +102,19 @@ return <DataTable table={table} />
 
 ## Relevant options
 
-<ApiTable of="useDataTableOptions" only={["enableRowVirtualization", "enableColumnVirtualization", "estimateRowHeight", "virtualOverscan", "rowVirtualizerOptions", "columnVirtualizerOptions", "rowVirtualizerInstanceRef", "columnVirtualizerInstanceRef"]} />
+<ApiTable
+  of="useDataTableOptions"
+  only={[
+    "enableRowVirtualization",
+    "enableColumnVirtualization",
+    "estimateRowHeight",
+    "virtualOverscan",
+    "rowVirtualizerOptions",
+    "columnVirtualizerOptions",
+    "rowVirtualizerInstanceRef",
+    "columnVirtualizerInstanceRef",
+  ]}
+/>
 
 ## Related
 

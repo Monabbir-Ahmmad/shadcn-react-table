@@ -175,4 +175,17 @@ export const dataTableLocalizationJa: DataTableLocalization = {
     "行をつかむには、そのセルのいずれかにフォーカスを移してスペースキーを押します。ドラッグ中は上下の矢印キーで移動できます。もう一度スペースキーを押すと置き、Escape キーを押すとキャンセルします。", // needs review
   dragOverRefused: (label, over) =>
     `${label} を ${over} にドロップすることはできません。`, // needs review
+  aggregationFns: {
+    sum: "合計", // needs review
+    mean: "平均", // needs review
+    median: "中央値", // needs review
+    min: "最小値", // needs review
+    max: "最大値", // needs review
+    count: "個数", // needs review
+    unique: "一意の値", // needs review
+    uniqueCount: "一意の値の個数", // needs review
+    extent: "範囲", // needs review
+    first: "最初", // needs review
+    last: "最後", // needs review
+  },
 }

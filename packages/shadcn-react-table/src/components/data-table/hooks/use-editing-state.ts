@@ -8,7 +8,11 @@ import {
 
 import type { EditingCell } from "../core/types"
 import type { DataTableRow } from "../core/table-types"
-import type { DataTableUiState, DataTableUiStateKey } from "../core/ui-state"
+import {
+  getUiState,
+  type DataTableUiState,
+  type DataTableUiStateKey,
+} from "../core/ui-state"
 
 export interface EditingActions<TData extends RowData> {
   setEditingCell: (updater: Updater<EditingCell | null>) => void
@@ -22,6 +26,49 @@ export interface EditingActions<TData extends RowData> {
 interface StateTable {
   options: object
   store: { state: object }
+}
+
+function setSlice<K extends DataTableUiStateKey>(
+  table: StateTable,
+  key: K,
+  updater: Updater<DataTableUiState[K]>
+) {
+  setStateSlice(table as never, key as never, updater as never)
+}
+
+// Which opening of the row form (editing or creating) a table is in, by its
+// store. A new object each time the form opens or closes, so two openings for
+// the same row, or two new rows, can be told apart.
+const sessions = new WeakMap<object, object>()
+
+const startNewSession = (table: StateTable) => sessions.set(table.store, {})
+
+/**
+ * The `exit()` for a save of the row form that is open now. A save can finish
+ * long after the user cancelled it and opened another form, so it closes only
+ * the form it was made for, and does nothing once that one is gone.
+ */
+export function getSessionExit(table: StateTable): () => void {
+  const session = sessions.get(table.store)
+  const { editingRowId, isCreating } = getUiState(table)
+  return () => {
+    const current = getUiState(table)
+    if (
+      sessions.get(table.store) !== session ||
+      // The owner of a controlled `state` can open a form without the table's
+      // actions.
+      current.editingRowId !== editingRowId ||
+      current.isCreating !== isCreating
+    ) {
+      return
+    }
+    startNewSession(table)
+    // `editingCell` stays: opening the form cleared it, so a cell being edited
+    // now was opened later.
+    setSlice(table, "editingRowId", null)
+    setSlice(table, "isCreating", false)
+    setSlice(table, "rowDraft", {})
+  }
 }
 
 /**
@@ -41,7 +88,11 @@ export function createEditingActions<TData extends RowData>(
     updater: Updater<DataTableUiState[K]>
   ) => {
     const table = getTable()
-    if (table) setStateSlice(table as never, key as never, updater as never)
+    if (table) setSlice(table, key, updater)
+  }
+  const newSession = () => {
+    const table = getTable()
+    if (table) startNewSession(table)
   }
 
   return {
@@ -55,6 +106,7 @@ export function createEditingActions<TData extends RowData>(
           draft[cell.column.id] = cell.getValue()
         }
       }
+      newSession()
       set("rowDraft", draft)
       set("editingRowId", row.id)
       set("isCreating", false)
@@ -62,12 +114,14 @@ export function createEditingActions<TData extends RowData>(
     },
     beginCreate: () => {
       const defaults = getCreateRowDefaults()
+      newSession()
       set("rowDraft", defaults ? { ...defaults } : {})
       set("isCreating", true)
       set("editingRowId", null)
       set("editingCell", null)
     },
     cancelEdit: () => {
+      newSession()
       set("editingCell", null)
       set("editingRowId", null)
       set("isCreating", false)

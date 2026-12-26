@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -11,9 +12,12 @@ import {
 } from "@workspace/ui/components/popover"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { VALUELESS_MODES } from "../../../fns/filter-fns"
+import { isInactive, VALUELESS_MODES } from "../../../fns/filter-fns"
 import { getColumnLabel } from "../../../helpers/column-label"
-import { getEffectiveMode } from "../../../helpers/effective-filter-mode"
+import {
+  getEffectiveMode,
+  setFieldFilterValue,
+} from "../../../helpers/effective-filter-mode"
 import { parseDate } from "../../../helpers/parse-date"
 import { DateRangeFilterField } from "./date-range"
 import {
@@ -22,6 +26,7 @@ import {
   FilterInputGroup,
   formatDate,
   GROUP_CONTROL_CLASS,
+  usesCustomFilterFn,
   ValuelessLabel,
   type FilterFieldProps,
 } from "./shared"
@@ -44,12 +49,19 @@ export function DateFilterField<TData extends RowData, TValue>({
     )
   }
 
-  // The `betweenDates` mode (and the date-range variant) selects a range.
-  if (mode === "betweenDates") {
+  // The `betweenDates` mode selects a range. So does a date-range column whose
+  // rows are filtered by a function of the consumer, which expects a range.
+  if (
+    mode === "betweenDates" ||
+    (column.columnDef.meta?.filterVariant === "date-range" &&
+      usesCustomFilterFn(column, mode))
+  ) {
     return <DateRangeFilterField column={column} table={table} />
   }
 
-  const value = column.getFilterValue() as Date | undefined
+  // Stored state brings a date back as a string.
+  const filterValue = column.getFilterValue()
+  const value = parseDate(filterValue) ?? undefined
   const shown = value
     ? formatDate(value, localization.language)
     : localization.pickDate
@@ -57,7 +69,11 @@ export function DateFilterField<TData extends RowData, TValue>({
     <FilterInputGroup
       column={column}
       table={table}
-      onClear={value ? () => column.setFilterValue(undefined) : undefined}
+      onClear={
+        isInactive(filterValue)
+          ? undefined
+          : () => column.setFilterValue(undefined)
+      }
     >
       <Popover>
         <PopoverTrigger asChild>
@@ -84,8 +100,8 @@ export function DateFilterField<TData extends RowData, TValue>({
             mode="single"
             selected={value}
             // Open on the picked date's month, not today's.
-            defaultMonth={parseDate(value) ?? undefined}
-            onSelect={(date) => column.setFilterValue(date ?? undefined)}
+            defaultMonth={value}
+            onSelect={(date) => setFieldFilterValue(column, table, date)}
             autoFocus
             formatters={calendarFormatters(localization.language)}
             {...CALENDAR_NAV_PROPS}

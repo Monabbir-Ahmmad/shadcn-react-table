@@ -29,17 +29,19 @@ import type { DataTableInstance } from "../../core/types"
 import type { GlobalFilterMode } from "../../fns/filter-fns"
 import { dt } from "../../core/internal"
 import { getSlotProps, mergeProps } from "../../helpers/slot-props"
+import {
+  MANUAL_FILTER_DELAY,
+  useFilterDraft,
+} from "../../hooks/use-filter-draft"
+import { useTableStateListener } from "../../hooks/use-table-state"
 import { cn } from "@workspace/ui/lib/utils"
 import {
+  canAnimate,
   isEditingOrCreating,
   readMotionTokens,
   useAnimationsActive,
 } from "../../core/motion"
-
-/** Whether the Web Animations API is there (jsdom has none). */
-const canAnimate = () =>
-  typeof HTMLElement !== "undefined" &&
-  typeof HTMLElement.prototype.animate === "function"
+import { ownLayoutPart } from "../region"
 
 /**
  * Expandable global search (MRT order: first in the toolbar icon cluster). The
@@ -48,7 +50,7 @@ const canAnimate = () =>
  * trigger when modes are on), the input, and a clear button. Input is
  * debounced in manual (server) mode so each keystroke doesn't fire a request.
  */
-export function DataTableGlobalFilter<TData extends RowData>({
+export function DataTableGlobalFilterContent<TData extends RowData>({
   table,
   searchInputRef,
 }: {
@@ -66,7 +68,7 @@ export function DataTableGlobalFilter<TData extends RowData>({
     setGlobalFilterMode,
     renderGlobalFilterModeMenuItems,
     globalFilterModeOptions: modes,
-    showGlobalFilter: expanded,
+    showGlobalFilter: isShown,
     setShowGlobalFilter: setExpanded,
     enableAnimations,
     positionGlobalFilter,
@@ -78,54 +80,91 @@ export function DataTableGlobalFilter<TData extends RowData>({
     canAnimate()
 
   const external = (table.getState().globalFilter ?? "") as string
-  // A value set from outside opens the box (also when the table starts with
-  // a search in `initialState`).
-  const [openedFor, setOpenedFor] = React.useState("")
-  if (external.length > 0 && !expanded && external !== openedFor) {
-    setOpenedFor(external)
+  // A search the table starts with (`initialState`) opens the box. One set from
+  // outside later does too, but not one typed here: the box can be closed
+  // while it holds that.
+  //
+  // A render that finds one doesn't write the table state: the state is told
+  // once that render is committed, before the browser paints. Until then
+  // `isOpening` draws the box open, unless the app controls it: it then opens
+  // when the app says so.
+  const [isOpening, setIsOpening] = React.useState(
+    external.length > 0 && !isShown
+  )
+  React.useLayoutEffect(() => {
+    if (!isOpening) return
+    // Drawn together with the parts that follow the state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsOpening(false)
     setExpanded(true)
-  }
-  const [value, setValue] = React.useState(external)
+  }, [isOpening, setExpanded])
+  const isBoxControlled = table.options.state?.showGlobalFilter !== undefined
+  const expanded = isShown || (isOpening && !isBoxControlled)
 
-  // Values this box committed that the table state has not reflected yet.
-  // Controlled state that stores them late (router / async state) echoes them
-  // back while the user types on; an echo must not replace the newer draft.
-  const [inFlight, setInFlight] = React.useState<string[]>([])
-
-  // Outside changes (`setGlobalFilter`, `resetGlobalFilter`, controlled state)
-  // win over the local draft. Adjusted during render (React's "derive state
-  // from a prop change" pattern) rather than in an effect, which lint forbids.
-  // While typing with a debounce, `external` is unchanged, so the draft is kept:
-  // `value` only resets when `external` itself changes to something new.
-  const [prevExternal, setPrevExternal] = React.useState(external)
-  if (external !== prevExternal) {
-    setPrevExternal(external)
-    const echo = inFlight.indexOf(external)
-    if (echo >= 0) {
-      setInFlight(inFlight.slice(echo + 1))
-    } else {
-      setInFlight([])
-      setValue(external)
-      if (external.length > 0) setExpanded(true)
+  // A search that other code stores (`table.setGlobalFilter`) is seen as it is
+  // stored: the box opens in the same change, and everything is drawn once for
+  // both. Controlled state is left to the render, which can tell a search from
+  // outside from text typed here that comes back late.
+  const lastSearch = React.useRef("")
+  // Opened for a search that is not drawn yet.
+  const openedUndrawn = React.useRef(false)
+  React.useLayoutEffect(() => {
+    openedUndrawn.current = false
+  })
+  useTableStateListener(table, () => {
+    const state = table.getState()
+    const search = (state.globalFilter ?? "") as string
+    if (search === lastSearch.current) return
+    lastSearch.current = search
+    const controlled = table.options.state
+    if (
+      controlled?.globalFilter !== undefined ||
+      controlled?.showGlobalFilter !== undefined
+    ) {
+      return
     }
-  }
+    if (search.length > 0) {
+      if (state.showGlobalFilter) return
+      openedUndrawn.current = true
+      setExpanded(true)
+    } else if (openedUndrawn.current) {
+      // Taken back in the same event: there is nothing to open for.
+      openedUndrawn.current = false
+      setExpanded(false)
+    }
+  })
+  React.useEffect(() => {
+    lastSearch.current = (table.getState().globalFilter ?? "") as string
+  }, [table])
+
+  const {
+    draft: value,
+    change,
+    commitNow,
+  } = useFilterDraft({
+    table,
+    value: external,
+    read: ({ globalFilter }) => (globalFilter ?? "") as string,
+    write: (state, next) => ({ ...state, globalFilter: next }),
+    commit: (next) => {
+      // Typed here: not news to the listener above.
+      lastSearch.current = next
+      table.setGlobalFilter(next || undefined)
+    },
+    delay: table.options.manualFiltering ? MANUAL_FILTER_DELAY : 0,
+    onExternalChange: (next, isRequest) => {
+      if (next.length === 0) return
+      // No render is running: the box opens in the same change.
+      if (isRequest) setExpanded(true)
+      else if (!isShown) setIsOpening(true)
+    },
+  })
+
   // Drive focus-on-expand and let consumers focus the box. Use the forwarded
   // ref when provided (so `DataTable` shares its `searchInputRef`), else a
   // local one. React assigns it directly — no manual `.current` mutation.
   const localRef = React.useRef<HTMLInputElement>(null)
   const inputRef = searchInputRef ?? localRef
-
-  const debounceMs = table.options.manualFiltering ? 300 : 0
-
-  React.useEffect(() => {
-    if (value === (table.getState().globalFilter ?? "")) return
-    const id = setTimeout(() => {
-      setInFlight((prev) => [...prev.slice(-19), value])
-      table.setGlobalFilter(value || undefined)
-    }, debounceMs)
-    return () => clearTimeout(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, debounceMs])
 
   // The box stays mounted while it slides back into the button. Derived
   // during render: it shows at once, and without motion it goes at once.
@@ -209,16 +248,14 @@ export function DataTableGlobalFilter<TData extends RowData>({
   if (!enableGlobalFilter) return null
 
   const clear = () => {
-    setValue("")
-    table.setGlobalFilter(undefined)
+    commitNow("")
     inputRef.current?.focus()
   }
 
   const toggle = () => {
     if (expanded) {
       // Hiding the box drops its search too, so no filter hides out of sight.
-      setValue("")
-      if (table.getState().globalFilter) table.setGlobalFilter(undefined)
+      commitNow("")
       setExpanded(false)
       return
     }
@@ -335,7 +372,7 @@ export function DataTableGlobalFilter<TData extends RowData>({
               ref: inputRef,
               value,
               onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                setValue(e.target.value),
+                change(e.target.value),
               placeholder: localization.searchPlaceholder,
               "aria-label": localization.search,
               className: "w-40 flex-none sm:w-56",
@@ -358,3 +395,7 @@ export function DataTableGlobalFilter<TData extends RowData>({
     )
   }
 }
+
+/** The global search for your own layout. It follows the table state by itself
+ *  (see `ownLayoutPart`). */
+export const DataTableGlobalFilter = ownLayoutPart(DataTableGlobalFilterContent)

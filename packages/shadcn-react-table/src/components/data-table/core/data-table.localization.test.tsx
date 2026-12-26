@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
+import { DataTableConfigProvider } from "./config-context"
 import { DataTable } from "./data-table"
 import { dataTableLocalizationDe } from "../locales/de"
 import { defaultLocalization } from "./localization"
@@ -212,5 +213,82 @@ describe("localization language", () => {
     fireEvent.click(valueTrigger)
     expect(await screen.findByRole("option", { name: "Wahr" })).toBeTruthy()
     expect(screen.getByRole("option", { name: "Falsch" })).toBeTruthy()
+  })
+})
+
+describe("layers of localization", () => {
+  /** The table's own localization, below the given providers. */
+  const resolve = (
+    wrap: (table: React.ReactNode) => React.ReactNode,
+    options: Options = {}
+  ) => {
+    let table!: DataTableInstance<Person>
+    render(wrap(<Harness {...options} onTable={(t) => (table = t)} />))
+    return table.dataTable
+  }
+
+  it("keeps the outer provider's settings in a nested provider", () => {
+    const Search = () => <svg data-icon="search" />
+    const Edit = () => <svg data-icon="edit" />
+    const { localization, icons } = resolve((table) => (
+      <DataTableConfigProvider
+        icons={{ search: Search, edit: Search }}
+        localization={{
+          selectAll: "Alles",
+          selectRow: "Zeile",
+          filterModes: { mine: "Meiner" },
+        }}
+      >
+        <DataTableConfigProvider icons={{ edit: Edit }}>
+          <DataTableConfigProvider
+            localization={{ selectRow: "Row", filterModes: { other: "Other" } }}
+          >
+            {table}
+          </DataTableConfigProvider>
+        </DataTableConfigProvider>
+      </DataTableConfigProvider>
+    ))
+    expect(localization.selectAll).toBe("Alles")
+    expect(localization.selectRow).toBe("Row")
+    expect(localization.filterModes).toMatchObject({
+      contains: defaultLocalization.filterModes.contains,
+      mine: "Meiner",
+      other: "Other",
+    })
+    expect(icons.search).toBe(Search)
+    expect(icons.edit).toBe(Edit)
+  })
+
+  it("takes the value below for a key that is undefined", () => {
+    const { localization } = resolve(
+      (table) => (
+        <DataTableConfigProvider
+          localization={{
+            selectAll: "Alles",
+            aggregationFns: { sum: "Summe" },
+          }}
+        >
+          <DataTableConfigProvider localization={{ selectAll: undefined }}>
+            {table}
+          </DataTableConfigProvider>
+        </DataTableConfigProvider>
+      ),
+      {
+        localization: {
+          paginationRange: undefined,
+          rowsPerPage: undefined,
+          filterModes: { contains: undefined } as never,
+          aggregationFns: undefined,
+        },
+      }
+    )
+    expect(localization.selectAll).toBe("Alles")
+    expect(localization.filterModes.contains).toBe("Contains")
+    expect(localization.aggregationFns).toEqual({
+      ...defaultLocalization.aggregationFns,
+      sum: "Summe",
+    })
+    expect(screen.getAllByText("Rows per page").length).toBeGreaterThan(0)
+    expect(screen.getByText("1–3 of 3")).toBeTruthy()
   })
 })

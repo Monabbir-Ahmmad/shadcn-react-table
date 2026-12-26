@@ -50,15 +50,17 @@ export function stopSpansAtInjectedColumns(
  * for a plain cell, 0 for a covered one. Returns undefined when the row draws
  * no span: a group row (its cells show aggregates), or a row where a covered
  * cell shows its editor. Call it only when `getHasColumnSpans` is true. The
- * body and the column autosize both use it.
+ * body and the column autosize both use it. `colSpans` is what TanStack gives
+ * for each cell, when the caller has it already.
  */
 export function getRowColSpans<TData extends RowData>(
   row: DataTableRow<TData>,
   cells: DataTableCell<TData, unknown>[],
-  table: DataTableInstance<TData>
+  table: DataTableInstance<TData>,
+  colSpans?: number[]
 ): number[] | undefined {
   if (row.getIsGrouped()) return undefined
-  const colSpans = cells.map((cell) => cell.getColSpan())
+  colSpans ??= cells.map((cell) => cell.getColSpan())
   if (colSpans.every((columns) => columns === 1)) return undefined
   const spans = stopSpansAtInjectedColumns(
     colSpans,
@@ -69,4 +71,33 @@ export function getRowColSpans<TData extends RowData>(
       columns === 0 && getCellEditState(cells[index]!, table).isEditing
   )
   return coversEditor ? undefined : spans
+}
+
+/**
+ * Tells whether a row's cell in a column neither spans columns nor is covered
+ * by a span. For reading many cells: `cell.getColSpan()` checks for every cell
+ * whether the table changed, so this goes over TanStack's span index once.
+ */
+export function getUnspannedCellTest<TData extends RowData>(
+  table: DataTableInstance<TData>
+): (row: DataTableRow<TData>, columnId: string) => boolean {
+  if (!getHasColumnSpans(table)) return () => true
+  const { colSpans, columnIndexes, rows } = table.getCellSpanIndex()
+  const spansByRow = new Map<DataTableRow<TData>, number[]>()
+  // Only the rows with a span have an entry.
+  colSpans.forEach((rowSpans, index) => {
+    const row = rows[index]
+    if (!row || !rowSpans) return
+    const spans = getRowColSpans(
+      row,
+      row.getVisibleCells(),
+      table,
+      Array.from(rowSpans)
+    )
+    if (spans) spansByRow.set(row, spans)
+  })
+  return (row, columnId) => {
+    const spans = spansByRow.get(row)
+    return !spans || spans[columnIndexes[columnId] ?? -1] === 1
+  }
 }

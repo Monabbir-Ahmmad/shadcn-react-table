@@ -173,4 +173,17 @@ export const dataTableLocalizationSrLatnRS: DataTableLocalization = {
   dragInstructionsRow:
     "Da biste podigli red, fokusirajte jednu od njegovih ćelija i pritisnite razmaknicu. Tokom prevlačenja pomerajte ga strelicama gore i dole. Ponovo pritisnite razmaknicu da ga spustite ili Escape da otkažete.", // needs review
   dragOverRefused: (label, over) => `${label} ne može da se pusti na ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Zbir", // needs review
+    mean: "Prosek", // needs review
+    median: "Medijana", // needs review
+    min: "Min", // needs review
+    max: "Maks", // needs review
+    count: "Broj", // needs review
+    unique: "Jedinstvene", // needs review
+    uniqueCount: "Broj jedinstvenih", // needs review
+    extent: "Opseg", // needs review
+    first: "Prva", // needs review
+    last: "Poslednja", // needs review
+  },
 }

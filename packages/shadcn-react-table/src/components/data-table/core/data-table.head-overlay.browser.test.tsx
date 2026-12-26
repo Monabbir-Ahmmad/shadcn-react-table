@@ -85,6 +85,15 @@ function expectOverHeaderRow() {
 }
 
 describe('positionToolbarAlertBanner: "head-overlay"', () => {
+  it("shows for a selection the table starts with", async () => {
+    render(<Table initialState={{ rowSelection: { "1": true } }} />)
+    await frames()
+    await expect
+      .poll(() => getComputedStyle(overlay()!).visibility)
+      .toBe("visible")
+    expect(overlay()!.getBoundingClientRect().height).toBeGreaterThan(20)
+  })
+
   it("covers the header row's box", async () => {
     let table!: DataTableInstance<Row>
     render(<Table onTable={(t) => (table = t)} />)

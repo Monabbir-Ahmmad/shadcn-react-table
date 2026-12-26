@@ -152,4 +152,28 @@ describe("row ordering with row virtualization", () => {
     expect(document.querySelector("tr[data-dragging]")).toBeNull()
     expect(rowEl("row-1")).toBeNull()
   }, 30_000)
+
+  it("keeps the rows of a scrolled window mounted when row ordering comes back", async () => {
+    const { rerender } = render(<Table enableRowOrdering />)
+    await nextFrame()
+    rerender(<Table enableRowOrdering={false} />)
+    await nextFrame()
+    const surface = document.querySelector<HTMLElement>(
+      '[data-slot="data-table-surface"]'
+    )!
+    let scroller: HTMLElement | null = surface
+    while (scroller && scroller.scrollHeight <= scroller.clientHeight + 1)
+      scroller = scroller.parentElement
+    scroller!.scrollTop = 300 * 40
+    for (let i = 0; i < 20; i++) await nextFrame()
+    const shown = [
+      ...document.querySelectorAll<HTMLTableRowElement>(
+        "tbody tr[data-row-id]"
+      ),
+    ]
+    const sample = shown[Math.floor(shown.length / 2)]!
+    rerender(<Table enableRowOrdering />)
+    for (let i = 0; i < 20; i++) await nextFrame()
+    expect(rowEl(sample.dataset.rowId!)).toBe(sample)
+  })
 })

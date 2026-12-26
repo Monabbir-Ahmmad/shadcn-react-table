@@ -174,4 +174,17 @@ export const dataTableLocalizationKo: DataTableLocalization = {
     "행을 집으려면 해당 행의 셀 중 하나에 초점을 맞추고 스페이스바를 누르세요. 끄는 동안 위쪽 및 아래쪽 화살표 키로 이동할 수 있습니다. 스페이스바를 다시 누르면 놓고, Escape 키를 누르면 취소합니다.", // needs review
   dragOverRefused: (label, over) =>
     `${label}을(를) ${over}에 놓을 수 없습니다.`, // needs review
+  aggregationFns: {
+    sum: "합계", // needs review
+    mean: "평균", // needs review
+    median: "중앙값", // needs review
+    min: "최소값", // needs review
+    max: "최대값", // needs review
+    count: "개수", // needs review
+    unique: "고유 값", // needs review
+    uniqueCount: "고유 값 개수", // needs review
+    extent: "범위", // needs review
+    first: "첫 번째", // needs review
+    last: "마지막", // needs review
+  },
 }

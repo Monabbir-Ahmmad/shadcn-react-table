@@ -1,20 +1,20 @@
 "use client"
+"use no memo"
 
 import * as React from "react"
 
 import { GridSyncContext } from "../../hooks/use-grid-navigation"
+import { shallowEqual } from "../../hooks/use-table-state"
 import { useRowState } from "./row-state-hub"
-
-const sameItems = (a: readonly unknown[], b: readonly unknown[]) =>
-  a.length === b.length && a.every((value, i) => Object.is(value, b[i]))
 
 interface MemoRowProps {
   /** Identifies the rendered row for its state subscription. */
   stateKey: string
-  /** What places the row: the row object, its position. */
+  /** What is the row's own: the row object, its position, what the table
+   *  answers for it (whether it is expanded, can be selected…). */
   rowKey: readonly unknown[]
-  /** Reads the state only this row shows (selection, expansion, pinning,
-   *  editing), live from the table. */
+  /** Reads the state only this row shows (selection, editing), live from the
+   *  table. */
   selectRowState: () => readonly unknown[]
   /** Inputs every row reads (table state and options); one array shared by
    *  all rows of a render. */
@@ -42,6 +42,6 @@ export const MemoRow = React.memo(
     return <>{render()}</>
   },
   (prev, next) =>
-    sameItems(prev.rowKey, next.rowKey) &&
-    sameItems(prev.tableDeps, next.tableDeps)
+    shallowEqual(prev.rowKey, next.rowKey) &&
+    shallowEqual(prev.tableDeps, next.tableDeps)
 )

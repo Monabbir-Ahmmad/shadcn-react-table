@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
@@ -23,6 +24,7 @@ import { getColumnLabel } from "../../helpers/column-label"
 import { getPinSide, pinColumn } from "../../helpers/column-pinning"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { EDITING_STATE, ownLayoutPart } from "../region"
 
 interface DataTableColumnActionsProps<TData extends RowData, TValue> {
   column: DataTableColumn<TData, TValue>
@@ -36,7 +38,7 @@ interface DataTableColumnActionsProps<TData extends RowData, TValue> {
  * the column supports them, so an ID column with sorting/filtering off shows
  * just the hide controls.
  */
-export function DataTableColumnActions<TData extends RowData, TValue>({
+export function DataTableColumnActionsContent<TData extends RowData, TValue>({
   column,
   table,
   className,
@@ -80,6 +82,26 @@ export function DataTableColumnActions<TData extends RowData, TValue>({
           `button[aria-label="${CSS.escape(localization.columnActions)}"]`
         ) ?? th?.querySelector<HTMLElement>("button")
       target?.focus()
+    })
+  }
+
+  // Pinning can replace the header cell this menu is in: a group with only
+  // some of its columns pinned has a cell on each side of the pinned edge,
+  // and one cell again once all or none of them are pinned. The menu's button
+  // goes with the old cell, which would drop focus to the page: focus moves
+  // to the column's menu button once the header has re-rendered.
+  const pin = (side: "left" | "right" | false) => {
+    pinColumn(column, side)
+    const head = dt(table).refs.tableHeadRef
+    requestAnimationFrame(() => {
+      const active = document.activeElement
+      if (active && active !== document.body) return
+      // (JSON quotes like a CSS string; jsdom has no `CSS.escape`.)
+      head.current
+        ?.querySelector<HTMLElement>(
+          `th[data-column-id=${JSON.stringify(column.id)}] button[aria-label=${JSON.stringify(localization.columnActions)}]`
+        )
+        ?.focus()
     })
   }
 
@@ -162,23 +184,20 @@ export function DataTableColumnActions<TData extends RowData, TValue>({
             <DropdownMenuSeparator />
           )}
           <DropdownMenuItem
-            onClick={() => pinColumn(column, "left")}
+            onClick={() => pin("left")}
             disabled={pinned === "left"}
           >
             <icons.pinLeft />
             {localization.pinToLeft}
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => pinColumn(column, "right")}
+            onClick={() => pin("right")}
             disabled={pinned === "right"}
           >
             <icons.pinRight />
             {localization.pinToRight}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => pinColumn(column, false)}
-            disabled={!pinned}
-          >
+          <DropdownMenuItem onClick={() => pin(false)} disabled={!pinned}>
             <icons.unpin />
             {localization.unpin}
           </DropdownMenuItem>
@@ -220,3 +239,10 @@ export function DataTableColumnActions<TData extends RowData, TValue>({
     </DropdownMenu>
   )
 }
+
+/** A column's actions menu for your own layout. It follows the table state by
+ *  itself, as the header does (see `ownLayoutPart`). */
+export const DataTableColumnActions = ownLayoutPart(
+  DataTableColumnActionsContent,
+  EDITING_STATE
+)

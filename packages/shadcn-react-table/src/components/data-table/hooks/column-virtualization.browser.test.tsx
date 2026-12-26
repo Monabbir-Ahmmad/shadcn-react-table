@@ -1,9 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react"
+import { defaultRangeExtractor } from "@tanstack/react-virtual"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { dragPointer, nextFrame } from "../../../../test/browser/pointer"
 import { DataTable } from "../core/data-table"
 import type { DataTableColumnDef } from "../core/table-types"
+import type { UseDataTableOptions } from "../core/types"
 import { useDataTable } from "../core/use-data-table"
 
 afterEach(cleanup)
@@ -28,7 +30,7 @@ const data: Row[] = Array.from({ length: 30 }, (_, r) => {
   return row
 })
 
-function Table() {
+function Table(options: Partial<UseDataTableOptions<Row>>) {
   const table = useDataTable<Row>({
     slotProps: { surface: { className: "max-h-[400px]" } },
     columns,
@@ -38,6 +40,7 @@ function Table() {
     enableColumnVirtualization: true,
     enableColumnPinning: true,
     initialState: { columnPinning: { left: ["c0"], right: ["c39"] } },
+    ...options,
   })
   return (
     <div style={{ width: 600 }}>
@@ -89,6 +92,27 @@ describe("column virtualization with pinned columns", () => {
     await settle()
     expectPinnedRendered()
     expect(screen.queryByText("H1")).not.toBeNull()
+  })
+
+  it("keeps them rendered next to a custom rangeExtractor", async () => {
+    render(
+      <Table
+        columnVirtualizerOptions={{
+          // Keeps the sixth column rendered too.
+          rangeExtractor: (range) => [
+            ...new Set([5, ...defaultRangeExtractor(range)]),
+          ],
+        }}
+      />
+    )
+    await settle()
+    const s = surface()
+    s.scrollLeft = 2400
+    await settle()
+    expectPinnedRendered()
+    expect(screen.queryByText("H5")).not.toBeNull()
+    expect(screen.queryByText("H6")).toBeNull()
+    expect(screen.queryByText("H21")).not.toBeNull()
   })
 
   it("keeps the table as wide as all its columns", async () => {

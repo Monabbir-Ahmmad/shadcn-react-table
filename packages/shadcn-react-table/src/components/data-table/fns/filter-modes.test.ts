@@ -4,6 +4,7 @@ import {
   MODE_FNS,
   SUBSTRING_MODES,
   VALUELESS_MODES,
+  getModeFn,
   isInactive,
 } from "./filter-modes"
 
@@ -171,6 +172,45 @@ describe("fixed modes", () => {
   })
 })
 
+describe("cells that hold a list", () => {
+  const tags = ["red", "blue"]
+
+  it("match an option that is one of their entries", () => {
+    expect(MODE_FNS.arrIncludesSome(tags, ["blue", "green"])).toBe(true)
+    expect(MODE_FNS.arrIncludesSome(tags, ["green"])).toBe(false)
+    expect(MODE_FNS.equalsString(tags, "red")).toBe(true)
+    expect(MODE_FNS.equalsString(tags, "green")).toBe(false)
+  })
+
+  it("match the whole list, the option without `getUniqueValues`", () => {
+    expect(MODE_FNS.arrIncludesSome(tags, ["red,blue"])).toBe(true)
+    expect(MODE_FNS.equalsString(tags, "red,blue")).toBe(true)
+  })
+})
+
+describe.each(["range", "range-slider"])("equals on a %s column", (variant) => {
+  const equals = getModeFn("equals", variant)!
+  const notEquals = getModeFn("notEquals", variant)!
+
+  it.each([
+    [10, "10.0", true],
+    [1.5, "1.50", true],
+    [7, "007", true],
+    [1000, "1e3", true],
+    ["10.0", "10", true],
+    [10, "11", false],
+    // Not zero.
+    [null, "0", false],
+    ["", "0", false],
+    // Not a number: compared as text.
+    ["10 kg", "10", false],
+    ["n/a", "N/A", true],
+  ])("%j, %j -> %j", (cell, value, expected) => {
+    expect(equals(cell, value)).toBe(expected)
+    expect(notEquals(cell, value)).toBe(!expected)
+  })
+})
+
 describe("mode sets and isInactive", () => {
   it("valueless modes are exactly empty/notEmpty", () => {
     expect([...VALUELESS_MODES].sort()).toEqual(["empty", "notEmpty"])
@@ -227,5 +267,29 @@ describe("date modes treat the boundary as a whole day", () => {
     expect(MODE_FNS.before("2025-01-09T23:59:59", "2025-01-10T00:00:00")).toBe(
       true
     )
+  })
+})
+
+describe("equals / notEquals on date columns compare whole days", () => {
+  const picked = new Date(2025, 0, 10)
+  const cells: [cell: unknown, sameDay: boolean][] = [
+    [new Date(2025, 0, 10), true],
+    [new Date(2025, 0, 10, 23, 59), true],
+    [new Date(2025, 0, 10, 12).toISOString(), true],
+    [new Date(2025, 0, 10, 12).getTime(), true],
+    ["2025-01-10", true],
+    [new Date(2025, 0, 11), false],
+    ["2025-01-09", false],
+    [null, false],
+    ["not a date", false],
+  ]
+
+  it.each(["date", "date-range"])("%s", (variant) => {
+    const equals = getModeFn("equals", variant)!
+    const notEquals = getModeFn("notEquals", variant)!
+    for (const [cell, sameDay] of cells) {
+      expect(equals(cell, picked), String(cell)).toBe(sameDay)
+      expect(notEquals(cell, picked), String(cell)).toBe(!sameDay)
+    }
   })
 })

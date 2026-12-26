@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -21,12 +22,13 @@ import {
 import type { DataTableInstance } from "../../core/types"
 import { getColumnLabel } from "../../helpers/column-label"
 import { dt } from "../../core/internal"
+import { ownLayoutPart } from "../region"
 
 /**
  * Column visibility menu (toolbar icon cluster). Lists every hideable column
  * as a checkbox item; the header `label`/string is used for the menu text.
  */
-export function DataTableViewOptions<TData extends RowData>({
+export function DataTableViewOptionsContent<TData extends RowData>({
   table,
 }: {
   table: DataTableInstance<TData>
@@ -79,3 +81,7 @@ export function DataTableViewOptions<TData extends RowData>({
     </DropdownMenu>
   )
 }
+
+/** The column visibility menu for your own layout. It follows the table state
+ *  by itself (see `ownLayoutPart`). */
+export const DataTableViewOptions = ownLayoutPart(DataTableViewOptionsContent)

@@ -150,6 +150,38 @@ describe("custom filter functions", () => {
     expect(names()).toEqual(["Banana", "Cherry"])
   })
 
+  it("has no mode menu on a column with its own filterFn", () => {
+    mount({
+      columns: [
+        { accessorKey: "name", header: "Name", filterFn: "includesString" },
+        {
+          accessorKey: "stock",
+          header: "Stock",
+          filterFn: (row, columnId, value) => row.getValue(columnId) === value,
+          meta: { filterVariant: "range" },
+        },
+      ],
+      initialState: { showColumnFilters: true },
+    })
+    expect(screen.getByLabelText("Filter by Name")).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: "Change filter mode" })
+    ).toBeNull()
+  })
+
+  it("keeps that menu when a server does the filtering", () => {
+    const { table } = mount({
+      columns: [
+        { accessorKey: "name", header: "Name", filterFn: "includesString" },
+      ],
+      manualFiltering: true,
+      initialState: { showColumnFilters: true },
+    })
+    openMenu("Change filter mode")
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Starts with" }))
+    expect(table().getState().columnFilterModes.name).toBe("startsWith")
+  })
+
   it("lets the global search use a custom function, limited by globalFilterModeOptions", () => {
     const { table } = mount({
       columns: [{ accessorKey: "name", header: "Name" }],

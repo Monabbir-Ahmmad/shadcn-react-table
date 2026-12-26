@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import * as React from "react"
 
@@ -31,6 +32,9 @@ export function ClickToCopy({
   // Always controlled (switching between the two warns): open on hover or
   // focus as usual, and held open while "Copied" shows.
   const [open, setOpen] = React.useState(false)
+  // The button is named by its content and then by its own label, so a screen
+  // reader hears the value and what the button does.
+  const id = React.useId()
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   )
@@ -55,12 +59,16 @@ export function ClickToCopy({
             void copy()
           }}
           onDoubleClick={stopPropagation}
+          id={`${id}-copy`}
           aria-label={copyLabel}
+          aria-labelledby={`${id}-value ${id}-copy`}
           className={cn(
             "-mx-1 rounded-sm px-1 text-start transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
           )}
         >
-          {children}
+          <span id={`${id}-value`} className="contents">
+            {children}
+          </span>
         </button>
       </TooltipTrigger>
       <TooltipContent>{copied ? copiedLabel : copyLabel}</TooltipContent>
@@ -79,17 +87,30 @@ export async function copyText(text: string): Promise<boolean> {
     }
   }
   if (typeof document === "undefined") return false
+  // Selected text of the page, not a field: a field takes the focus from the
+  // cell, and an open dialog or the full-screen table takes it back before the
+  // copy.
+  const el = document.createElement("span")
+  el.textContent = text
+  el.style.cssText =
+    "position:fixed;opacity:0;white-space:pre;-webkit-user-select:text;user-select:text"
+  // The plain text, without the page's fonts and colors.
+  el.addEventListener("copy", (event) => {
+    event.stopPropagation()
+    if (!event.clipboardData) return
+    event.preventDefault()
+    event.clipboardData.setData("text/plain", text)
+  })
+  document.body.appendChild(el)
   try {
-    const el = document.createElement("textarea")
-    el.value = text
-    el.style.position = "fixed"
-    el.style.opacity = "0"
-    document.body.appendChild(el)
-    el.select()
+    const selection = document.getSelection()
+    selection?.selectAllChildren(el)
     const ok = document.execCommand("copy")
-    document.body.removeChild(el)
+    selection?.removeAllRanges()
     return ok
   } catch {
     return false
+  } finally {
+    el.remove()
   }
 }

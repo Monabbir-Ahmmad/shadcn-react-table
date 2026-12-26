@@ -1,6 +1,12 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
-import { defaultLocalization as en } from "./localization"
+import {
+  defaultLocalization as en,
+  type DataTableLocalization,
+} from "./localization"
 
 describe("defaultLocalization", () => {
   it("declares its language", () => {
@@ -24,5 +30,45 @@ describe("defaultLocalization", () => {
       "Dragging was cancelled. Name was dropped."
     )
     expect(en.dragInstructions.length).toBeGreaterThan(0)
+  })
+})
+
+const DEPRECATED = [
+  "sortedAscending",
+  "sortedDescending",
+  "groupedBy",
+  "expand",
+  "collapse",
+  "toggleColumnVisibility",
+  "delete",
+  "create",
+  "required",
+] as const
+
+describe("localization keys", () => {
+  it("are all read by the table, except the deprecated ones", () => {
+    const root = join(import.meta.dirname, "..")
+    const source = readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
+      .map((file) => readFileSync(join(root, file), "utf8"))
+      .join("\n")
+    const read = new Set(
+      [...source.matchAll(/\blocalization\s*\??\.\s*(\w+)/g)].map((m) => m[1])
+    )
+    // The density button looks its labels up by a key it holds in a map.
+    for (const [, key] of source.matchAll(/"(density[A-Z]\w+)"/g)) read.add(key)
+
+    // So do the names of the built-in columns in the drag announcements.
+    for (const [, key] of source.matchAll(/_COLUMN_ID, "(\w+)"\]/g))
+      read.add(key)
+
+    expect(Object.keys(en).filter((key) => !read.has(key))).toEqual(DEPRECATED)
+  })
+
+  it("may leave the deprecated ones out", () => {
+    // Compiles only while each of them is optional.
+    const rest: Omit<DataTableLocalization, (typeof DEPRECATED)[number]> = en
+    const full: DataTableLocalization = rest
+    expect(full).toBe(en)
   })
 })

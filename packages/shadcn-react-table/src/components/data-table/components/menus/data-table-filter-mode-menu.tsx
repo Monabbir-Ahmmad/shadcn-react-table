@@ -1,4 +1,5 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
@@ -27,18 +28,21 @@ import {
 import type { DataTableInstance } from "../../core/types"
 import { modeOptionsForVariant, type FilterMode } from "../../fns/filter-fns"
 import { getEffectiveMode } from "../../helpers/effective-filter-mode"
+import { isModeFilterFn } from "../../hooks/use-column-filter-modes"
 import type { DataTableColumn } from "../../core/table-types"
 import { dt } from "../../core/internal"
+import { EDITING_STATE, ownLayoutPart } from "../region"
 
 /**
  * The `Filter` adornment that opens a mode menu (contains/equals/…; numeric and
  * date variants get their own sets). Swapping the mode changes the column's
  * `filterFn` and resets the stale value. Hidden when the variant has a single
- * fixed mode or modes are disabled. With `addon`, it renders as the leading
+ * fixed mode, modes are disabled or a `filterFn` of the consumer filters the
+ * column, whatever the mode. With `addon`, it renders as the leading
  * addon of the filter's `InputGroup` (text-like filters), else as a standalone
  * button beside the field.
  */
-export function DataTableFilterModeMenu<TData extends RowData, TValue>({
+export function DataTableFilterModeMenuContent<TData extends RowData, TValue>({
   column,
   table,
   addon = false,
@@ -74,7 +78,15 @@ export function DataTableFilterModeMenu<TData extends RowData, TValue>({
       )
     : variantModes
 
-  if (!enabled || modes.length === 0) return null
+  if (
+    !enabled ||
+    modes.length === 0 ||
+    // A column's own function ignores the mode, but a server can read it.
+    (!table.options.manualFiltering &&
+      !isModeFilterFn(column.columnDef.filterFn))
+  ) {
+    return null
+  }
 
   const current = getEffectiveMode(column, table)
 
@@ -140,3 +152,10 @@ export function DataTableFilterModeMenu<TData extends RowData, TValue>({
     menu
   )
 }
+
+/** A column's filter-mode menu for your own layout. It follows the table state
+ *  by itself, as the header does (see `ownLayoutPart`). */
+export const DataTableFilterModeMenu = ownLayoutPart(
+  DataTableFilterModeMenuContent,
+  EDITING_STATE
+)

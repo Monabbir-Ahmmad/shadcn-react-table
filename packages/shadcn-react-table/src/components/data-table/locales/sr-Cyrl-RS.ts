@@ -173,4 +173,17 @@ export const dataTableLocalizationSrCyrlRS: DataTableLocalization = {
   dragInstructionsRow:
     "Да бисте подигли ред, фокусирајте једну од његових ћелија и притисните размакницу. Током превлачења померајте га стрелицама горе и доле. Поново притисните размакницу да га спустите или Escape да откажете.", // needs review
   dragOverRefused: (label, over) => `${label} не може да се пусти на ${over}.`, // needs review
+  aggregationFns: {
+    sum: "Збир", // needs review
+    mean: "Просек", // needs review
+    median: "Медијана", // needs review
+    min: "Мин", // needs review
+    max: "Макс", // needs review
+    count: "Број", // needs review
+    unique: "Јединствене", // needs review
+    uniqueCount: "Број јединствених", // needs review
+    extent: "Опсег", // needs review
+    first: "Прва", // needs review
+    last: "Последња", // needs review
+  },
 }

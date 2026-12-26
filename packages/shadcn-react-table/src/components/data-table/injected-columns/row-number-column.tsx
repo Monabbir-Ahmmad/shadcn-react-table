@@ -6,7 +6,11 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import type { DataTableIcons } from "../core/icons"
 import type { DataTableLocalization } from "../core/localization"
-import type { DataTableColumnDef } from "../core/table-types"
+import type {
+  DataTableColumnDef,
+  DataTableCoreTable,
+  DataTableRow,
+} from "../core/table-types"
 import { formatInteger } from "../helpers/format-integer"
 import { RowPinButton } from "./row-pin-button"
 
@@ -27,6 +31,25 @@ function indexOfRow(rows: readonly object[], row: object): number {
     rowPositions.set(rows, positions)
   }
   return positions.get(row) ?? -1
+}
+
+/** The row's 1-based position in the current view, over all pages. A pinned row
+ *  can come from another page, and one that the filters leave out is still
+ *  shown but has no position. */
+function positionInView<TData extends RowData>(
+  table: DataTableCoreTable<TData>,
+  row: DataTableRow<TData>
+): number | undefined {
+  const onPage = indexOfRow(table.getRowModel().rows, row)
+  if (onPage !== -1) {
+    // The `pagination` state outlives `enablePagination`: with every row shown,
+    // the rows start at 1 whatever the last page was.
+    if (!table.dataTable.enablePagination) return onPage + 1
+    const { pageIndex, pageSize } = table.getState().pagination
+    return onPage + 1 + pageIndex * pageSize
+  }
+  const inView = indexOfRow(table.getPrePaginatedRowModel().rows, row)
+  return inView === -1 ? undefined : inView + 1
 }
 
 /** Row-number column. `static` numbers track the current view (page-aware);
@@ -51,11 +74,14 @@ export function createRowNumberColumn<TData extends RowData>(
       const number =
         mode === "original"
           ? row.index + 1
-          : indexOfRow(table.getRowModel().rows, row) +
-            1 +
-            table.getState().pagination.pageIndex *
-              table.getState().pagination.pageSize
-      const label = formatInteger(number, localization.language)
+          : positionInView(
+              table as unknown as DataTableCoreTable<TData>,
+              row as unknown as DataTableRow<TData>
+            )
+      const label =
+        number === undefined
+          ? null
+          : formatInteger(number, localization.language)
 
       if (!enableRowPinning) {
         return (

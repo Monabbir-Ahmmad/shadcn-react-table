@@ -58,6 +58,8 @@ const table = useDataTable({
 })
 ```
 
+A custom `rangeExtractor` picks the rendered rows or columns. The table adds what it must keep rendered: a row being dragged, and pinned columns.
+
 To drive the virtualizer imperatively (for example, to scroll to a row), pass a ref via `rowVirtualizerInstanceRef` / `columnVirtualizerInstanceRef`:
 
 ```tsx
@@ -77,10 +79,12 @@ const table = useDataTable({
 rowVirtualizerRef.current?.scrollToIndex(100)
 ```
 
+The row lands fully in view, clear of the header, a sticky footer and pinned rows: the table sets the virtualizer's `scrollMargin`, `scrollPaddingStart` and `scrollPaddingEnd` from their heights. Set any of them in `rowVirtualizerOptions` to use your own value.
+
 > **Dragging rows:** Rows can be dragged with virtualization on (`enableRowOrdering`,
 >   `enableRowDragging`): the table scrolls as you drag toward its edge, and the
->   dragged row stays rendered. See
->   [Row ordering](/docs/guides/row-ordering#with-virtualization).
+>   dragged row stays rendered. See [Row
+>   ordering](/docs/guides/row-ordering#with-virtualization).
 
 ## Column virtualization
 
@@ -130,8 +134,8 @@ return <DataTable table={table} />
 | `enableColumnVirtualization` | `boolean` | `false` | Virtualize columns for very wide tables. Applies fixed column widths; works with column pinning (pinned columns stay rendered), column ordering and grouped headers. |
 | `estimateRowHeight` | `number` | `52` | Estimated row height (px) for the virtualizer. Default 52. |
 | `virtualOverscan` | `number` | `8` | Extra rows rendered above/below the viewport. Default 8. |
-| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. Accepts an object or a `({ table }) => options` function. |
-| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. Accepts an object or a `({ table }) => options` function. |
+| `rowVirtualizerOptions` | `RowVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the row virtualizer (overrides the built-in `count`/`estimateSize`/`overscan`/`measureElement`). A `rangeExtractor` picks the rendered rows; a row being dragged is added to its result. `scrollMargin` and the `scrollPadding*` options default to the heights of the header, footer and pinned rows around the rows. Accepts an object or a `({ table }) => options` function. |
+| `columnVirtualizerOptions` | `ColumnVirtualizerOptions<TData>` |  | Partial `@tanstack/react-virtual` options merged into the column virtualizer. A `rangeExtractor` picks the rendered columns; pinned columns are added to its result. Accepts an object or a `({ table }) => options` function. |
 | `rowVirtualizerInstanceRef` | `React.RefObject<DataTableRowVirtualizer \| null>` |  | Ref populated with the row `Virtualizer` instance for imperative control (e.g. `scrollToIndex`). Only set when `enableRowVirtualization`. |
 | `columnVirtualizerInstanceRef` | `React.RefObject<DataTableColumnVirtualizer \| null>` |  | Ref populated with the column `Virtualizer` instance. Only set when `enableColumnVirtualization`. |
 

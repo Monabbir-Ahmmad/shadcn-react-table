@@ -1,19 +1,31 @@
 "use client"
+"use no memo"
 
 import type { RowData } from "@tanstack/react-table"
 
 import { Button } from "@workspace/ui/components/button"
 import { TableCell, TableRow } from "@workspace/ui/components/table"
+import { cn } from "@workspace/ui/lib/utils"
 
 import type { DataTableInstance } from "../../core/types"
 import { useTableState } from "../../hooks/use-table-state"
 import { getColumnLabel } from "../../helpers/column-label"
-import { isColumnEditable } from "../../helpers/is-column-editable"
 import { DataTableEditField } from "./data-table-edit-field"
 import type { DataTableColumn } from "../../core/table-types"
+import { BODY_CELL_CLASS } from "../../core/constants"
 import { dt } from "../../core/internal"
 import { getSlotProps } from "../../helpers/slot-props"
 import { getEditSelectOptions } from "../../helpers/edit-select-options"
+import { getPinSide } from "../../helpers/column-pinning"
+import {
+  getColumnPinningClass,
+  getColumnPinningStyle,
+} from "../../utils/column-styles"
+import {
+  getEditableColumns,
+  getSaveButtonProps,
+  saveRowDraft,
+} from "./row-draft"
 
 /**
  * Inline create row for `createDisplayMode: "row"`. Renders an editor per
@@ -25,49 +37,47 @@ export function DataTableCreateRow<TData extends RowData>({
 }: {
   table: DataTableInstance<TData>
 }) {
-  const {
-    enableEditing,
-    rowDraft,
-    onCreatingRowSave,
-    cancelEdit,
-    cancelEditing,
-    localization,
-  } = dt(table)
+  const { cancelEditing, localization } = dt(table)
   // The body does not re-render for the edit draft.
   useTableState(table, (state) => state.rowDraft)
 
-  const leafColumns = table.getVisibleLeafColumns()
-  const editableColumns = leafColumns.filter(
-    (column) => enableEditing && isColumnEditable(column)
-  )
-  const hasErrors = editableColumns.some(
-    (column) => column.columnDef.meta?.validate?.(rowDraft[column.id]) != null
-  )
-
-  const submit = () => {
-    if (hasErrors) return
-    onCreatingRowSave?.({ values: rowDraft, table, exit: cancelEdit })
-  }
+  // In the order of the header and the rows: pinned columns at their edge.
+  // `getVisibleLeafColumns` leaves them where they were before pinning.
+  const columns = [
+    ...table.getStartVisibleLeafColumns(),
+    ...table.getCenterVisibleLeafColumns(),
+    ...table.getEndVisibleLeafColumns(),
+  ]
+  const editableColumns = new Set(getEditableColumns(table, undefined))
 
   return (
     <>
       <TableRow data-slot="data-table-create-row" className="align-top">
-        {leafColumns.map((column) => {
-          const editable = enableEditing && isColumnEditable(column)
-          return (
-            <TableCell key={column.id} className="align-top">
-              {editable ? <CreateField column={column} table={table} /> : null}
-            </TableCell>
-          )
-        })}
+        {columns.map((column) => (
+          <TableCell
+            key={column.id}
+            data-pinned={getPinSide(column) || undefined}
+            style={getColumnPinningStyle(column)}
+            className={cn(
+              "align-top",
+              // Opaque, so the cells that scroll under it don't show through.
+              getPinSide(column) && BODY_CELL_CLASS,
+              getColumnPinningClass(column)
+            )}
+          >
+            {editableColumns.has(column) && (
+              <CreateField column={column} table={table} />
+            )}
+          </TableCell>
+        ))}
       </TableRow>
       <TableRow>
-        <TableCell colSpan={leafColumns.length}>
+        <TableCell colSpan={columns.length}>
           <div className="flex items-center justify-end gap-2">
             <Button variant="outline" size="sm" onClick={cancelEditing}>
               {localization.cancel}
             </Button>
-            <Button size="sm" onClick={submit} disabled={hasErrors}>
+            <Button size="sm" {...getSaveButtonProps(table, undefined)}>
               {localization.save}
             </Button>
           </div>
@@ -85,9 +95,9 @@ function CreateField<TData extends RowData>({
   column: DataTableColumn<TData, unknown>
   table: DataTableInstance<TData>
 }) {
-  const cn = dt(table)
+  const { rowDraft, setRowDraftValue, cancelEditing } = dt(table)
   const meta = column.columnDef.meta
-  const value = cn.rowDraft[column.id]
+  const value = rowDraft[column.id]
   return (
     <DataTableEditField
       value={value}
@@ -95,7 +105,10 @@ function CreateField<TData extends RowData>({
       options={getEditSelectOptions(column, table)}
       error={meta?.validate?.(value)}
       ariaLabel={getColumnLabel(column)}
-      onChange={(next) => cn.setRowDraftValue(column.id, next)}
+      onChange={(next) => setRowDraftValue(column.id, next)}
+      // Enter saves the new row, Escape drops it.
+      onSubmit={() => saveRowDraft(table, undefined)}
+      onCancel={cancelEditing}
       fieldProps={getSlotProps(
         table,
         "editField",
