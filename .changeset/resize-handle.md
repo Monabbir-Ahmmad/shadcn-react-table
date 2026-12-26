@@ -1,5 +1,0 @@
----
-"@monabbir/shadcn-react-table": patch
----
-
-**Fixed:** The resize handle of a column group now works from the keyboard. The arrow keys, Home and End resize the columns under it together, within the `minSize` and `maxSize` of each one, Enter or a double click fits each of them, and screen readers hear the real width of the group. A column of the group with `enableResizing: false` keeps its size, in a drag too: the other columns under the handle take the whole change, the narrowest and widest widths that screen readers hear are the ones the handle can reach, and a group with no column left to resize has no handle. A drag of a group's handle no longer adds a size under the group's own id to `columnSizing`. The handle changes the columns shown under its own header cell only: a hidden column of the group gets no size, and in a group with only some of its columns pinned, the cell on each side of the pinned edge resizes and fits its own columns. A click on a resize handle no longer changes `columnSizing`, so with `layoutMode: "grid"` the column keeps growing with the table. A press with the right mouse button no longer starts a resize.
