@@ -6,6 +6,133 @@ see the [updating guide](https://monabbir-ahmmad.github.io/shadcn-react-table/do
 Changes waiting for a release are in [`.changeset/`](../../.changeset), and
 move here when the next version is cut.
 
+## 1.7.0
+
+### Minor Changes
+
+- **Changed:** Large tables do much less work, because body rows are drawn again only for what they show. **This can break a table you have.** A custom `cell`, `renderRowActions`, `renderDetailPanel` or `slotProps` function for rows can keep showing an old value of these:
+
+  - **Table state** (`isFullscreen`, `showColumnFilters`, `showGlobalFilter`, `showAdvancedFilterPanel`): draw it inside `<table.Subscribe selector={(state) => state.isFullscreen}>`. In a `cell`, render a component that takes the table from `useDataTableInstance()` and subscribes there. For a `slotProps` function, keep the value in your own state (`state: { isFullscreen }` with `onIsFullscreenChange`) and use it in a function written inline in the `useDataTable` call.
+  - **Options** (`isLoading`, `isSaving`, `isFetchingNextPage`), such as a button that is turned off while `isSaving`: pass the value through the table's `meta` option and read it from `table.options.meta`. Except in a `cell`, since `columns` must stay the same array, a function written inline in the `useDataTable` call can also use your own value (`disabled={isSaving}`, not `table.dataTable.isSaving`). A new function in `meta` redraws nothing: if a cell calls one while it draws, put the value its result depends on in `meta` too.
+
+  [Functions that read the table state](https://monabbir-ahmmad.github.io/shadcn-react-table/docs/guides/slot-props#functions-that-read-the-table-state) has examples, and says what works with React Compiler. In return, opening the filter row, the search box or full screen, loading and saving no longer redraw the rows, scrolling a virtualized table no longer redraws its open detail panels, and expanding a row usually redraws only that row and the ones it moves.
+- **New:** The types `CellRenderProps`, `DataTableHeaderGroup`, `DataTableProps`, `CreateDisplayMode`, `PaginationDisplayMode` and `ColumnFilterDisplayMode` are exported, and `useDataTableDropZone(id, label)` takes an optional name that screen readers use for the drop zone.
+
+### Patch Changes
+
+- **Changed:** Behavior to check when you upgrade:
+
+  - With `manualFiltering`, text, autocomplete and number column filters wait for a pause of 300 ms in typing before `onColumnFiltersChange` is called, as the search box does.
+  - Equals and Not equals on a `range` or `range-slider` column compare numbers, so `10.0` finds 10. In the modes that compare with one number, a `range-slider` shows a number box. A thumb at the end of the slider sets no limit, and the filter value has `""` for that side (with `manualFiltering` or your own filter function, it still has two numbers).
+  - On a `date-range` column, the modes that compare with one date (Equals, Not equals, Before, After) pick one date, so the filter value is a single `Date` there instead of a pair.
+  - A column with its own `filterFn` no longer shows a filter mode menu, which had no effect there, except with `manualFiltering`.
+  - Some accessible names changed, which tests may look up: "Filter by Price (Min)" for "Min", the value of a click-to-copy cell before the copy action, and "Collapse all" when a click would close the rows.
+  - Going straight from one cell editor to another calls `onEditingCellChange` once, with the new cell, without a `null` in between.
+  - With `editDisplayMode: "table"`, a saved text is shown until new data arrives for its row. If your app fetches again before a save has reached `data`, the old value shows until then.
+  - After an infinite-scroll load that left `data` unchanged, such as a failed one, `onLoadMore` waits until the user scrolls away and back, or `data` or `hasNextPage` changes. It is called at most 10 times in a row without new rows, so memoize a `data` array that you build from pages.
+  - A `size` or `minSize` on a column group no longer widens the columns under it: size those columns instead. A group with only some of its columns pinned shows its title, menu and footer once on each side of the pinned edge.
+  - `scrollToIndex` on the row virtualizer shows the whole row, below a sticky header and above a sticky footer. The table fills in `scrollMargin`, `scrollPaddingStart` and `scrollPaddingEnd` (your own values still win), and the `start` and `end` of virtual items count the header.
+  - Turning row ordering or dragging on for the first time in a table that is already shown mounts its rows again, so state inside your own cells starts over.
+  - A `DataTableConfigProvider` inside another one adds to the outer one's settings, where it used to reset the language and the icons.
+  - `renderTopToolbar` and `renderCaption` no longer run each time a virtualized table scrolls. For a caption that shows the rows in view, keep them in your own state, set from `rowVirtualizerOptions.onChange`.
+- **Fixed:** Column filters:
+
+  - The `equals` and `notEquals` modes of date filters compare whole days. Before, `equals`, the default of a date column, only matched cells at exactly midnight. Empty and Not empty on a `date-range` column, or a date filter restored from JSON, no longer crash the table.
+  - Typing no longer loses keystrokes when the filter state is stored late, as in a router.
+  - Changing a filter mode from outside filters the rows again, clearing a filter in the Empty mode brings its field back, and picking the mode that is already ticked keeps the value.
+  - `select` and `multi-select` filters keep a picked value in the list when no row has it, match cells that hold a list, and sort numbers as numbers. A `multi-select` finds options by their label.
+  - A column with a nested key (`address.zip`) or an `accessorFn` uses its `meta.filterVariant` and `meta.filterMode`, and `defaultColumn.meta` counts too.
+  - The advanced filter tests child rows, ignores unfinished rules, and compares dates and times as the column filters do. Rules added next to restored ones no longer share an id.
+  - The filter button and the filter row show when every column is in a header group.
+  - `enableFilters` can be turned off and on again.
+- **Fixed:** Column groups, widths and pinned columns:
+
+  - Columns pinned to the same side no longer overlap when their content is wider than their `size`.
+  - The columns in a header group keep their own sizes, and a group no longer widens a narrow column under it.
+  - The resize handle of a group works from the keyboard, and leaves alone hidden columns and those with `enableResizing: false`. A click or a right-click on a resize handle no longer changes a size.
+  - Fitted columns are as wide as their values need, their footer included. `defaultColumn.minSize` counts.
+  - The footer shows when only a column group has one, and leaves no empty row when its column is hidden.
+  - A `rangeExtractor` in `columnVirtualizerOptions` keeps the pinned columns, and pinned rows make room for a sticky header or footer that shows up later.
+- **Fixed:** The docs now say what the table does: which props the parts in the composition guide take, how to place `DataTablePagination` yourself (`positionPagination: "none"`, not the `"custom"` display mode), which state the toolbar's render options follow, that auto-sizing measures the current page, and that `renderRowActions` adds to the built-in row actions.
+- **Fixed:** Drag and drop:
+
+  - Dragging a column no longer shifts the pinned ones, and one dropped on a pinned column stays where it was. A column that `columnOrder` does not name can be moved.
+  - With `positionToolbarDropZone: "both"`, each group zone takes a drop. The up and down arrow keys move a column onto a group zone, and one with `enableGrouping: false` is not grouped by a drop.
+  - With a drag handle, a row released over nothing is no longer dropped on another table or drop zone, and a group header row is not a drop target.
+  - Columns and rows can be dragged when a row and a column have the same id.
+  - With `rowDragMode: "row"`, pressing in a rich-text box no longer drags the row, and the selection banner no longer throws the table down the page.
+  - Nothing slides during a drag with `enableAnimations: false` or reduced motion.
+- **Fixed:** Editing and creating rows:
+
+  - A number editor keeps what you type: `1.05` was saved as `15`, and `-0.5` lost its minus sign.
+  - With `editDisplayMode: "table"`, cells show new data after a refresh, and leaving a field no longer writes the old value over it or saves again what Enter has just saved.
+  - A late `exit()` closes only the form it was made for, and Save is off while `isSaving` is true.
+  - A `select` cell editor can be left without saving. Clicking another cell or a button while an editor is open now works at the first click.
+  - The inline create row lines up with pinned columns, shows without `enableEditing`, and takes Enter and Escape. A hidden column's `validate` no longer turns Save off there or in an inline row edit.
+  - A `validate` that returns an empty string counts as no error.
+  - Enter and Escape that belong to an input method (Japanese, Chinese, Korean…) no longer save or cancel.
+- **Changed:** More speed in large tables:
+
+  - Filtering and searching are faster, and an `autocomplete` filter suggests up to 100 values at a time (typing finds the others).
+  - Rows are set up for drag and drop only when they can be dragged, so tables show faster and dragging a column no longer draws every row. Dragging rows between the tables of a `DataTableDndProvider` no longer draws the tables again.
+  - `table.autoSizeAllColumns()` no longer blocks the page in long tables with spanned cells, and calls `onColumnSizingChange` once.
+  - Inline `renderRowActions` and `renderRowActionMenuItems` functions no longer rebuild the row controls on each render, which closed an open menu and dropped the focus.
+  - A controlled `expanded` or `rowPinning` state that is a new object on every render no longer measures all rows each time.
+- **Fixed:** Global search:
+
+  - The search box stays closed when it is closed while it holds a search.
+  - The fuzzy search no longer finds blank cells for "null" or "undefined".
+  - Matches are marked only in the columns that are searched, and a mark no longer makes its value wider.
+  - `enableGlobalFilterRankedResults` ranks a row by its best matching column.
+  - A search set from outside while the box is closed no longer logs a React error.
+- **Fixed:** Keyboard and focus:
+
+  - Full screen holds the focus like a dialog and gives it back when it closes. Escape that closes a popup or cancels a drag no longer leaves full screen as well.
+  - Closing the advanced filter, edit or create dialog gives the focus back to the button that opened it.
+  - Arrow keys pressed with Alt, Ctrl or Cmd go to the browser, and the keys in a rich-text editor in a cell move its caret.
+  - With Base UI components, or in a `<form>`, the grid is one Tab stop again and Enter toggles a row's checkbox.
+  - Ctrl+C on a cell also copies on a page served over http, or when the browser denies the clipboard.
+  - In `"pages"` pagination, the focus stays on a page button at the first and last page.
+- **Fixed:** Parts of the table in your own layout (inside `DataTableProvider`), and toolbars that you draw yourself:
+
+  - `DataTablePagination`, `DataTableGlobalFilter`, `DataTableAlertBanner`, `DataTableToolbar` and all the other parts follow the table state by themselves. They kept what they first drew: the page range stayed on the first page, and the search box did not open.
+  - They, and `<DataTable>`, also follow new data and options when their table comes from `useDataTableInstance()`. A footer could keep showing "0–0 of 0" after the rows had loaded.
+  - A `DataTableDropToGroupZone` that you place takes a dragged column. The `<DataTable>` of the same table has to be on the page.
+  - `DataTableBottomToolbar` can be placed next to `<DataTable>`: `enableBottomToolbar: false` now turns off only the table's own.
+  - `renderTopToolbar` and `renderCaption` follow the row selection.
+  - The toolbars, `renderTopToolbar`, `renderCaption` and these parts (not the edit dialog) are not drawn again when only `editingCell`, `editingRowId` or `rowDraft` changes: show those inside `table.Subscribe`.
+  - A banner, group zone, filter dialog or pagination that you place can show twice, since `<DataTable>` can draw its own. The [composition guide](https://monabbir-ahmmad.github.io/shadcn-react-table/docs/guides/composition#your-own-layout) says how to turn that off.
+- **Fixed:** Pagination:
+
+  - With controlled `pagination`, a filter that leaves fewer pages goes to the first page, and calls `onPaginationChange` once.
+  - With an unknown number of pages (`pageCount: -1`), "Go to last page" is disabled, and the page range no longer reads "11–10 of 10".
+  - The rows-per-page menu lists a page size that is not in `pageSizeOptions`.
+- **Fixed:** Selection, row numbers and expanded or grouped rows:
+
+  - The selection banner counts right with server pagination, trees, groups and filters, and stays on pages without selected rows. **Clear selection** clears everything.
+  - Shift-clicking a range selects the rows under collapsed parents, and skips rows that cannot be selected. A row shows a selection that was made while the table was still mounting, such as in a layout effect.
+  - Rows follow a changed answer of `enableRowSelection` or `enableEditing`, and cells follow a changed value in `table.options.meta`.
+  - A pinned row from another page shows its own number.
+  - With `enableGrouping` off, a leftover `grouping` state no longer empties the column's cells.
+  - A click in a dialog or menu that a cell opens no longer calls `onRowClick` or `onCellClick`.
+- **Fixed:** Screen readers and translations:
+
+  - Dragging announces names, not internal ids. The operator picker of the advanced filter and the right-click menu of a cell have names.
+  - The labels of a column with several aggregations ("Sum", "Mean"…) are translated in every bundled language. Czech and Slovak no longer list two filter modes under one name.
+  - Nine localization keys that the table never shows are optional and deprecated: `sortedAscending`, `sortedDescending`, `groupedBy`, `expand`, `collapse`, `toggleColumnVisibility`, `delete`, `create` and `required`.
+- **Fixed:** The table works in more projects:
+
+  - In an app that builds with React Compiler, rows, editors and the search box no longer keep showing old state.
+  - It compiles in Vite apps again (`tsc -b` failed with TS1294).
+  - With Base UI components, `DataTableFacetFilter` no longer crashes, a partly selected group shows as partly checked, and a press outside the edit dialog keeps unsaved changes.
+- **Fixed:** State and options:
+
+  - An `undefined` value in `state` or `initialState`, or an `undefined` handler, means "not given". It crashed the table, froze that part of it or switched sorting off.
+  - Two updates of the same controlled state in one event no longer lose the first one.
+  - An `undefined` icon or label in `DataTableConfigProvider` keeps the default.
+  - Functions in the `meta` of `displayColumnDefOptions` and `defaultDisplayColumn` see the latest state.
+  - `defaultColumn.cell`, and the custom cell of a column with a nested key, are kept while a search is highlighted.
+
 ## 1.6.1
 
 ### Patch Changes
